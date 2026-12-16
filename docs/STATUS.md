@@ -1,6 +1,15 @@
 # Status produkcji (bez spoilerów)
 
-## UI-02 — 16.12.2026 · WORKING
+## UI-03 — 16.12.2026 · IN PROGRESS · tylko monitor
+
+- Odbiór UI-02 jest częściowy. Michał pozytywnie ocenił główny kadr biura i potwierdził działanie zbliżeń. Oprawa mockupów CSS nie uzyskała akceptacji. [PR #1](https://github.com/michalnicki/protokul_zero/pull/1) pozostaje bez scalenia.
+- Osobny lokalny branch `ui-03-monitor` od `ui-02-office` (1e5c12a). Kod i testy 12fd1c6. Powrót do poprzedniego wariantu przez `git switch ui-02-office` i restart serwera. Brak zmian publicznego podglądu i zapisów.
+- Próbę otwiera kliknięcie laptopa w trybie solo. Aktywny obszar w S-031 ma przybliżony prostokąt (616, 426, 350, 200). W S-032 jest to (197, 73, 1276, 716). Wartości w pikselach oznaczają x, y, szerokość i wysokość. W `frontend/assets/office.js` obiekt `monitor` wiąże oba kadry. Przy podmianie zdjęcia należy ponownie zmierzyć matrycę i zaktualizować test. Obecne dopasowanie zakłada frontalny kadr.
+- Przejście 840 ms synchronizuje przesunięcie i skalowanie dwóch zdjęć, następnie rozświetla warstwę interaktywną. Redukcja ruchu pomija animację. Monitoring zachowuje syntetyczny materiał szkoleniowy. Na wąskim ekranie przewijanie odbywa się w obrębie matrycy.
+- Zmiana narzędzia z niezapisaną notatką wymaga potwierdzenia. Ponowne wybranie notatnika zachowuje tekst.
+- Bramka otwarta. Michał oceni ciągłość ruchu, wygląd laptopa i czytelność. Bez rozpoczęcia pozostałych sześciu scen.
+
+## Poprzedni checkpoint UI-02 — 16.12.2026 · WORKING
 - Lokalny branch `ui-02-office`, kod i testy `7ab8a39`. Powrót do bazy przez `git switch main` (74eba90) i ponowne uruchomienie serwera. Bez publikacji, migracji zapisów i zmian uprawnień.
 - Audyt wykazał dwa renderery biura, natychmiastową wymianę widoku oraz brak testów ruchu. Lab i statyczny podgląd korzystają teraz ze wspólnych plików office.js i office.css. Serwer udostępnia oba pliki pod konkretnymi ścieżkami. Przy kopiowaniu podglądu zachować katalog assets.
 - Siedem zbliżeń solo z kadru S-031, szybki powrót przyciskiem lub Esc, przywracanie fokusu i przewijania. Dotychczasowe ograniczenia kooperacji pozostają. Lokalny Chromium PASS, szczegóły w QA.

@@ -44,3 +44,17 @@ Linux, Node 24.22.3, Playwright 1.58.2, Chromium Headless Shell 145.0.7632.6. In
 | checkOffice w tests/lab-smoke.cjs, 7ab8a39 | PASS | Lab 360×800 dotykowa lista, statyczny podgląd 390×844 i 1366×850 hotspoty. Po 7 widoków bez poziomego przepełnienia, Esc i fokus. Dla akt wykryto skalowanie i usunięcie warstwy, dla mapy Enter i brak animacji przy redukcji ruchu |
 | Anulowanie powrotu z niezapisanym tekstem | PASS | Lab 360×800, Esc, odrzucenie potwierdzenia, zachowana wartość pola |
 | Odbiór wizualny i sprzęt fizyczny | OTWARTE | Sprawdzić płynność, cel zbliżenia i czytelność. Test animacji nie mierzy FPS. Brak nowego CI i wdrożenia |
+
+## 16.12.2026 — odbiór UI-02 i próba UI-03
+
+Michał pozytywnie ocenił kadr biura i potwierdził działanie zbliżeń. Odrzucił wizualną formę mockupów CSS. Zgoda na próbę dotyczy tylko monitora. Pełny odbiór UI-02 i ocena nowej sceny pozostają otwarte.
+
+| Próba na 12fd1c6 | Wynik | Dowód i ograniczenie |
+|---|---|---|
+| Regresja lokalna Chromium | PASS | `node tests/lab-smoke.cjs`, `node tests/legacy-smoke.cjs`, `node tests/social-smoke.cjs` zakończone kodem 0 |
+| Geometria monitora | PASS | checkOffice, lab 360×800, statyczny 390×844 i 1366×850. Sprawdzono naturalną rozdzielczość obrazu, prostokąt matrycy, brak przepełnienia w poziomie i dopasowanie podczas animacji |
+| Ruch i dostępność | PASS | Osobny pomiar 1366×850 w 0, 200, 300, 400, 510 i 830 ms. Różnice x, y oraz szerokości między zadanymi prostokątami poniżej 1 px CSS. Przy redukcji ruchu brak animacji. Nie mierzono FPS ani wizualnej zgodności otoczenia |
+| Brak pliku monitora | PASS | Test blokuje pobranie PNG w statycznym podglądzie, sprawdza komunikat w biurze, a po odblokowaniu sprawdza wejście do sceny |
+| Niezapisana notatka | PASS | Esc i anulowanie, ponowny wybór notatnika, anulowanie i potwierdzenie przejścia do raportu. Sprawdzono też powrót po zapisie |
+| Prywatna ścieżka próbna | PASS | Chromium na serwerze podglądu, tryb solo, odtwarzanie bez pliku, stopklatka, przejście do notatnika i anulowanie przejścia do raportu. Porównano sumy SHA-256 HTML i PNG z kopią roboczą |
+| Urządzenia fizyczne i odbiór wizualny | OTWARTE | Sprawdzić ciągłość ruchu, światło, podobieństwo obudowy do kadru biura, czytelność i przewijanie na małym ekranie |

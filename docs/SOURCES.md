@@ -32,8 +32,8 @@ Nie publikować przypisań do dowodów ani wyboru afer kluczowych dla sprawy. Ka
 | S-028 | https://www.trojmiasto.pl/rozrywka/Tu-bawilo-sie-Trojmiasto-Kultowe-kluby-ktory-zniknely-z-mapy-n160622.html | Kultura nocna i pamięć mieszkańców | Weryfikacja wydarzeń jednostkowych; bez kopii tekstu/zdjęć |
 | S-029 | https://link.springer.com/chapter/10.1007/978-3-031-33227-2_2 | Literacki fair play i konstrukcja zagadki | Inspiracja metodologiczna, nie kopiowanie tekstu ani fabuły |
 | S-030 | https://link.springer.com/chapter/10.1007/978-3-031-33227-2_4 | Analiza prowadzenia czytelnika w kryminałach Christie | Inspiracja metodologiczna |
+| S-031 | Autorska generacja obrazu dla projektu (16.12.2026) | Fotorealistyczne fikcyjne biuro, frontend/assets/office.png | Brak zewnętrznego zdjęcia; nie jest fotografia rzeczywistej instytucji; oznaczenie AI w rejestrze |
+| S-032 | Generacja AI dla projektu na podstawie S-031 (16.12.2026) | `frontend/assets/monitor.png`, 1672 × 941, 1 603 726 B | Próbka laptopa bez treści ekranu, do oceny wizualnej. Nie jest zdjęciem rzeczywistej instytucji |
 
 ## Zasady dostępu
 Publiczny rejestr obejmuje wyłącznie niespoilerowe źródła ogólne. Szczegółowe kontrowersje, ich źródła pierwotne i przypisania fabularne pozostają w prywatnym folderze. Nie pobrano jeszcze plików map ani fotografii; brak deklaracji ich pełnego audytu. Wersja świata gry musi mieć stałą datę. Przy doborze tras i wydarzeń odtworzyć odpowiedni rozkład i potwierdzić fakty z tej daty.
-
-| S-031 | Autorska generacja obrazu dla projektu (16.12.2026) | Fotorealistyczne fikcyjne biuro, frontend/assets/office.png | Brak zewnętrznego zdjęcia; nie jest fotografia rzeczywistej instytucji; oznaczenie AI w rejestrze | 
