@@ -15,3 +15,5 @@
 - Branch vertical-slice: CI #5 PASS dla mapy, intro, tablicy i narzędzi CCTV; następnie rozszerzono neutralny trening do 12 dokumentów i 8 postów na 3 profilach; nowa walidacja źródeł dla schema 2, zachowanie dawnych reguł dla istniejących sesji. Dodano oddzielny test statycznego preview. Bez publikacji, bez zmian prywatnej fabuły.
 
 - 2026-12-16: jedno fotograficzne biuro zamiast kafelków, 7 hotspotów solo, jednoczesny dostęp do odblokowanych dokumentów, bez przełączania ról; kooperacja zachowuje rozdział. Docelowe wideo przesunięte na później. Branch photo-office, a1377a3, testy 2c54bbc.
+
+- 2026-12-16: rebaseline v2. Fotorealizm zamiast motion comic, 1–8 graczy bez ról, docelowe 20/15/10 h, żywy świat, przesłuchania, czynności i konsekwencje procesowe, samodzielny klient Windows/Steam jako cel. Zastąpiono DESIGN/ROADMAP/BACKLOG, zaktualizowano checkpoint i opis architektury. Bez implementacji mechanik, migracji UE5, wydatków, zmian prywatnej fabuły lub licencji. Kod bazowy 2a050d80, QA #33 PASS.
