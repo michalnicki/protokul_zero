@@ -47,6 +47,10 @@ function start({dir,packageData,host='127.0.0.1',port=0,autoClock=true,minuteMs=
   const server=http.createServer(async(req,res)=>{
     try{
       const u=new URL(req.url,'http://localhost'), method=req.method;
+      if(u.pathname==='/engine-client.mjs'&&method==='GET'){
+        res.writeHead(200,{'Content-Type':'text/javascript; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});return res.end(fs.readFileSync(path.join(__dirname,'client.mjs')));
+      }
+      if(u.pathname==='/health'&&method==='GET')return send(res,200,{status:'ok',apiVersion:1});
       if(u.pathname==='/api/v1/rooms'&&method==='POST'){
         const b=await body(req);if(!b||b.caseId!==pkg.id)err('not_found');
         const id=token(),actor='p_'+token().slice(0,20),secret=token(),invite=token();
