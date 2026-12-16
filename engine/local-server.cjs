@@ -67,6 +67,14 @@ function start({dir,packageData,host='127.0.0.1',port=0,autoClock=true,minuteMs=
         const r={id,inviteHash:hash(invite),credentials:{[hash(secret)]:actor},state:core.createState(pkg,actor)};
         persist(r);touch(r,actor);return send(res,201,{roomId:id,playerId:actor,token:secret,invite});
       }
+      const asset=/^\/api\/v1\/rooms\/([a-f0-9]{64})\/evidence\/([a-zA-Z0-9_-]{1,64})\/attachment$/.exec(u.pathname);
+      if(method==='GET'&&asset){
+        const r=rooms.get(asset[1]);if(!r)err('not_found');const actor=authenticate(req,r);touch(r,actor);
+        const e=pkg.evidence[asset[2]];
+        if(!r.state.revealed.includes(asset[2])||!e?.attachment)err('not_found');
+        const bytes=Buffer.from(e.attachment,'base64');
+        res.writeHead(200,{'Content-Type':'image/jpeg','Content-Length':bytes.length,'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});return res.end(bytes);
+      }
       const m=/^\/api\/v1\/rooms\/([a-f0-9]{64})\/(join|state|commands|search)$/.exec(u.pathname);
       if(!m)err('not_found');
       const roomId=m[1],op=m[2];
