@@ -13,7 +13,7 @@ Aktualizacja 16.12.2026. Kolejność: ROADMAP.md. P0 = konieczne dla gry; P1 = j
 | UI-03 | P0 | Fotorealistyczne statyczne urządzenia i narzędzia | UI-02 | WORKING | Kierunek laptopa zatwierdzony. 1f31ce4, 7 zdjęć i interaktywnych powierzchni, nawigacja poza nimi. QA lokalne PASS. Do odbioru przez Michała komplet scen na komputerze i telefonie |
 | UI-04 | P1 | Spójne światło, dźwięk tła, dostępność | UI-03 | TODO | Odbiór wizualny, czytelność, klawiatura/dotyk |
 | UI-05 | P0 | Filmowy ekran startowy, wejście solo/grupa/wznowienie | UI-03 | WORKING | QA #134: menu desktop/mobile i zdjęcia z Chromium; odbiór wizualny Michała otwarty |
-| UI-06 | P0 | Chłodna współczesna oprawa: grafit, granat, akcent czerwieni | UI-03, UI-05 | IN PROGRESS | Odbiór menu, fotografii i narzędzi; bez retro |
+| UI-06 | P0 | Chłodna współczesna oprawa: grafit, granat, akcent czerwieni | UI-03, UI-05 | WORKING | Nowy grading i typografia menu, narzędzi i zdjęć; zdjęcia zachowują oryginalne przedmioty; odbiór wizualny otwarty |
  
 ## Fundament silnika i współpraca
 | ID | P | Zadanie | Zależność | Status | Kryterium odbioru / dowód |
@@ -42,7 +42,7 @@ Aktualizacja 16.12.2026. Kolejność: ROADMAP.md. P0 = konieczne dla gry; P1 = j
 |---|---|---|---|---|---|
 | TOOL-01 | P0 | Neutralne dokumenty, wyszukiwarka, mapa, tablica, CCTV | ORG-04 | VERIFIED | QA #33; kontrolowany prototyp, nie docelowe dowody |
 | TOOL-02 | P0 | Integracja narzędzi z silnikiem, chronologia i hipotezy | ENG-05, WORLD-02 | IN PROGRESS | 7 fotograficznych powierzchni i nowe API, QA #134 PASS: 2 konteksty, notatki, archiwum, procedury, wznowienie; monitoring szkoleniowy, promptowe pozycjonowanie tablicy, kompletność i UX otwarte |
-| TOOL-03A | P0 | Operacyjna mapa Trójmiasta, współdzielone punkty i zdjęcia | TOOL-02 | IN PROGRESS | Zoom/pan, warstwy, edycja, powiązania, synchronizacja, źródła i ograniczenia podkładu |
+| TOOL-03A | P0 | Operacyjna mapa Trójmiasta, współdzielone punkty i zdjęcia | TOOL-02 | WORKING | Leaflet, 57 lokalnych granic, podkład OSM, zapis i wersjonowanie pinezek, prywatność, miniatury; QA #146 w toku, realne kafle i odbiór otwarte |
 | TOOL-03 | P1 | Laboratorium i raporty badań | TOOL-02 | TODO | Asynchroniczne zdarzenia w czasie gry, stan i historia |
 | NPC-01 | P0 | Przesłuchania tekstowe z ograniczoną wiedzą i stanem NPC | WORLD-02 | IN PROGRESS | Autorskie dialogi i konfrontacje z dozwolonych faktów, historia; #103 PASS; model AI odłożony decyzją Michała |
 | NPC-02 | P0 | Walidacja odpowiedzi AI, brak spoilerów, fallback, koszty | NPC-01 | BLOCKED | Wybór modelu/API odłożony przez Michała. Dotychczasowy fallback i redakcja danych pozostają; nie uruchamiać LLM ani płatności |

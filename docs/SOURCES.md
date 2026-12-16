@@ -43,3 +43,9 @@ Nie publikować przypisań do dowodów ani wyboru afer kluczowych dla sprawy. Ka
 
 ## Zasady dostępu
 Publiczny rejestr obejmuje wyłącznie niespoilerowe źródła ogólne. Szczegółowe kontrowersje, ich źródła pierwotne i przypisania fabularne pozostają w prywatnym folderze. Nie pobrano jeszcze plików map ani fotografii; brak deklaracji ich pełnego audytu. Wersja świata gry musi mieć stałą datę. Przy doborze tras i wydarzeń odtworzyć odpowiedni rozkład i potwierdzić fakty z tej daty.
+
+## Mapa operacyjna (16.12.2026)
+- https://ckan.multimediagdansk.pl/dataset/granice-dzielnic-w-gdansku — granice Gdańska, źródło miejskie; import i uproszczenie 22 m, WGS84.
+- https://otwartedane.gdynia.pl/pl/dataset/mapa-gdyni — granice Gdyni, źródło miejskie; import i uproszczenie 22 m, WGS84.
+- https://www.openstreetmap.org/copyright oraz https://operations.osmfoundation.org/policies/tiles/ — podkład OSM dla prototypu, widoczna atrybucja, bez prefetch i masowego pobierania. Brak SLA; przed komercjalizacją osobna decyzja o dostawcy i licencji. Nie wywołujemy geokodowania ani nie wysyłamy danych sprawy do OSM.
+- https://leafletjs.com/ — Leaflet 1.9.4; lokalna zależność npm, licencja BSD-2-Clause.
