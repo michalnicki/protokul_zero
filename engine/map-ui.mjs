@@ -7,7 +7,7 @@ const bounds=[[54.1,18],[54.8,19.2]],home=[54.44,18.55];
 let instance=null,viewport=null,room=null;
 export function mapMarkup(){return '<section id="map-workspace" class="map-workspace" aria-label="Mapa operacyjna"><header class="map-head"><div><span class="map-kicker">GEO / ANALIZA TERENU</span><h2>Trójmiasto</h2></div><div class="map-actions"><button type="button" id="map-expand" aria-pressed="false">Rozwiń</button><button type="button" id="map-add" class="map-primary">+ Punkt</button></div></header><div class="map-toolbar"><label><input type="checkbox" id="map-districts" checked> Dzielnice</label><label><input type="checkbox" id="map-roads" checked> Podkład uliczny</label><select id="map-filter" aria-label="Filtr punktów"><option value="">Wszystkie kategorie</option>'+Object.entries(kinds).map(([v,n])=>'<option value="'+v+'">'+n+'</option>').join('')+'</select><button type="button" id="map-home">Trójmiasto</button></div><div class="map-layout"><div class="map-frame"><div id="geo-map" aria-label="Interaktywna mapa Trójmiasta"></div><div class="map-hud"><span id="map-coordinates">54.4400° N / 18.5500° E</span><span id="map-hint">Przesuń mapę lub wybierz punkt.</span></div></div><aside class="map-side" aria-label="Szczegóły mapy"><div id="map-district-info">Wybierz dzielnicę lub pinezkę.</div><div id="map-list"></div><div id="map-editor"></div></aside></div><p id="map-message" role="status" aria-live="polite"></p><footer class="map-credit">Podkład: <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap contributors</a>. Granice: <a href="https://ckan.multimediagdansk.pl/dataset/granice-dzielnic-w-gdansku" target="_blank" rel="noopener noreferrer">Gdańsk</a>, <a href="https://otwartedane.gdynia.pl/pl/dataset/mapa-gdyni" target="_blank" rel="noopener noreferrer">Gdynia</a> (uproszczone). Brak zweryfikowanych granic Sopotu. Oznaczenia graczy są fikcyjne.</footer></section>';}
 export function destroyMap(reset=false){
- if(instance){instance.dispose();viewport={center:instance.map.getCenter(),zoom:instance.map.getZoom(),expanded:instance.expanded};instance.map.remove();instance=null;}
+ if(instance){instance.dispose();instance.map.stop();viewport={center:instance.map.getCenter(),zoom:instance.map.getZoom(),expanded:instance.expanded};instance.map.remove();instance=null;}
  if(reset){viewport=null;room=null;}
 }
 export function updateMap(state){instance?.update(state);}
@@ -21,13 +21,14 @@ async function jpeg(file){
  }throw Error('Nie udało się zmniejszyć zdjęcia.');
  }finally{URL.revokeObjectURL(url);}
 }
-export function mountMap({state,session,command,onDirty}){
+export function mountMap({state,session,command,onDirty,onReady}){
  const root=document.querySelector('#map-workspace');if(!root)return;
  if(room!==session.roomId){viewport=null;room=session.roomId;}
  const L=globalThis.L;if(!L){root.querySelector('#map-message').textContent='Nie wczytano biblioteki mapy.';return;}
  const $=id=>root.querySelector('#'+id);let data=state,selected=null,draft=null,placing=false,editing=false,filter='',photo='',photoBusy=false,disposed=false;
  const map=L.map($('geo-map'),{zoomControl:false,attributionControl:true,minZoom:10,maxZoom:19,maxBounds:bounds,maxBoundsViscosity:.85}).setView(viewport?.center||home,viewport?.zoom||12);
  L.control.zoom({position:'topright'}).addTo(map);L.control.scale({position:'bottomleft',imperial:false}).addTo(map);
+ if(state.city&&!viewport)map.fitBounds(state.city.places.map(a=>[a.lat,a.lng]),{animate:false,padding:[30,30],maxZoom:13});
  const tiles=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxNativeZoom:19,maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a>',referrerPolicy:'strict-origin-when-cross-origin',keepBuffer:1});
  // No prefetching, caching or uploading investigation data. External service sees tile requests only.
  const original=tiles.createTile;tiles.createTile=function(coords,done){const t=original.call(this,coords,done);t.referrerPolicy='strict-origin-when-cross-origin';return t;};
@@ -41,7 +42,7 @@ export function mountMap({state,session,command,onDirty}){
  }}).addTo(map);
  fetch('/districts.json').then(r=>{if(!r.ok)throw Error();return r.json();}).then(g=>{if(disposed)return;districts.addData(g);if(!g.features.length)message('Brak lokalnych granic dzielnic.');}).catch(()=>message('Nie udało się wczytać granic dzielnic.'));
  let expanded=false;
- function expand(v){expanded=v;instance.expanded=v;root.closest('.closeup')?.classList.toggle('map-expanded',v);$('map-expand').setAttribute('aria-pressed',String(v));$('map-expand').textContent=v?'Zwiń':'Rozwiń';requestAnimationFrame(()=>map.invalidateSize());}
+ function expand(v){expanded=v;instance.expanded=v;root.closest('.closeup')?.classList.toggle('map-expanded',v);$('map-expand').setAttribute('aria-pressed',String(v));$('map-expand').textContent=v?'Zwiń':'Rozwiń';requestAnimationFrame(()=>{if(!disposed)map.invalidateSize();});}
  function setPosition(p){if(!placing)return;placing=false;map.getContainer().classList.remove('placing');draft={lat:+p.lat.toFixed(6),lng:+p.lng.toFixed(6)};selected=null;photo='';edit(null);$('map-hint').textContent='Uzupełnij dane punktu.';}
  map.on('click',e=>setPosition(e.latlng));map.on('moveend',()=>{const p=map.getCenter();$('map-coordinates').textContent=p.lat.toFixed(4)+'° N / '+p.lng.toFixed(4)+'° E';});
  function label(id,rows){const item=rows.find(x=>x.id===id);return item?.title||item?.name||item?.text?.slice(0,80)||id;}
@@ -90,5 +91,5 @@ export function mountMap({state,session,command,onDirty}){
  $('map-districts').addEventListener('change',e=>e.target.checked?districts.addTo(map):districts.remove());
  $('map-roads').addEventListener('change',e=>e.target.checked?tiles.addTo(map):tiles.remove());
  instance={map,expanded:false,update(next){data=next;renderList();if(!editing)details();},dispose(){disposed=true;}};
- expand(!!viewport?.expanded);renderList();details();requestAnimationFrame(()=>map.invalidateSize());
+ expand(!!viewport?.expanded);renderList();details();onReady?.(map);requestAnimationFrame(()=>{if(!disposed)map.invalidateSize();});
 }

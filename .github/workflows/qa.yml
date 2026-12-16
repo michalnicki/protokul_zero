@@ -70,6 +70,7 @@ jobs:
       - run: node tests/integration-smoke.cjs
         env:
           PZ_QA_SCREENSHOTS: qa-screenshots
+      - run: node tests/city-smoke.cjs
       - run: node tests/map-browser-smoke.cjs
         env:
           PZ_QA_SCREENSHOTS: qa-screenshots

@@ -5,7 +5,7 @@ const core=require('./core.cjs');
 const token=()=>crypto.randomBytes(32).toString('hex');
 const hash=t=>crypto.createHash('sha256').update(t).digest('hex');
 const err=(code)=>{throw Object.assign(new Error(code),{code});};
-function start({dir,packageData,host='127.0.0.1',port=0,autoClock=true,minuteMs=60000,leaseMs=30000,storage='json'}){
+function start({dir,packageData,mediaDir,host='127.0.0.1',port=0,autoClock=true,minuteMs=60000,leaseMs=30000,storage='json'}){
   if(!dir||!packageData||!['127.0.0.1','::1'].includes(host))throw Error('Local development only');
   if(!Number.isSafeInteger(minuteMs)||minuteMs<100||!Number.isSafeInteger(leaseMs)||leaseMs<100)throw Error('Invalid clock settings');
   const pkg=core.validatePackage(packageData), rooms=new Map(), presence=new Map();
@@ -52,8 +52,8 @@ function start({dir,packageData,host='127.0.0.1',port=0,autoClock=true,minuteMs=
         const bytes=fs.readFileSync(require.resolve('leaflet/dist/'+file));res.writeHead(200,{'Content-Type':file.endsWith('.js')?'text/javascript':'text/css','X-Content-Type-Options':'nosniff','Cache-Control':'public,max-age=86400'});return res.end(bytes);
       }
       if(method==='GET'&&u.pathname.startsWith('/assets/')&&require('../backend/office-assets.cjs')(u.pathname,res))return;
-      if(method==='GET'&&['/','/integration.css','/integration.mjs','/map-ui.mjs','/map.css','/districts.json'].includes(u.pathname)){
-        const files={'/':['index.html','text/html'],'/integration.css':['integration.css','text/css'],'/integration.mjs':['integration.mjs','text/javascript'],'/map-ui.mjs':['map-ui.mjs','text/javascript'],'/map.css':['map.css','text/css'],'/districts.json':['districts.json','application/json']};
+      if(method==='GET'&&['/','/city-ui.mjs','/city.css','/integration.css','/integration.mjs','/map-ui.mjs','/map.css','/districts.json'].includes(u.pathname)){
+        const files={'/city-ui.mjs':['city-ui.mjs','text/javascript'],'/city.css':['city.css','text/css'],'/':['index.html','text/html'],'/integration.css':['integration.css','text/css'],'/integration.mjs':['integration.mjs','text/javascript'],'/map-ui.mjs':['map-ui.mjs','text/javascript'],'/map.css':['map.css','text/css'],'/districts.json':['districts.json','application/json']};
         const [file,type]=files[u.pathname];res.writeHead(200,{'Content-Type':type+'; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer'});return res.end(fs.readFileSync(path.join(__dirname,file)));
       }
       if(method==='GET'&&u.pathname==='/api/v1/case')return send(res,200,{id:pkg.id,title:pkg.title,version:pkg.version});
@@ -66,6 +66,24 @@ function start({dir,packageData,host='127.0.0.1',port=0,autoClock=true,minuteMs=
         const id=token(),actor='p_'+token().slice(0,20),secret=token(),invite=token();
         const r={id,inviteHash:hash(invite),credentials:{[hash(secret)]:actor},state:core.createState(pkg,actor)};
         persist(r);touch(r,actor);return send(res,201,{roomId:id,playerId:actor,token:secret,invite});
+      }
+      const cityAsset=/^\/api\/v1\/rooms\/([a-f0-9]{64})\/city\/(address|cameras|image|rooms|baltic|interiors|life|faces|yards|frames)$/.exec(u.pathname);
+      if(method==='GET'&&cityAsset){
+        const r=rooms.get(cityAsset[1]),op=cityAsset[2];
+        if(!r?.state.city)err('not_found');
+        const actor=authenticate(req,r);touch(r,actor);
+        if(['address','cameras','image'].includes(op)){
+          try{return send(res,200,await require('./public-city.cjs').load(op,u));}
+          catch{return send(res,503,{error:'offline'});}
+        }
+        if(!mediaDir)err('not_found');
+        if(op==='frames'){
+          const loc=r.state.city.at[actor]||pkg.world.city.base;
+          if(!r.state.city.frames.length&&!pkg.world.city.places.some(x=>x.id===loc&&x.space==='monitor'))err('not_found');
+        }
+        const file=path.join(mediaDir,op+'.png');if(!fs.existsSync(file))err('not_found');
+        res.writeHead(200,{'Content-Type':'image/png','Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'});
+        const stream=fs.createReadStream(file);stream.on('error',()=>res.destroy());return stream.pipe(res);
       }
       const asset=/^\/api\/v1\/rooms\/([a-f0-9]{64})\/evidence\/([a-zA-Z0-9_-]{1,64})\/attachment$/.exec(u.pathname);
       if(method==='GET'&&asset){
@@ -140,6 +158,6 @@ if(require.main===module){
   const external=process.env.PZ_CASE_PATH;
   let packageData=require('./neutral-case-v2.cjs');
   if(external){const target=fs.realpathSync(external),root=fs.realpathSync(path.join(__dirname,'..'));if(target===root||target.startsWith(root+path.sep))throw Error('Private case must remain outside the repository');packageData=JSON.parse(fs.readFileSync(target,'utf8'));}
-  const {server}=start({dir,packageData,port:8788,storage:process.env.PZ_STORAGE||'sqlite'});
+  const {server}=start({dir,packageData,mediaDir:external?path.join(path.dirname(external),'media'):undefined,port:8788,storage:process.env.PZ_STORAGE||'sqlite'});
   server.on('listening',()=>console.log('Neutral engine API: http://127.0.0.1:8788'));
 }

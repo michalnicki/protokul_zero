@@ -43,7 +43,12 @@ function apply(s,p,actor,c){
  case 'procedure.reconsider':{
   active(s,l,actor);const r=l.requests[c.key];check(r&&r.state==='denied'&&r.appeals<1,'not_authorized');
   const extra=evidenceList(s,p,c.evidence);check(extra.some(k=>!r.evidence.includes(k)),'invalid_evidence');
-  check(text(c.reason));r.evidence=[...new Set([...r.evidence,...extra])];r.appeals++;r.state='pending';r.due=s.minute+RULES[r.kind].delay;r.reason=c.reason;
+  check(text(c.reason));
+  if(s.city){
+   r.original={at:r.decidedAt,reason:r.reason,explanation:r.explanation,evidence:r.evidence};
+   delete r.decidedAt;delete r.explanation;
+  }
+  r.evidence=[...new Set([...r.evidence,...extra])];r.appeals++;r.state='pending';r.due=s.minute+RULES[r.kind].delay;r.reason=c.reason;
   notice(s,l,'reconsideration',{request:r.id});return true;}
  case 'procedure.execute':case 'procedure.override':{
   active(s,l,actor);const r=l.requests[c.key];check(r,'not_found');
@@ -98,6 +103,34 @@ function advance(s,p){
   if(r.state==='pending'&&r.due<=s.minute){
    const decision=evaluate(s,p,r,l);r.state=decision.approved?'approved':'denied';r.decidedAt=s.minute;
    r.explanation=decision.approved?'Udokumentowano wymagane przesłanki w modelu gry.':'Nie udokumentowano wszystkich wymaganych przesłanek.';
+   if(s.city){
+    const grounds={
+     search:'związek wskazanego miejsca z osobą oraz możliwość odnalezienia tam materiału',
+     records:'związek danych z osobą oraz proporcjonalność zakresu żądania',
+     seize:'związek przedmiotu ze sprawą oraz jego wartość dowodową',
+     protect:'konkretne zagrożenie dla świadka',observe:'cel obserwacji i jej proporcjonalność',
+     examine:'pochodzenie przedmiotu i potrzebę badania',
+     confront:'sprzeczność wymagającą wyjaśnienia',
+     detain:'podstawę podejrzenia i ryzyko utrudnienia czynności',
+     remand:'wysokie prawdopodobieństwo udziału, ryzyko utrudnienia oraz niewystarczalność innych środków'
+    };
+    r.explanation=(decision.approved?'Uwzględniono wniosek. Materiał potwierdza ':'Odmowa. Materiał powinien łącznie wykazać ')+grounds[r.kind]+'.';
+    if(!decision.approved){
+     const issues={
+      suspicion:'Na czym opiera się podejrzenie wobec tej osoby?',
+      strong_suspicion:'Co wskazuje na wysokie prawdopodobieństwo udziału tej osoby?',
+      flight_risk:'Jakie konkretne ryzyko uzasadnia izolację?',
+      alternatives_inadequate:'Dlaczego łagodniejszy środek byłby niewystarczający?',
+      location_link:'Co łączy osobę z miejscem opisanym we wniosku?',
+      evidence_expected:'Dlaczego właśnie tam można spodziewać się materiału?',
+      item_link:'Jak ustalono pochodzenie przedmiotu?',witness_risk:'Z czego wynika zagrożenie dla świadka?',
+      investigation_link:'Czemu ma służyć obserwacja?',proportionality:'Dlaczego nie wystarczy węższy zakres czynności?',
+      data_link:'Z czego wynika związek tej osoby z żądanymi danymi?',
+      analysis_needed:'Jakiej kwestii nie da się ustalić bez badania?',contradiction:'W jakim punkcie relacje są sprzeczne?'
+     };
+     r.explanation+='\n'+decision.missing.map(([first])=>issues[first]).join(' ');
+    }
+   }
    // Do not leak hidden evidence IDs or missing internal rubric tags.
    if(decision.approved)r.expires=s.minute+RULES[r.kind].valid;
    notice(s,l,'decision',{request:r.id,authority:r.authority,state:r.state});

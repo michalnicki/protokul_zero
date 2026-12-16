@@ -1,3 +1,4 @@
+@import url('/city.css');
 /* Main menu: photographic composition, not the old motion-comic intro. */
 .title-screen{position:relative;min-height:100dvh;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.8fr);align-items:end;isolation:isolate;overflow:hidden;padding:clamp(28px,6vw,104px);background:#121718}
 .title-screen::before{content:"";position:absolute;inset:0;z-index:-2;background:url('/assets/office.png') 62% 52%/cover no-repeat;filter:brightness(.85)}

@@ -101,19 +101,19 @@ function apply(s,p,actor,c){
   const r=p.world.recovery.find(x=>x.id===c.key);check(r&&s.revealed.includes(r.source),'not_found');
   if(!s.revealed.includes(r.unlock))s.revealed.push(r.unlock);if(!w.recovered.includes(r.id))w.recovered.push(r.id);return true;}
  case 'npc.confront':{
-  check(own(p.npcs,c.npc)&&s.npcStatus[c.npc]!=='unavailable','unavailable');check(s.revealed.includes(c.evidence),'invalid_evidence');
+  check(own(p.npcs,c.npc)&&(s.city||s.npcStatus[c.npc]!=='unavailable'),'unavailable');check(s.revealed.includes(c.evidence),'invalid_evidence');
   const reply=(p.npcs[c.npc].confrontations||[]).find(x=>x.evidence===c.evidence);
   if(reply?.unlock&&!s.revealed.includes(reply.unlock))s.revealed.push(reply.unlock);
-  s.conversations.push({npc:c.npc,actor,minute:s.minute,question:'Okazano materiał „'+p.evidence[c.evidence].title+'”',answer:reply?p.facts[reply.fact].text:'Nie mam nic do dodania w sprawie tego materiału.'});return true;}
+  s.conversations.push({npc:c.npc,actor,minute:s.minute,presented:c.evidence,question:'Okazano materiał „'+p.evidence[c.evidence].title+'”',answer:reply?p.facts[reply.fact].text:'Nie mam nic do dodania w sprawie tego materiału.'});return true;}
  default:return false;
  }
 }
 function project(s,p,actor){
  const w=s.world;if(!w||!p.world)return null;
- const cast=p.world.authored?Object.values(p.npcs).map(x=>({id:x.id,name:x.name,bio:x.social?.bio||x.role,area:x.social?.area,topics:[]})):[];
- return {profiles:[...p.world.profiles,...cast].map(({id,name,bio,area,topics})=>({id,name,bio,area,topics:[...topics]})),
+ const cast=p.world.authored?Object.values(p.npcs).map(x=>({id:x.id,name:x.name,bio:x.social?.bio||x.role,area:x.social?.area,topics:[],face:x.social?.face,cover:x.social?.cover})):[];
+ return {profiles:[...p.world.profiles,...cast].map(({id,name,bio,area,topics,face,cover})=>({id,name,bio,area,topics:[...topics],face,cover})),
   epoch:p.world.epoch,links:(p.world.links||[]).map(({from,to,label})=>({from,to,label})),
   observations:w.observations.filter(x=>x.actor===actor).map(x=>structuredClone(x)),
-  hypotheses:Object.values(w.hypotheses).map(x=>structuredClone(x)),locations:structuredClone(w.locations),cooperation:structuredClone(w.trust),followUps:p.world.recovery.filter(x=>s.revealed.includes(x.source)&&!w.recovered.includes(x.id)).map(x=>({id:x.id,source:x.source,label:x.label}))};
+  hypotheses:Object.values(w.hypotheses).map(x=>structuredClone(x)),locations:s.city?{}:structuredClone(w.locations),cooperation:structuredClone(w.trust),followUps:s.city?[]:p.world.recovery.filter(x=>s.revealed.includes(x.source)&&!w.recovered.includes(x.id)).map(x=>({id:x.id,source:x.source,label:x.label}))};
 }
 module.exports={validate,bootstrap,advance,apply,project};

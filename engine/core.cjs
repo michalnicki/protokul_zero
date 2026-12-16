@@ -2,6 +2,7 @@
 // Pure server-side domain model. Never bundle with the client. Neutral fixtures only.
 const procedure=require('./procedure.cjs'), world=require('./world.cjs'), contract=require('./contract.cjs'), mapCore=require('./map-core.cjs');
 const clone = x => structuredClone(x);
+const city=require('./city.cjs');
 const own = (o,k) => Object.hasOwn(o,k);
 const fail = (code) => { throw Object.assign(new Error(code),{code}); };
 const check = (v,code='invalid_input') => { if(!v) fail(code); };
@@ -48,8 +49,10 @@ function validatePackage(p){
   }
   for(const e of Object.values(evidence)){check(e.source===undefined||str(e.source,200),'bad_package');check(e.date===undefined||str(e.date,100),'bad_package');check(e.kind===undefined||str(e.kind,60),'bad_package');if(e.attachment!==undefined){check(typeof e.attachment==='string'&&e.attachment.length<=700000&&/^[A-Za-z0-9+/]+={0,2}$/.test(e.attachment),'bad_package');const b=Buffer.from(e.attachment,'base64');check(b.length>=4&&b[0]===255&&b[1]===216&&b.at(-2)===255&&b.at(-1)===217,'bad_package');}}
   const worldData=world.validate(p,npcs,evidence,posts);
+  city.validate(worldData?.city,npcs,evidence,posts);
   for(const n of Object.values(npcs))for(const r of n.replies){
     check(r.requires===undefined||own(evidence,r.requires),'bad_package');
+    check(!r.turn||(own(evidence,r.turn.evidence)&&str(r.turn.after)&&str(r.turn.again)),'bad_package');
   }
   for(const n of Object.values(npcs))check((n.confrontations||[]).every(r=>own(evidence,r.evidence)&&n.knowledge.includes(r.fact)),'bad_package');
   const procedureResults=p.procedureResults||[];
@@ -63,7 +66,7 @@ function createState(pkg,hostId){
     players:{[hostId]:{id:hostId,removed:false}},notes:dict(),captures:dict(),pins:dict(),timeline:[],
     revealed:[...new Set(pkg.initialEvidence)],posts:dict(),npcStatus:dict(),conversations:[],requests:dict(),
     sanctions:[],reviews:[],report:null,finished:false,processed:[],eventLog:[],executed:[],journal:[],originHost:hostId};
-  world.bootstrap(state,pkg);if(pkg.briefing||pkg.world?.authored){for(const e of Object.values(pkg.events).filter(e=>e.at===0).sort((a,b)=>a.id.localeCompare(b.id)))applyEvent(state,pkg,e);}return state;
+  world.bootstrap(state,pkg);if(pkg.briefing||pkg.world?.authored){for(const e of Object.values(pkg.events).filter(e=>e.at===0).sort((a,b)=>a.id.localeCompare(b.id)))applyEvent(state,pkg,e);}city.init(state,pkg);return state;
 }
 function requireMember(s,actor){check(id(actor)&&own(s.players,actor)&&!s.players[actor].removed,'forbidden');}
 function addPlayer(s,actor,playerId){
@@ -77,7 +80,9 @@ function applyEvent(s,p,e){
   if(e.type==='post.publish')s.posts[e.target]={id:e.target,author:p.posts[e.target].author,text:p.posts[e.target].text,version:1,at:s.minute,deleted:false};
   if(e.type==='post.delete'&&own(s.posts,e.target))s.posts[e.target].deleted=true;
   if(e.type==='post.edit'&&own(s.posts,e.target)&&!s.posts[e.target].deleted){s.posts[e.target].text=e.value;s.posts[e.target].version++;}
-  if(e.type==='evidence.reveal'&&!s.revealed.includes(e.target))s.revealed.push(e.target);
+  if(e.type==='evidence.reveal'&&!s.revealed.includes(e.target)){
+    s.revealed.push(e.target);if(s.city)s.city.acquired[e.target]={at:s.minute,via:'dispatch'};
+  }
   if(e.type==='npc.status')s.npcStatus[e.target]=e.value;
   s.executed.push(e.id);record(s,e.type,{target:e.target});
 }
@@ -121,7 +126,9 @@ function visiblePost(s,p,x){
   const post=p.posts[x.id];
   if(!post)return clone(x);
   const comments=(post.comments||[]).filter(c=>c.at<=s.minute).map(({author,text,at})=>({author,text,at}));
-  return {...x,published:post.published??x.at,comments};
+  const shared=post.share&&s.posts[post.share];
+  return {...x,published:post.published??x.at,comments,photo:post.photo,likes:post.likes,tags:post.tags,story:post.story,
+    share:shared?(shared.deleted?{deleted:true}:{text:shared.text,author:shared.author}):undefined};
 }
 const topics=(s,n)=>n.replies.filter(r=>!r.requires||availableEvidence(s,r.requires));
 const fold=x=>x.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ł/g,'l');
@@ -135,7 +142,19 @@ function command(state,p,actor,c){
   check(!state.finished,'case_closed');
   const s=clone(state);
   if(p.procedureVersion===2&&c.type.startsWith('legal.'))fail('unknown_command');
-  if((p.procedureVersion===2&&procedure.apply(s,p,actor,c))||world.apply(s,p,actor,c)||mapCore.apply(s,p,actor,c)){
+  city.before(s,p,actor,c);
+  function advance(minutes){
+    const paused=s.paused;
+    s.paused=false;
+    while(minutes>0&&!s.finished){
+      const step=Math.min(60,minutes),next=tick(s,p,step);
+      next.journal.pop(); // Travel/wait replays its own ticks.
+      Object.assign(s,next);minutes-=step;
+    }
+    if(!s.finished)s.paused=paused;
+  }
+  if(city.apply(s,p,actor,c,advance)||(p.procedureVersion===2&&procedure.apply(s,p,actor,c))||world.apply(s,p,actor,c)||mapCore.apply(s,p,actor,c)){
+    city.after(s,p,actor,c);
     s.processed.push({actor,id:c.id,payload:contract.stable(c)});append(s,{type:'command',actor,command:c});s.revision++;return s;
   }
   switch(c.type){
@@ -152,7 +171,7 @@ function command(state,p,actor,c){
       check(visibleNote(s,actor,c.key)&&s.notes[c.key].owner===actor,'forbidden');
       const n=s.notes[c.key];check(c.version===n.version,'version_conflict');n.visibility='team';n.version++;break;}
     case 'capture.post':{
-      check(own(s.posts,c.source)&&!s.posts[c.source].deleted,'not_found');
+      check(own(s.posts,c.source)&&!s.posts[c.source].deleted&&(!p.posts[c.source]?.story||s.minute-(p.posts[c.source].published??s.posts[c.source].at)<1440),'not_found');
       const x=visiblePost(s,p,s.posts[c.source]);addOwned(s.captures,c.key,{...x,id:c.key,owner:actor,visibility:'private',source:x.id,at:s.minute});break;}
     case 'capture.share':
       check(visibleCapture(s,actor,c.key)&&s.captures[c.key].owner===actor,'forbidden');s.captures[c.key].visibility='team';break;
@@ -168,12 +187,16 @@ function command(state,p,actor,c){
       check(id(c.key)&&!s.timeline.some(t=>t.id===c.key),'duplicate_id');
       s.timeline.push({id:c.key,source:c.source,at:c.at,text:c.text,author:actor});break;
     case 'npc.ask':{
-      check(own(p.npcs,c.npc)&&s.npcStatus[c.npc]!=='unavailable','unavailable');
+      check(own(p.npcs,c.npc)&&(s.city||s.npcStatus[c.npc]!=='unavailable'),'unavailable');
       check(str(c.question,1000));const replies=topics(s,p.npcs[c.npc]), q=fold(c.question.trim());
       const reply=replies.find(r=>r.topic&&q===fold(r.topic))||replies.sort((a,b)=>b.match.length-a.match.length).find(r=>q.includes(fold(r.match)));
       if(reply?.unlock&&!s.revealed.includes(reply.unlock))s.revealed.push(reply.unlock);
       // Authored response only. No raw fact IDs, hidden knowledge, or model output.
-      s.conversations.push({npc:c.npc,actor,minute:s.minute,question:c.question,answer:reply?p.facts[reply.fact].text:'Nie potrafię odpowiedzieć na to pytanie.'});break;}
+      let answer=reply?p.facts[reply.fact].text:'Nie potrafię odpowiedzieć na to pytanie.';
+      if(reply?.turn&&s.conversations.some(x=>x.npc===c.npc&&x.presented===reply.turn.evidence)){
+        answer=s.conversations.some(x=>x.npc===c.npc&&x.answer===reply.turn.after)?reply.turn.again:reply.turn.after;
+      }
+      s.conversations.push({npc:c.npc,actor,minute:s.minute,question:c.question,answer});break;}
     case 'legal.request':{
       // Fictional prototype, not a model of real jurisdiction or a final rule.
       check(['protect','detain','search'].includes(c.kind)&&own(p.npcs,c.target)&&str(c.reason,2000));
@@ -211,6 +234,7 @@ function command(state,p,actor,c){
       s.finished=true;s.paused=true;record(s,'report.submitted');break;}
     default:fail('unknown_command');
   }
+  city.after(s,p,actor,c);
   s.processed.push({actor,id:c.id,payload:contract.stable(c)});append(s,{type:'command',actor,command:c});s.revision++;return s;
 }
 function project(s,p,actor){
@@ -220,7 +244,8 @@ function project(s,p,actor){
   return {schemaVersion:1,case:{id:p.id,version:p.version,title:p.title,briefing:p.briefing},revision:s.revision,minute:s.minute,paused:s.paused,host:s.hostId===actor,
     players:filter(s.players,()=>true),notes:filter(s.notes,n=>n.visibility==='team'||n.owner===actor),captures:filter(s.captures,n=>n.visibility==='team'||n.owner===actor),
     pins:filter(s.pins,()=>true),mapPins:mapCore.project(s,actor),timeline:clone(s.timeline),evidence:s.revealed.map(k=>({id:k,title:p.evidence[k].title,text:p.evidence[k].text,source:p.evidence[k].source,date:p.evidence[k].date,kind:p.evidence[k].kind,hasAttachment:!!p.evidence[k].attachment})),
-    posts:Object.values(s.posts).filter(x=>!x.deleted).map(x=>visiblePost(s,p,x)).sort((a,b)=>(b.published??b.at)-(a.published??a.at)),
+    city:city.project(s,p,actor),
+    posts:Object.values(s.posts).filter(x=>!x.deleted&&(!p.posts[x.id]?.story||s.minute-(p.posts[x.id].published??x.at)<1440)).map(x=>visiblePost(s,p,x)).sort((a,b)=>(b.published??b.at)-(a.published??a.at)),
     world:world.project(s,p,actor),procedure:p.procedureVersion===2?procedure.project(s):null,npcs:Object.values(p.npcs).map(n=>({id:n.id,name:n.name,role:n.role,topics:[...new Set(topics(s,n).map(r=>r.topic).filter(Boolean))],status:s.npcStatus[n.id]||'available'})),
     questions:Object.fromEntries(Object.entries(p.rubric.questions||{}).map(([section,q])=>[section,
       {prompt:q.prompt,choices:q.choices.map(({id,label})=>({id,label}))}])),
