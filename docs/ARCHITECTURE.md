@@ -3,6 +3,9 @@
 ## Obowiązujący kierunek v2
 Poniższy wcześniejszy opis jest inwentaryzacją prototypu, nie docelowym kontraktem. Zastępujemy filtry A/B równorzędnymi uprawnieniami graczy 1–8, prywatnością osobistych materiałów i współdzielonym stanem; role techniczne hosta nie mogą ograniczać narzędzi śledczych. Silnik i API niezależne od renderera: wersjonowany stan świata, kolejka zdarzeń, autorytatywny zegar, kontrolowana losowość, niezależne instytucje, walidacja rozmów NPC. Pakiety spraw i odpowiedzi pozostają prywatne. Web/Node pozostaje podstawą; test Electron/Tauri jako klient Windows, UE5 tylko po odrębnej decyzji i neutralnym spike. Nie migrować automatycznie. Pełny fotorealizm zastępuje motion comic. Zob. DESIGN, ROADMAP i BACKLOG. Ograniczenia praw, hostingu i bezpieczeństwa poniżej nadal aktualne, jeśli nie zostały zweryfikowane później.
 
+## Engine v2 — rozszerzony neutralny silnik
+Aktualny kontrakt: [ENGINE_V2.md](ENGINE_V2.md). Kod i testy na PR #3, odrębny lokalny backend, SQLite, klient API, żywy świat i fikcyjna procedura; bez LLM. Poprzedni opis v1 poniżej jest historyczny tam, gdzie v2 go zastępuje. Nie wystawiać publicznie przed audytem. Integracja rzeczywistego UI i pełna sprawa pozostają otwarte.
+
 ## Engine v1 — nowy neutralny spike
 Kontrakt i uruchomienie: [ENGINE_V1.md](ENGINE_V1.md). Kod na osobnym branchu engine-p0-foundation, lokalny port 8788, niezależny od starego backendu i UI. Nie wystawiać publicznie. Wynik engine-smoke #58 PASS nie oznacza produkcyjnego bezpieczeństwa, LLM, kompletnej symulacji ani gotowej gry.
 
