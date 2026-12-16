@@ -1,5 +1,6 @@
 'use strict';
 // Pure server-side domain model. Never bundle with the client. Neutral fixtures only.
+const procedure=require('./procedure.cjs'), world=require('./world.cjs');
 const clone = x => structuredClone(x);
 const own = (o,k) => Object.hasOwn(o,k);
 const fail = (code) => { throw Object.assign(new Error(code),{code}); };
@@ -20,24 +21,30 @@ function validatePackage(p){
   const npcs=index(p.npcs,r=>str(r.name,100) && Array.isArray(r.knowledge) && r.knowledge.every(k=>own(facts,k)));
   const posts=index(p.posts,r=>own(npcs,r.author) && str(r.text) && integer(r.at));
   const evidence=index(p.evidence,r=>str(r.title,150) && str(r.text) && Array.isArray(r.tags) && r.tags.every(t=>id(t)) && (r.subject===undefined||own(npcs,r.subject)));
-  const events=index(p.events,r=>integer(r.at)&&['post.publish','post.delete','evidence.reveal','npc.status'].includes(r.type)&&(
+  const events=index(p.events,r=>integer(r.at)&&['post.publish','post.delete','post.edit','evidence.reveal','npc.status'].includes(r.type)&&(
     r.type==='evidence.reveal'?own(evidence,r.target):
     r.type==='npc.status'?own(npcs,r.target)&&['available','unavailable'].includes(r.value):
-    own(posts,r.target)));
+    own(posts,r.target)&&(r.type!=='post.edit'||str(r.value))));
   check(Object.values(events).every(e=>e.type!=='post.publish'||e.at>=posts[e.target].at),'bad_package');
   for(const n of Object.values(npcs)){
     check(Array.isArray(n.replies) && n.replies.every(r=>str(r.match,100) && own(facts,r.fact) && n.knowledge.includes(r.fact)),'bad_package');
   }
   check(Array.isArray(p.initialEvidence)&&p.initialEvidence.every(k=>own(evidence,k)),'bad_package');
   check(p.rubric && Array.isArray(p.rubric.requiredEvidence) && p.rubric.requiredEvidence.every(k=>own(evidence,k)) && id(p.rubric.responsible) && own(npcs,p.rubric.responsible),'bad_package');
-  return {id:p.id,version:p.version,title:p.title,facts,npcs,posts,evidence,events,initialEvidence:clone(p.initialEvidence),rubric:clone(p.rubric)};
+  const worldData=world.validate(p,npcs,evidence);
+  for(const n of Object.values(npcs))check((n.confrontations||[]).every(r=>own(evidence,r.evidence)&&n.knowledge.includes(r.fact)),'bad_package');
+  const procedureResults=p.procedureResults||[];
+  check(Array.isArray(procedureResults)&&procedureResults.every(r=>own(procedure.RULES,r.kind)&&own(npcs,r.target)&&own(evidence,r.evidence)),'bad_package');
+  check(p.procedureVersion===undefined||p.procedureVersion===2,'bad_package');
+  return {id:p.id,version:p.version,title:p.title,facts,npcs,posts,evidence,events,initialEvidence:clone(p.initialEvidence),rubric:clone(p.rubric),world:worldData,procedureVersion:p.procedureVersion||1,procedureResults:clone(procedureResults)};
 }
 function createState(pkg,hostId){
   check(id(hostId));
-  return {schemaVersion:1,caseId:pkg.id,caseVersion:pkg.version,revision:0,minute:0,paused:true,hostId,
+  const state={schemaVersion:1,caseId:pkg.id,caseVersion:pkg.version,revision:0,minute:0,paused:true,hostId,
     players:{[hostId]:{id:hostId,removed:false}},notes:dict(),captures:dict(),pins:dict(),timeline:[],
     revealed:[...new Set(pkg.initialEvidence)],posts:dict(),npcStatus:dict(),conversations:[],requests:dict(),
     sanctions:[],reviews:[],report:null,finished:false,processed:[],eventLog:[],executed:[]};
+  world.bootstrap(state,pkg);return state;
 }
 function requireMember(s,actor){check(id(actor)&&own(s.players,actor)&&!s.players[actor].removed,'forbidden');}
 function addPlayer(s,actor,playerId){
@@ -49,6 +56,7 @@ function record(s,type,data={}){s.eventLog.push({minute:s.minute,type,...data});
 function applyEvent(s,p,e){
   if(e.type==='post.publish')s.posts[e.target]={id:e.target,author:p.posts[e.target].author,text:p.posts[e.target].text,version:1,at:s.minute,deleted:false};
   if(e.type==='post.delete'&&own(s.posts,e.target))s.posts[e.target].deleted=true;
+  if(e.type==='post.edit'&&own(s.posts,e.target)&&!s.posts[e.target].deleted){s.posts[e.target].text=e.value;s.posts[e.target].version++;}
   if(e.type==='evidence.reveal'&&!s.revealed.includes(e.target))s.revealed.push(e.target);
   if(e.type==='npc.status')s.npcStatus[e.target]=e.value;
   s.executed.push(e.id);record(s,e.type,{target:e.target});
@@ -56,6 +64,16 @@ function applyEvent(s,p,e){
 function tick(s,p,minutes){
   check(integer(minutes)&&minutes<=60,'bad_tick');
   if(s.paused||s.finished||!minutes)return s;
+  if(p.procedureVersion===2||p.world){
+    const n=clone(s),end=n.minute+minutes;
+    for(let minute=n.minute+1;minute<=end&&!n.finished;minute++){
+      n.minute=minute;
+      for(const e of Object.values(p.events).filter(e=>e.at<=minute&&!n.executed.includes(e.id)).sort((a,b)=>a.at-b.at||(a.id<b.id?-1:a.id>b.id?1:0)))applyEvent(n,p,e);
+      if(p.procedureVersion===2)procedure.advance(n,p);
+      world.advance(n,p);
+    }
+    n.revision++;return n;
+  }
   const n=clone(s),end=n.minute+minutes;
   const due=[...Object.values(p.events).filter(e=>e.at<=end&&!n.executed.includes(e.id)).map(e=>({...e,queue:'world'})),...n.reviews.filter(r=>!r.resolved&&r.at<=end).map(r=>({id:r.id,at:r.at,queue:'review'}))].sort((a,b)=>a.at-b.at||(a.queue<b.queue?-1:a.queue>b.queue?1:a.id<b.id?-1:a.id>b.id?1:0));
   for(const e of due){
@@ -85,6 +103,10 @@ function command(state,p,actor,c){
   if(prev){check(prev.payload===JSON.stringify(c),'idempotency_conflict');return state;}
   check(!state.finished,'case_closed');
   const s=clone(state);
+  if(p.procedureVersion===2&&c.type.startsWith('legal.'))fail('unknown_command');
+  if((p.procedureVersion===2&&procedure.apply(s,p,actor,c))||world.apply(s,p,actor,c)){
+    s.processed.push({actor,id:c.id,payload:JSON.stringify(c)});s.revision++;return s;
+  }
   switch(c.type){
     case 'clock.pause':case 'clock.resume':
       check(actor===s.hostId,'forbidden');s.paused=c.type==='clock.pause';record(s,c.type);break;
@@ -141,9 +163,9 @@ function command(state,p,actor,c){
       s.reviews.push({id:'review_'+c.id,request:r.id,actor,target:r.target,kind:'unauthorized_action',at:s.minute+2,resolved:false});
       record(s,'review.opened',{request:r.id,actor});break;}
     case 'report.submit':{
-      check(!s.reviews.some(r=>!r.resolved),'review_pending');
+      check(!s.reviews.some(r=>!r.resolved)&&!procedure.pending(s),'review_pending');
       check(id(c.responsible)&&own(p.npcs,c.responsible)&&str(c.reason)&&Array.isArray(c.evidence)&&c.evidence.length<=200&&c.evidence.every(k=>availableEvidence(s,k)),'invalid_report');
-      const supplied=[...new Set(c.evidence)];const correct=c.responsible===p.rubric.responsible, sufficient=p.rubric.requiredEvidence.every(k=>supplied.includes(k));
+      const supplied=[...new Set(c.evidence)].filter(k=>!s.procedure?.excluded.includes(k));const correct=c.responsible===p.rubric.responsible, sufficient=p.rubric.requiredEvidence.every(k=>supplied.includes(k));
       s.report={actor,responsible:c.responsible,reason:c.reason,evidence:supplied,outcome:correct&&sufficient?'supported':correct?'insufficient':'unsupported'};
       s.finished=true;s.paused=true;record(s,'report.submitted');break;}
     default:fail('unknown_command');
@@ -157,7 +179,7 @@ function project(s,p,actor){
   return {schemaVersion:1,case:{id:p.id,version:p.version,title:p.title},revision:s.revision,minute:s.minute,paused:s.paused,host:s.hostId===actor,
     players:filter(s.players,()=>true),notes:filter(s.notes,n=>n.visibility==='team'||n.owner===actor),captures:filter(s.captures,n=>n.visibility==='team'||n.owner===actor),
     pins:filter(s.pins,()=>true),timeline:clone(s.timeline),evidence:s.revealed.map(k=>({id:k,title:p.evidence[k].title,text:p.evidence[k].text})),
-    posts:filter(s.posts,x=>!x.deleted),npcs:Object.values(p.npcs).map(n=>({id:n.id,name:n.name,status:s.npcStatus[n.id]||'available'})),
+    posts:filter(s.posts,x=>!x.deleted),world:world.project(s,p),procedure:p.procedureVersion===2?procedure.project(s):null,npcs:Object.values(p.npcs).map(n=>({id:n.id,name:n.name,status:s.npcStatus[n.id]||'available'})),
     conversations:clone(s.conversations),requests:filter(s.requests,()=>true),sanctions:clone(s.sanctions),reviews:s.reviews.map(r=>({request:r.request,actor:r.actor,resolved:r.resolved})),report:s.report?clone(s.report):null,finished:s.finished};
 }
 module.exports={validatePackage,createState,addPlayer,tick,command,project};
