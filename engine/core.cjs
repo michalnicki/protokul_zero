@@ -19,7 +19,7 @@ function validatePackage(p){
   const facts=index(p.facts,r=>str(r.text));
   const npcs=index(p.npcs,r=>str(r.name,100) && Array.isArray(r.knowledge) && r.knowledge.every(k=>own(facts,k)));
   const posts=index(p.posts,r=>own(npcs,r.author) && str(r.text) && integer(r.at));
-  const evidence=index(p.evidence,r=>str(r.title,150) && str(r.text) && Array.isArray(r.tags) && r.tags.every(t=>id(t)));
+  const evidence=index(p.evidence,r=>str(r.title,150) && str(r.text) && Array.isArray(r.tags) && r.tags.every(t=>id(t)) && (r.subject===undefined||own(npcs,r.subject)));
   const events=index(p.events,r=>integer(r.at)&&['post.publish','post.delete','evidence.reveal','npc.status'].includes(r.type)&&(
     r.type==='evidence.reveal'?own(evidence,r.target):
     r.type==='npc.status'?own(npcs,r.target)&&['available','unavailable'].includes(r.value):
@@ -42,7 +42,7 @@ function createState(pkg,hostId){
 function requireMember(s,actor){check(id(actor)&&own(s.players,actor)&&!s.players[actor].removed,'forbidden');}
 function addPlayer(s,actor,playerId){
   requireMember(s,actor);check(actor===s.hostId,'forbidden');check(id(playerId)&&!own(s.players,playerId),'invalid_player');
-  check(Object.keys(s.players).length<8,'room_full');
+  check(!s.finished,'case_closed');check(Object.keys(s.players).length<8,'room_full');
   const n=clone(s);n.players[playerId]={id:playerId,removed:false};n.revision++;return n;
 }
 function record(s,type,data={}){s.eventLog.push({minute:s.minute,type,...data});}
@@ -110,7 +110,7 @@ function command(state,p,actor,c){
       // Fictional prototype, not a model of real jurisdiction or a final rule.
       check(['protect','detain','search'].includes(c.kind)&&own(p.npcs,c.target)&&str(c.reason,2000));
       check(Array.isArray(c.evidence)&&c.evidence.length<=20&&c.evidence.every(k=>availableEvidence(s,k)),'invalid_evidence');
-      const supports=[...new Set(c.evidence)].filter(k=>p.evidence[k].tags.includes('basis_'+c.kind));
+      const supports=[...new Set(c.evidence)].filter(k=>p.evidence[k].subject===c.target&&p.evidence[k].tags.includes('basis_'+c.kind));
       const approved=supports.length>=1;
       addOwned(s.requests,c.key,{id:c.key,actor,kind:c.kind,target:c.target,reason:c.reason,evidence:[...new Set(c.evidence)],decision:approved?'approved':'denied',explanation:approved?'Podstawa udokumentowana w materiałach ćwiczenia.':'Brak udokumentowanej podstawy w materiałach ćwiczenia.',executed:false});
       record(s,'legal.decision',{request:c.key,decision:approved?'approved':'denied'});break;}
