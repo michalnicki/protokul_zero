@@ -3,16 +3,17 @@ const app=document.querySelector('#app'), engine=new EngineClient(), sessionKey=
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>crypto.randomUUID();
 const vals=o=>Object.values(o||{});
-let tab='desk',guides=false,busy=false,polling=false,searchText='',searchResult=null,searchOffset=0,displayedRevision=-1,caseId=null,notice='',selectedNote=null,dirty=false;
+let tab='desk',guides=false,busy=false,polling=false,searchText='',searchResult=null,searchOffset=0,displayedRevision=-1,caseId=null,notice='',selectedNote=null,noteEditVersion=null,dirty=false,groupMode=false;
 let monitoringFrame=0;
 const nav=officeNavigation(go);
 const procedureKinds={detain:'Zatrzymanie',remand:'Tymczasowe aresztowanie',search:'Przeszukanie',seize:'Zabezpieczenie przedmiotów',protect:'Ochrona świadka',observe:'Obserwacja',records:'Dostęp do danych',examine:'Badanie materiału',confront:'Konfrontacja'};
 const stateNames={pending:'W toku',approved:'Zgoda',denied:'Odmowa',executed:'Wykonano',expired:'Wygasło',awaiting_response:'Oczekuje na wyjaśnienia',decided:'Rozstrzygnięcie',appeal_pending:'Odwołanie',final:'Zakończono',upheld:'Uwzględniono'};
 const authorities={duty_officer:'Oficer dyżurny',court:'Sąd',prosecutor:'Prokuratura',protection_unit:'Jednostka ochrony',supervisor:'Przełożony'};
 const s=()=>engine.state;
+// Prevent browser-native validation from erasing a form during background refresh.
 const status=(msg,err=false)=>{notice=msg;const e=document.querySelector('#status');if(e){e.textContent=msg;e.classList.toggle('error',err);}};
 function stored(){try{return JSON.parse(sessionStorage.getItem(sessionKey));}catch{return null;}}
-function persist(){try{sessionStorage.setItem(sessionKey,JSON.stringify(engine.session));}catch{}}
+function persist(){try{sessionStorage.setItem(sessionKey,JSON.stringify({...engine.session,groupMode}));}catch{}}
 function title(){
  const resume=stored();
  app.innerHTML='<section class="title-screen"><div class="title-content"><div class="title-kicker">Symulator śledztwa / Trójmiasto</div><h1>PROTOKÓŁ<span>ZERO</span></h1><p class="title-sub">Każdy ślad ma znaczenie. Obserwuj, weryfikuj, łącz fakty. Decyzje należą do Ciebie.</p><div class="title-menu">'+(resume?'<button id="resume">Kontynuuj śledztwo <small>↗</small></button>':'')+'<button id="start-solo">Zagraj solo <small>01</small></button><button id="start-coop">Utwórz sesję grupową <small>02–08</small></button><button id="show-join">Dołącz do sesji <small>↗</small></button></div><form id="join-form" class="title-panel" hidden><label>Kod zaproszenia<input name="invite" required autocomplete="off" placeholder="Wklej link lub kod"></label><button>Dołącz</button></form><div id="status" role="status"></div></div><div class="title-foot">PROTOKÓŁ ZERO / ENGINE V2<br>WERSJA ROBOCZA · MATERIAŁY FIKCYJNE</div></section>';
@@ -24,7 +25,7 @@ function sessionInfo(){return esc('Minuta '+s().minute+' · '+(s().paused?'Pauza
 function desk(){
  const tools=officeTools({mode:'solo'});
  return '<div class="office-shell"><div class="office-heading"><div><div class="source-label">PROTOKÓŁ ZERO / sesja szkoleniowa</div><h2>Biuro detektywa</h2></div><p>'+esc(s().case.title)+'</p></div>'+
- (engine.session.invite&&!s().finished?'<div class="office-invite"><button id="copy-invite">Kopiuj zaproszenie</button><input id="invite-url" readonly value="'+esc(link())+'" aria-label="Link zaproszenia"></div>':'')+
+ (groupMode&&engine.session.invite&&!s().finished?'<div class="office-invite"><button id="copy-invite">Kopiuj zaproszenie</button><input id="invite-url" readonly value="'+esc(link())+'" aria-label="Link zaproszenia"></div>':'')+
  '<div class="office-scene'+(guides?' guides':'')+'" id="office-scene"><img id="office-photo" src="/assets/office.png" width="1536" height="1024" alt="Fotograficzne biuro detektywa">'+tools.map(t=>'<button class="office-target" data-go="'+t.go+'" aria-label="'+esc(t.label)+'" style="--x:'+t.x+'%;--y:'+t.y+'%;--w:'+t.w+'%;--h:'+t.h+'%"><span>'+esc(t.label)+'</span></button>').join('')+'</div><div class="office-guide"><span>Wybierz przedmiot, aby rozpocząć pracę.</span><button id="office-guides" aria-pressed="'+guides+'">'+(guides?'Ukryj oznaczenia':'Pokaż oznaczenia')+'</button></div><nav class="office-access" aria-label="Przedmioty w biurze">'+tools.map(t=>'<button data-access="'+t.go+'">'+esc(t.label)+'</button>').join('')+'</nav><div id="status" role="status"></div></div>';
 }
 const btn=(action,key,label)=>'<button data-action="'+action+'" data-key="'+esc(key)+'">'+esc(label)+'</button>';
@@ -49,7 +50,7 @@ function camera(){return '<h2>Terminal śledczy</h2><details open><summary>Przes
 function web(){const posts=searchResult?.items||s().posts.slice(0,20);return '<h2>Sieć lokalna</h2>'+form('search','<label>Wyszukiwanie<input name="q" value="'+esc(searchText)+'" placeholder="Profil lub fraza"></label>','Szukaj')+'<p class="small">'+(searchResult?searchResult.total:s().posts.length)+' wpisów</p>'+posts.map(p=>record(profileName(p.author)+' · v'+p.version,p.text,btn('capture.post',p.id,'Zachowaj kopię'))).join('')+(searchResult?'<div class="row">'+(searchOffset?'<button id="search-prev">Wstecz</button>':'')+(searchOffset+20<searchResult.total?'<button id="search-next">Dalej</button>':'')+'</div>':'')+'<h3>Archiwum</h3>'+s().captures.map(c=>record(profileName(c.author)+' · wersja '+c.version,c.text,btn('download',c.id,'PNG')+(c.visibility==='private'?btn('capture.share',c.id,'Udostępnij'):btn('pin.capture',c.id,'Przypnij')))).join('');}
 function map(){return '<h2>Trójmiasto</h2><p class="small">Mapa poglądowa, nie w skali.</p><svg class="map-sketch" viewBox="0 0 300 210" role="img" aria-label="Schemat Trójmiasta"><path d="M170 0 Q85 40 170 95 T180 210 L300 210 L300 0Z" fill="#8ba5ab88"/><path d="M90 25L115 95L155 175" fill="none" stroke="#67594a" stroke-width="3"/>'+[['Gdynia',90,25],['Sopot',115,95],['Gdańsk',155,175]].map(([n,x,y])=>'<circle cx="'+x+'" cy="'+y+'" r="5" fill="#7e3928"/><text x="'+(x+10)+'" y="'+(y+5)+'" font-size="15" fill="#302b24">'+n+'</text>').join('')+'</svg><h3>Położenie postaci</h3>'+Object.entries(s().world?.locations||{}).map(([id,loc])=>record(npcName(id),loc)).join('')+'<h3>Chronologia</h3>'+form('timeline.add','<label>Materiał'+evidenceSelect()+'</label><label>Minuta zdarzenia<input type="number" min="0" name="at" required></label><label>Opis<textarea name="text" maxlength="500" required></textarea></label>','Dodaj zdarzenie')+[...s().timeline].sort((a,b)=>a.at-b.at).map(t=>record('Minuta '+t.at,t.text+' · '+evidenceName(t.source))).join('');}
 function pins(){return '<h2>Tablica śledcza</h2>'+s().pins.map(p=>{const c=s().captures.find(x=>x.id===p.source);return record(p.kind==='evidence'?evidenceName(p.source):'Kopia · '+p.source,c?.text||'Pozycja: '+p.x+', '+p.y,btn('pin.move',p.id,'Zmień położenie'));}).join('')+'<h3>Hipotezy</h3>'+form('hypothesis.create','<label>Tytuł<input name="title" maxlength="150" required></label><label>Treść<textarea name="text" required></textarea></label>'+checks('evidence'),'Dodaj hipotezę')+(s().world?.hypotheses||[]).map(h=>record(h.title,h.text+' · '+h.status,btn('hypothesis.update',h.id,'Zaktualizuj'))).join('');}
-function board(){const chosen=s().notes.find(n=>n.id===selectedNote);return '<h2>Notatnik</h2>'+form(chosen?'note.edit':'note.create','<label>Notatka<textarea id="note" name="text" maxlength="4000" required>'+esc(chosen?.text||'')+'</textarea></label>'+(chosen?'':'<label>Widoczność<select name="visibility"><option value="private">Prywatna</option><option value="team">Wspólna</option></select></label>'),chosen?'Zapisz zmiany':'Zapisz notatkę')+(chosen?'<button id="new-note">Nowa notatka</button>':'')+s().notes.map(n=>record(n.visibility==='private'?'Prywatna':'Wspólna',n.text,btn('note.select',n.id,'Edytuj')+(n.visibility==='private'&&n.owner===engine.session.playerId?btn('note.share',n.id,'Udostępnij'):''))).join('');}
+function board(){const chosen=s().notes.find(n=>n.id===selectedNote);noteEditVersion=chosen?.version??null;return '<h2>Notatnik</h2>'+form(chosen?'note.edit':'note.create','<label>Notatka<textarea id="note" name="text" maxlength="4000" required>'+esc(chosen?.text||'')+'</textarea></label>'+(chosen?'':'<label>Widoczność<select name="visibility"><option value="private">Prywatna</option><option value="team">Wspólna</option></select></label>'),chosen?'Zapisz zmiany':'Zapisz notatkę')+(chosen?'<button id="new-note">Nowa notatka</button>':'')+s().notes.map(n=>record(n.visibility==='private'?'Prywatna':'Wspólna',n.text,btn('note.select',n.id,'Edytuj')+(n.visibility==='private'&&n.owner===engine.session.playerId?btn('note.share',n.id,'Udostępnij'):''))).join('');}
 function report(){if(s().report)return '<h2>Raport złożony</h2><p>'+esc(({supported:'Wniosek poparty materiałem',insufficient:'Niewystarczający materiał',unsupported:'Wniosek niepotwierdzony',team_removed:'Zespół odsunięty'}[s().report.outcome]||s().report.outcome))+'</p>';return '<h2>Raport końcowy</h2>'+form('report.submit','<label>Osoba odpowiedzialna'+npcSelect()+'</label><label>Uzasadnienie<textarea name="reason" required></textarea></label><h3>Materiały</h3>'+checks('evidence')+[['motivation','Motyw'],['chronology','Chronologia'],['alternatives','Alternatywne hipotezy']].map(([k,n])=>'<h3>'+n+'</h3><textarea name="'+k+'" required></textarea>'+checks(k+'Evidence')).join(''),'Złóż raport');}
 const tools={docs,camera,web,map,pins,board,report};
 function render(){
@@ -64,7 +65,7 @@ function drawCamera(t){const c=document.querySelector('#cam-demo');if(!c)return;
 async function start(mode){
  if(busy)return;busy=true;status('Uruchamianie sesji…');
  try{if(!caseId)caseId=(await engine.request('GET','/api/v1/case',undefined,null)).id;
- if(mode==='resume')await engine.attach(stored());else await engine.create(caseId);
+ if(mode==='resume'){const saved=stored();groupMode=!!saved.groupMode;await engine.attach(saved);}else {groupMode=mode==='coop';await engine.create(caseId);}
  persist();tab='desk';notice='';render();if(mode!=='resume'&&s().paused)await act('clock.resume',{},false);
  }catch(e){status('Nie udało się uruchomić sesji: '+e.message,true);}finally{busy=false;}
 }
@@ -72,7 +73,7 @@ async function join(raw){
  const value=raw.includes('#join=')?raw.split('#join=').pop():raw.replace(/^#join=/,'');
  const [room,invite]=value.trim().split('.');
  if(!/^[a-f0-9]{64}$/.test(room)||!/^[a-f0-9]{64}$/.test(invite)){status('Nieprawidłowe zaproszenie.',true);return;}
- try{await engine.join(room,invite);persist();history.replaceState(null,'',location.pathname);tab='desk';notice='';render();}catch(e){status('Dołączenie nie powiodło się: '+e.message,true);}
+ try{await engine.join(room,invite);groupMode=true;persist();history.replaceState(null,'',location.pathname);tab='desk';notice='';render();}catch(e){status('Dołączenie nie powiodło się: '+e.message,true);}
 }
 const errors={version_conflict:'Materiał zmienił się na innym urządzeniu. Odśwież i spróbuj ponownie.',not_authorized:'Brak wymaganej zgody lub uprawnienia.',review_pending:'Najpierw zakończ otwartą kontrolę.',restricted:'Uprawnienia są czasowo ograniczone.',not_found:'Materiał nie jest już dostępny.',invalid_report:'Raport jest niekompletny.',case_closed:'Sprawa została zakończona.'};
 async function act(type,fields={},rerender=true){try{await engine.command(type,fields);notice='Zapisano.';if(rerender)render();else{const e=document.querySelector('#session-info');if(e)e.textContent=sessionInfo();}return true;}catch(e){status(errors[e.code]||('Nie udało się wykonać: '+e.message),true);return false;}}
@@ -87,7 +88,7 @@ app.addEventListener('submit',async e=>{
  switch(type){
  case 'search':searchText=v('q');await search();return;
  case 'note.create':fields={key,text,visibility:v('visibility')};break;
- case 'note.edit':{const n=s().notes.find(x=>x.id===selectedNote);if(!n)return;fields={key:n.id,text,version:n.version};break;}
+ case 'note.edit':{const n=s().notes.find(x=>x.id===selectedNote);if(!n)return;fields={key:n.id,text,version:noteEditVersion};break;}
  case 'npc.ask':fields={npc,question:v('question')};break;
  case 'npc.confront':fields={npc,evidence:v('evidence')};break;
  case 'procedure.submit':fields={key,kind:v('kind'),target:npc,reason:v('reason'),evidence:all('evidence')};break;
@@ -101,7 +102,7 @@ app.addEventListener('submit',async e=>{
 app.addEventListener('click',async e=>{
  const b=e.target.closest('button');if(!b)return;
  if(b.dataset.go||b.dataset.access){go(b.dataset.go||b.dataset.access,b);return;}
- if(b.id==='start-solo'||b.id==='start-coop'){await start('new');return;}
+ if(b.id==='start-solo'||b.id==='start-coop'){await start(b.id==='start-coop'?'coop':'solo');return;}
  if(b.id==='resume'){await start('resume');return;}
  if(b.id==='show-join'){document.querySelector('#join-form').hidden=false;return;}
  if(!s())return;
@@ -118,6 +119,7 @@ app.addEventListener('click',async e=>{
  case 'cam-stop':cancelAnimationFrame(monitoringFrame);return;
  }
  const a=b.dataset.action,key=b.dataset.key;if(!a)return;
+ if(dirty&&a!=='note.select'&&!confirm('Porzucić niezapisane zmiany w formularzu?'))return;
  switch(a){
  case 'pin.evidence':case 'pin.capture':await act('pin.add',{key:uid(),kind:a.split('.')[1],source:key});break;
  case 'pin.move':{const p=s().pins.find(x=>x.id===key),x=prompt('Pozycja X',p.x),y=prompt('Pozycja Y',p.y);if(x!==null&&y!==null)await act(a,{key,version:p.version,x:Number(x),y:Number(y)});break;}
