@@ -143,6 +143,7 @@ app.addEventListener('click',async e=>{
  }
 });
 setInterval(async()=>{if(!s()||polling||document.hidden)return;polling=true;try{await engine.refresh();const i=document.querySelector('#session-info');if(i)i.textContent=sessionInfo();if(tab==='desk'&&!dirty&&s().revision!==displayedRevision)displayedRevision=s().revision;}catch(e){if(e.status===403){status('Dostęp do sesji został cofnięty.',true);}else status('Brak połączenia. Spróbuj odświeżyć.',true);}finally{polling=false;}},2500);
-title();if(location.hash.startsWith('#join=')){document.querySelector('#join-form').hidden=false;document.querySelector('#join-form input').value=location.hash;}
+function showInvite(){if(!location.hash.startsWith('#join='))return;const form=document.querySelector('#join-form');if(!form)return;form.hidden=false;form.querySelector('input').value=location.hash;}
+window.addEventListener('hashchange',showInvite);title();showInvite();
 // Keep the previous form state when the shared office navigation asks for confirmation.
 window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue='';}});
