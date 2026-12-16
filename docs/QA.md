@@ -29,3 +29,7 @@ Nie traktować przerwanego CI jako zaliczonej bramki. Ponowić na aktualnym kodz
 
 - CI #1 nowego repo PASS: https://github.com/michalnicki/protokul_zero/actions/runs/49758201823. CI #5 PASS po rozszerzeniu interfejsu: https://github.com/michalnicki/protokul_zero/actions/runs/49758862734. Wyniki dotyczą kontrolowanej próbki Chromium, nie fizycznych urządzeń.
 - Nowa zawartość schema 2: rozszerzone wymagania dowodowe, test odrzucenia poprzedniego niekompletnego zestawu, pełne przejście obu trybów, wyszukiwanie z wynikiem i bez wyniku, osobny pełny test statycznego podglądu i odtworzenia sesji. CI po zmianach do odczytu. Nie deklarować wyniku przed logami.
+
+## Rebaseline v2 — 16.12.2026
+- QA #29 https://github.com/michalnicki/protokul_zero/actions/runs/49767810150 FAIL: lab-smoke timeout oczekiwania na #switch-seat. Social i legacy PASS. Następne #32 https://github.com/michalnicki/protokul_zero/actions/runs/49768302021 oraz #33 https://github.com/michalnicki/protokul_zero/actions/runs/49768412624 PASS; publikacja #5 https://github.com/michalnicki/protokul_zero/actions/runs/49768412296 PASS. Kod bazowy main 2a050d80.
+- Wymagania v2 (1–8 równorzędnych graczy, żywy świat, prywatne/wspólne materiały, przesłuchania, konsekwencje) NIE TESTOWANO; nie istnieją jako kompletne implementacje. Testy starych ról nie wystarczają. Nie obniżać testów, aby uzyskać zielone CI.
