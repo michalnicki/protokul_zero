@@ -84,7 +84,8 @@ async function join(raw){
  try{await engine.join(room,invite);groupMode=true;persist();history.replaceState(null,'',location.pathname);tab='desk';notice='';render();}catch(e){status('Dołączenie nie powiodło się: '+e.message,true);}
 }
 const errors={version_conflict:'Materiał zmienił się na innym urządzeniu. Odśwież i spróbuj ponownie.',not_authorized:'Brak wymaganej zgody lub uprawnienia.',review_pending:'Najpierw zakończ otwartą kontrolę.',restricted:'Uprawnienia są czasowo ograniczone.',not_found:'Materiał nie jest już dostępny.',invalid_report:'Raport jest niekompletny.',case_closed:'Sprawa została zakończona.'};
-async function act(type,fields={},rerender=true){try{await engine.command(type,fields);notice='Zapisano.';if(rerender)render(true);else{const e=document.querySelector('#session-info');if(e)e.textContent=sessionInfo();}return true;}catch(e){status(errors[e.code]||('Nie udało się wykonać: '+e.message),true);return false;}}
+let pendingWrites=0;
+async function act(type,fields={},rerender=true){pendingWrites++;try{await engine.command(type,fields);notice='Zapisano.';if(rerender)render(true);else{const e=document.querySelector('#session-info');if(e)e.textContent=sessionInfo();}return true;}catch(e){status(errors[e.code]||('Nie udało się wykonać: '+e.message),true);return false;}finally{pendingWrites--;}}
 async function search(offset=0){try{searchResult=await engine.search(searchText,{offset,limit:20});searchOffset=offset;render(true);}catch(e){status('Wyszukiwanie nie powiodło się.',true);}}
 function value(fd,k){return String(fd.get(k)||'');}
 app.addEventListener('input',e=>{if(s()&&e.target.closest('form')&&!e.target.closest('#join-form'))dirty=true;});
@@ -142,7 +143,14 @@ app.addEventListener('click',async e=>{
  case 'respond':case 'appeal':{const reason=prompt('Treść wyjaśnień / odwołania');if(reason)await act(a==='respond'?'procedure.respond':'procedure.appeal_review',{key,reason});break;}
  }
 });
-setInterval(async()=>{if(!s()||polling||document.hidden)return;polling=true;try{await engine.refresh();const i=document.querySelector('#session-info');if(i)i.textContent=sessionInfo();if(tab==='desk'&&!dirty&&s().revision!==displayedRevision)displayedRevision=s().revision;}catch(e){if(e.status===403){status('Dostęp do sesji został cofnięty.',true);}else status('Brak połączenia. Spróbuj odświeżyć.',true);}finally{polling=false;}},2500);
+setInterval(async()=>{if(!s()||polling||document.hidden||navigating||busy||pendingWrites)return;polling=true;try{await engine.refresh();const i=document.querySelector('#session-info');if(i)i.textContent=sessionInfo();const stale=s().revision!==displayedRevision;
+ if(tab==='desk'&&stale){displayedRevision=s().revision;return;}
+ // Do not replace active forms, in-flight zooms, or a playing CCTV canvas.
+ if(stale&&!dirty&&tab!=='camera'&&!navigating&&!document.querySelector('.office-flight')&&!document.activeElement?.closest('form')&&!document.activeElement?.closest('button')){
+  if(tab==='web'&&searchResult)searchResult=await engine.search(searchText,{offset:searchOffset,limit:20});
+  if(!dirty&&!navigating&&!pendingWrites)render(true);
+ }
+}catch(e){if(e.status===403){status('Dostęp do sesji został cofnięty. Pozostali śledczy mogą kontynuować.',true);}else status('Brak połączenia. Spróbuj odświeżyć.',true);}finally{polling=false;}},2500);
 function showInvite(){if(!location.hash.startsWith('#join='))return;const form=document.querySelector('#join-form');if(!form)return;form.hidden=false;form.querySelector('input').value=location.hash;}
 window.addEventListener('hashchange',showInvite);title();showInvite();
 // Keep the previous form state when the shared office navigation asks for confirmation.
