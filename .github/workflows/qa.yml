@@ -52,3 +52,4 @@ jobs:
       - run: node tests/engine-smoke.cjs
       - run: node tests/engine-v2-smoke.cjs
       - run: node tests/engine-storage-smoke.cjs
+      - run: node tests/engine-clock-smoke.cjs
