@@ -26,3 +26,6 @@ Nie traktować przerwanego CI jako zaliczonej bramki. Ponowić na aktualnym kodz
 - Źródłowe QA #22: legacy browser-smoke PASS, API PASS, dwa konteksty przeglądarki w coop PASS; solo FAIL z powodu dwuznacznego selektora notatnika. https://github.com/michalnicki/portfolio/actions/runs/49757257340. Selektor zawężony do header w nowym repo, bez zmiany kryteriów.
 - Źródłowy deploy #317: PASS z weryfikacją publiczną. https://github.com/michalnicki/portfolio/actions/runs/49757352866.
 - Nowa infrastruktura: testy do potwierdzenia po imporcie; fizyczny multiplayer i pełna sprawa wciąż niezweryfikowane.
+
+- CI #1 nowego repo PASS: https://github.com/michalnicki/protokul_zero/actions/runs/49758201823. CI #5 PASS po rozszerzeniu interfejsu: https://github.com/michalnicki/protokul_zero/actions/runs/49758862734. Wyniki dotyczą kontrolowanej próbki Chromium, nie fizycznych urządzeń.
+- Nowa zawartość schema 2: rozszerzone wymagania dowodowe, test odrzucenia poprzedniego niekompletnego zestawu, pełne przejście obu trybów, wyszukiwanie z wynikiem i bez wyniku, osobny pełny test statycznego podglądu i odtworzenia sesji. CI po zmianach do odczytu. Nie deklarować wyniku przed logami.
