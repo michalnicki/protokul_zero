@@ -1,0 +1,65 @@
+.office-flight {
+  position:fixed;
+  z-index:20;
+  pointer-events:none;
+  box-shadow:0 0 0 150vmax #100f0e;
+}
+body:has(.closeup) {
+  background:linear-gradient(#100d09ad,#100d09e8),url(office.png) center / cover fixed;
+}
+.closeup {
+  width:calc(100% - 24px);
+  margin:clamp(16px,4vh,48px) auto 48px;
+  background:#18201f;
+  box-shadow:0 24px 60px #000b, inset 0 1px #fff3;
+  overflow-wrap:anywhere;
+}
+.closeup h2 {margin:8px 0;line-height:1.2}
+.closeup h2:focus {outline:none}
+.closeup-camera {
+  border:clamp(6px,1vw,14px) solid #101113;
+  border-radius:16px;
+  background:linear-gradient(145deg,#263234,#101718 50%);
+  outline:2px solid #625d55;
+}
+.closeup-web {
+  max-width:430px;
+  min-height:min(72dvh,740px);
+  border:8px solid #0a0a0b;
+  outline:2px solid #807971;
+  border-radius:36px;
+  padding:12px 20px 36px;
+  background:linear-gradient(155deg,#253632,#121819);
+}
+.closeup-web::before {
+  content:"";display:block;width:74px;height:7px;margin:0 auto 26px;background:#090909;border-radius:6px;
+}
+.closeup-web input {min-width:0;flex:1 1 150px}
+.closeup-pins {border:10px ridge #765238;background:#30251d}
+.closeup-map,.closeup-docs,.closeup-board,.closeup-report {
+  color:#302b24;
+  --muted:#604f39;
+  background:linear-gradient(110deg,#f3ead4,#caba99);
+  box-shadow:3px 4px #a99674,6px 8px #66533a,0 24px 55px #000b;
+}
+.closeup-map {
+  max-width:780px;
+  background:linear-gradient(90deg,#d4ceb9,#eee8d7 49%,#b4ac96 50%,#ded8c4 52%);
+}
+.closeup-docs {border-top:12px solid #96653c;border-radius:0 12px 4px 4px}
+.closeup-board {
+  max-width:760px;
+  border-left:12px double #493829;
+  background:repeating-linear-gradient(#efe6d3 0 31px,#bec4b9 31px 32px);
+}
+.closeup-board textarea {
+  color:#1e3442;background:#fffcf066;line-height:32px;min-height:256px;
+}
+.closeup-report {max-width:740px;border-top:9px solid #64362c}
+.closeup-report .panel,.closeup-docs button {color:#f3e7d2;--muted:#c2b9a7}
+.closeup .status {color:inherit}
+@media(max-width:520px) {
+  body:has(.closeup) .top {gap:4px;padding:8px}
+  body:has(.closeup) .top .row {gap:4px}
+  body:has(.closeup) .top button {font-size:12px;padding:6px}
+}

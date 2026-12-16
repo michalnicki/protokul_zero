@@ -36,6 +36,31 @@ const A=await ca.newPage(),B=await cb.newPage();const errors=[];for(const p of [
 async function click(p,s){await p.locator(s).click({timeout:15000})}
 async function wait(p,s){await p.locator(s).waitFor({state:'visible',timeout:20000})}
 async function fits(p){assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),'horizontal overflow')}
+async function checkOffice(page,mobile){
+  await page.emulateMedia({reducedMotion:'no-preference'});
+  for(const tool of ['docs','camera','web','map','pins','board','report']){
+    const source=page.locator(mobile?'[data-access="'+tool+'"]':'.office-target[data-go="'+tool+'"]');
+    if(mobile) await source.tap();
+    else await source.click();
+    await wait(page,'.closeup-'+tool);
+    await fits(page);
+    if(tool==='docs'){
+      assert(await page.evaluate(()=>document.querySelector('.office-flight')?.getAnimations().some(a=>
+        a.effect.getKeyframes().some(k=>k.transform.includes('scale')))));
+      await page.locator('.office-flight').waitFor({state:'detached'});
+    }
+    await page.keyboard.press('Escape');
+    assert(await source.evaluate(el=>document.activeElement===el));
+  }
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await page.locator('.office-target[data-go="map"]').press('Enter');
+  await wait(page,'.closeup-map');
+  assert.equal(await page.locator('.office-flight').count(),0);
+  assert.equal(await page.locator('.closeup').evaluate(el=>el.getAnimations().length),0);
+  await click(page,'header [data-go="desk"]');
+  await page.emulateMedia({reducedMotion:'no-preference'});
+  console.log('PASS office zoom, seven tools, viewport, focus, Escape and reduced motion',page.viewportSize());
+}
 await A.goto(url);await fits(A);assert.equal(await A.locator('.hero-art svg').count(),1);await click(A,'#intro-play');await click(A,'#intro-play');assert((await A.locator('h1').textContent()).includes('Ostatni transport'));await click(A,'#next');await click(A,'#next');await click(A,'#start');await wait(A,'#invite-url');await A.waitForFunction(()=>document.querySelector('#office-photo')?.naturalWidth===1536);assert.equal(await A.locator('.office-target[data-go="camera"]').count(),0);await click(A,'#office-guides');assert.equal(await A.locator('#office-scene.guides').count(),1);await click(A,'[data-go="map"]');await click(A,'[data-city="2"]');assert.equal(await A.locator('.map-paper h3').textContent(),'Gdynia');await fits(A);await click(A,'header [data-go="desk"]');const invite=await A.locator('#invite-url').inputValue();await B.goto(invite);await wait(B,'[data-go="camera"]');await B.waitForFunction(()=>document.querySelector('#office-photo')?.naturalWidth===1536);await fits(B);
 await click(A,'[data-go="docs"]');await click(A,'[data-doc="T-A1"]');await wait(A,'.paper');assert.equal(await A.locator('.doc-table').count(),1);await click(A,'[data-doc="T-A3"]');await wait(A,'.paper');
 await click(B,'[data-go="docs"]');await click(B,'[data-doc="T-B3"]');await wait(B,'.paper');await click(B,'header [data-go="desk"]');await click(B,'[data-go="camera"]');await click(B,'#generate');await B.waitForFunction(()=>document.querySelector('#camlabel')?.textContent.includes('Wygenerowano klip'),{},{timeout:20000});assert(await B.locator('#clip').evaluate(el=>el.src.startsWith('blob:')));await wait(B,'#hotspot');await click(B,'#hotspot');await wait(B,'#camera-result');await fits(B);await click(B,'#cam-zoom');assert.equal(await B.locator('#screen.zoomed').count(),1);await click(B,'#cam-mono');assert.equal(await B.locator('#screen.mono').count(),1);await click(B,'#cam-still');await click(B,'header [data-go="desk"]');await click(B,'[data-go="pins"]');assert((await B.locator('#pins').textContent()).includes('T-B1'));await fits(B);
@@ -48,6 +73,14 @@ await B.reload();await wait(B,'header [data-go="report"]');await click(B,'header
 assert.equal(errors.length,0,errors.join('\n'));console.log('PASS two independent browser contexts, actual MediaRecorder clip, clickable object, notes sync, offline queue, search, shared report, reload');
 await ca.close();await cb.close();
 const solo=await browser.newContext({viewport:{width:360,height:800},isMobile:true,hasTouch:true});const S=await solo.newPage();S.on('pageerror',e=>errors.push(String(e)));await S.goto(url);await click(S,'#start-solo');await wait(S,'#office-photo');await S.waitForFunction(()=>document.querySelector('#office-photo')?.naturalWidth===1536);assert.equal(await S.locator('#switch-seat').count(),0);assert.equal(await S.locator('#invite-url').count(),0);assert.equal(await S.locator('.office-target').count(),7);await fits(S);
+await checkOffice(S,true);
+await S.locator('.office-target[data-go="board"]').click();
+await S.fill('#note','QA');
+S.once('dialog',dialog=>dialog.dismiss());
+await S.keyboard.press('Escape');
+assert.equal(await S.inputValue('#note'),'QA');
+await S.fill('#note','');
+await S.keyboard.press('Escape');
 await click(S,'[data-go="docs"]');await click(S,'[data-doc="T-A1"]');await wait(S,'.paper');await click(S,'[data-doc="T-A3"]');await wait(S,'.paper');
 await click(S,'header [data-go="board"]');await S.locator('#note').fill('Solo shared note');await click(S,'#note-form button');await S.waitForFunction(()=>document.querySelector('#status')?.textContent==='Zapisano');
 await click(S,'header [data-go="desk"]');await click(S,'header [data-go="board"]');assert.equal(await S.locator('#note').inputValue(),'Solo shared note');await click(S,'header [data-go="desk"]');
@@ -57,11 +90,26 @@ await click(S,'header [data-go="desk"]');await wait(S,'[data-go="docs"]');await 
 await click(S,'header [data-go="desk"]');await wait(S,'[data-go="web"]');await click(S,'[data-go="docs"]');await click(S,'[data-doc="T-B4"]');await wait(S,'.paper');await click(S,'header [data-go="desk"]');await click(S,'[data-go="web"]');await S.locator('#query').fill('sopot');await click(S,'#search button');assert((await S.locator('.network-profile').count())>=2);await S.locator('#query').fill('nieistniejacy123');await click(S,'#search button');assert.equal(await S.locator('.network-profile').count(),0);await S.locator('#query').fill('F-27');await click(S,'#search button');await click(S,'#read-social');await S.waitForFunction(()=>document.querySelector('#status')?.textContent.includes('Wpis dołączony'));
 await click(S,'header [data-go="report"]');await S.locator('[name=answer]').fill('C4');for(const id of ['T-A2','T-B2','T-A4','T-B4'])await S.locator('[value="'+id+'"]').check();await click(S,'#gate button');await wait(S,'#approve');await click(S,'#approve');await wait(S,'.complete');await S.reload();await wait(S,'#office-photo');assert.equal(await S.locator('#switch-seat').count(),0);await click(S,'header [data-go="report"]');await wait(S,'.complete');await fits(S);assert.equal(errors.length,0,errors.join('\n'));console.log('PASS solo full investigation, unified document access, shared notebook, photographic scene, no seat switch, single report approval and reload');await solo.close();
 const http=require('node:http'),previewSource=fs.readFileSync(path.join(__dirname,'../frontend/lab-preview.html'),'utf8');
-const previewServer=http.createServer((req,res)=>{if(req.url==='/assets/office.png'){res.writeHead(200,{'Content-Type':'image/png'});res.end(fs.readFileSync(path.join(__dirname,'../frontend/assets/office.png')));return}res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});res.end(previewSource)});
+const previewServer=http.createServer((req,res)=>{
+  const asset = req.url;
+  if(req.method==='GET' && (asset==='/assets/office.js' || asset==='/assets/office.css')){
+    res.writeHead(200,{'Content-Type':asset.endsWith('.js')?'text/javascript':'text/css'});
+    res.end(fs.readFileSync(path.join(__dirname,'../frontend',asset)));
+    return;
+  }
+  if(req.url==='/assets/office.png'){res.writeHead(200,{'Content-Type':'image/png'});res.end(fs.readFileSync(path.join(__dirname,'../frontend/assets/office.png')));return}res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});res.end(previewSource)});
 await new Promise(r=>previewServer.listen(0,'127.0.0.1',r));const previewUrl='http://127.0.0.1:'+previewServer.address().port;
 const pc=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true});try{
 const P=await pc.newPage();P.on('pageerror',e=>errors.push(String(e)));const requests=[];P.on('request',r=>requests.push(r.url()));
 await P.goto(previewUrl);await click(P,'#start-solo');await wait(P,'#office-photo');await P.waitForFunction(()=>document.querySelector('#office-photo')?.naturalWidth===1536);assert.equal(await P.locator('#switch-seat').count(),0);assert.equal(await P.locator('#invite-url').count(),0);
+await checkOffice(P,false);
+const desktop=await browser.newPage({viewport:{width:1366,height:850}});
+try {
+  await desktop.goto(previewUrl);
+  await click(desktop,'#start-solo');
+  await desktop.waitForFunction(()=>document.querySelector('#office-photo')?.naturalWidth===1536);
+  await checkOffice(desktop,false);
+} finally { await desktop.close() }
 await click(P,'[data-go="docs"]');await click(P,'[data-doc="T-A1"]');await P.waitForFunction(()=>document.querySelector('.paper h3')?.textContent==='Zlecenie transportu');await click(P,'[data-doc="T-A3"]');await P.waitForFunction(()=>document.querySelector('.paper h3')?.textContent==='Protokół wydania');
 await click(P,'header [data-go="desk"]');await wait(P,'[data-go="camera"]');await click(P,'[data-go="docs"]');await click(P,'[data-doc="T-B3"]');await wait(P,'.paper');await click(P,'header [data-go="desk"]');await click(P,'[data-go="camera"]');await click(P,'#fallback');await wait(P,'#hotspot');await click(P,'#hotspot');await wait(P,'#camera-result');
 await click(P,'header [data-go="report"]');await P.locator('[name=answer]').fill('F-27');for(const id of ['T-A1','T-B1','T-A3','T-B3'])await P.locator('[value="'+id+'"]').check();await click(P,'#gate button');await P.waitForFunction(()=>document.querySelector('h2')?.textContent.includes('Gdzie odłożono'));
