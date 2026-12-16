@@ -16,12 +16,6 @@ body:has(.closeup) {
 }
 .closeup h2 {margin:8px 0;line-height:1.2}
 .closeup h2:focus {outline:none}
-.closeup-camera {
-  border:clamp(6px,1vw,14px) solid #101113;
-  border-radius:16px;
-  background:linear-gradient(145deg,#263234,#101718 50%);
-  outline:2px solid #625d55;
-}
 .closeup-web {
   max-width:430px;
   min-height:min(72dvh,740px);
@@ -62,4 +56,70 @@ body:has(.closeup) {
   body:has(.closeup) .top {gap:4px;padding:8px}
   body:has(.closeup) .top .row {gap:4px}
   body:has(.closeup) .top button {font-size:12px;padding:6px}
+}
+/* The photograph owns the full device. Only its active pixels contain UI. */
+.closeup.closeup-camera {
+  position:fixed;inset:0;display:grid;grid-template-columns:minmax(0,1fr);place-items:center;
+  width:100%;margin:0;overflow:hidden;background:#080707;box-shadow:none;
+}
+.monitor-scene {
+  position:relative;width:min(119vw,177.68dvh);
+}
+.monitor-scene > img {display:block;width:100%;height:auto}
+.monitor-display {
+  position:absolute;overflow:auto;overscroll-behavior:contain;
+  container-type:inline-size;scrollbar-width:thin;scrollbar-color:#506065 #101619;
+  background:rgba(13,23,28,.91);color:#e1ecec;--muted:#a9bcbf;
+  font:14px/1.35 system-ui,sans-serif;
+}
+.monitor-display:focus-visible {outline:2px solid #c9ae80;outline-offset:-2px}
+.monitor-display .top {
+  min-height:0;padding:1.2cqw 2.6cqw;gap:8px;
+  background:#132126;border-bottom:1px solid #2e4249;
+}
+.monitor-display .top > div:first-child {display:flex;align-items:center;gap:1.4cqw}
+.monitor-display .top .meta {font-size:clamp(10px,1.15cqw,14px);color:#8cd3cd}
+.monitor-display .top strong,.monitor-display #rev {display:none}
+.monitor-display #connection {font-size:clamp(11px,1.15cqw,15px)}
+.monitor-display .top .row {gap:4px}
+.monitor-display .top button,.monitor-controls button {
+  color:#c8d6d7;background:#1a2c32;border:1px solid #344a51;
+  border-radius:3px;font-size:clamp(12px,1.35cqw,18px);line-height:1.25;
+  padding:.65em .8em;min-height:36px;
+}
+.monitor-display .top button {background:transparent;border-color:transparent}
+.monitor-display .top .physical-back {border-color:#496067}
+.monitor-display .top button:hover,.monitor-controls button:hover {background:#29434a}
+.monitor-controls .primary,.monitor-controls button[aria-pressed=true] {
+  background:#99d9d0;color:#102223;border-color:transparent
+}
+.monitor-controls .primary:hover,.monitor-controls button[aria-pressed=true]:hover {background:#bbede6}
+.monitor-work {
+  display:grid;grid-template-columns:minmax(0,1fr) 23%;gap:2.6cqw;
+  padding:2.4cqw 2.6cqw 0;
+}
+.monitor-view h2 {font:500 clamp(18px,2.4cqw,32px)/1.2 system-ui;margin:0 0 1.5cqw;letter-spacing:-.02em}
+.monitor-view .screen {border:0}
+.monitor-view .camlabel {font:clamp(11px,1.25cqw,16px)/1.4 monospace;color:#a8c9cd}
+.monitor-controls {display:flex;flex-direction:column;gap:.8cqw;align-self:start}
+.monitor-controls .meta {margin:.8cqw 0;font-size:clamp(10px,1.06cqw,14px)}
+.monitor-controls button {text-align:left}
+.monitor-controls small {color:#b2bfc1;margin-top:1cqw;font-size:clamp(11px,1.2cqw,16px)}
+.monitor-display .status {margin:0 2.6cqw;font-size:12px}
+.monitor-display .status:empty {display:none}
+@container (max-width:740px) {
+  .monitor-display .top > div:first-child {display:none}
+  .monitor-display .top {justify-content:center;padding:3px}
+  .monitor-display .top button {padding:6px;min-height:40px}
+  .monitor-work {grid-template-columns:minmax(0,1fr) 30%;padding:8px;gap:8px}
+  .monitor-controls button {font-size:12px;padding:4px;min-height:36px}
+  .monitor-controls .meta {margin:0}
+  .monitor-view h2 {font-size:15px}
+}
+@container (max-width:480px) {
+  .monitor-work {grid-template-columns:minmax(0,1fr);padding:6px;gap:8px}
+  .monitor-view .screen {max-width:460px;margin:auto}
+  .monitor-controls {display:grid;grid-template-columns:repeat(2,1fr);gap:6px}
+  .monitor-controls .meta,.monitor-controls small {grid-column:1/-1}
+  .monitor-controls button {min-height:44px}
 }

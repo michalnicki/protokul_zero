@@ -246,7 +246,11 @@ function start({dir=fs.mkdtempSync(path.join(os.tmpdir(),'pz-lab-')),port=0,host
     res.end(fs.readFileSync(path.join(__dirname,'../frontend',asset)));
     return;
   }
-  if(req.method==='GET'&&url.pathname==='/assets/office.png'){res.writeHead(200,{'Content-Type':'image/png','Cache-Control':'public, max-age=3600','X-Content-Type-Options':'nosniff'});res.end(fs.readFileSync(path.join(__dirname,'../frontend/assets/office.png')));return}
+  if(req.method==='GET' && (asset==='/assets/office.png' || asset==='/assets/monitor.png')){
+    res.writeHead(200,{'Content-Type':'image/png','Cache-Control':'public, max-age=3600','X-Content-Type-Options':'nosniff'});
+    res.end(fs.readFileSync(path.join(__dirname,'../frontend',asset)));
+    return;
+  }
   if(req.method==='GET'&&url.pathname==='/'){res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','Referrer-Policy':'no-referrer'});res.end(fs.readFileSync(path.join(__dirname,'../lab/index.html')));return}
   if(req.method==='POST'&&url.pathname==='/api/rooms'){
    if(rooms.size>=100)fail(429,'lab_room_limit');const request=await json(req);const mode=request.mode===undefined?'coop':request.mode;if(!['solo','coop'].includes(mode))fail(400,'invalid_mode');

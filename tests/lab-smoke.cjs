@@ -44,6 +44,30 @@ async function checkOffice(page,mobile){
     else await source.click();
     await wait(page,'.closeup-'+tool);
     await fits(page);
+    if(tool==='camera'){
+      assert(await page.locator('.monitor-scene').evaluate(scene=>{
+        const flight=document.querySelector('.office-flight');
+        if(!flight || !scene.getAnimations().length) return false;
+        const office=flight.getBoundingClientRect();
+        const glass=scene.querySelector('.monitor-display').getBoundingClientRect();
+        return Math.abs(glass.x-office.x-616*office.width/1536)<1 &&
+          Math.abs(glass.y-office.y-426*office.height/1024)<1 &&
+          Math.abs(glass.width-350*office.width/1536)<1;
+      }),'Monitor must follow the screen in the office shot');
+      await page.locator('.office-flight').waitFor({state:'detached'});
+      const bounds=await page.locator('.monitor-scene').evaluate(scene=>{
+        const img=scene.querySelector('img');
+        const rect=img.getBoundingClientRect();
+        const display=scene.querySelector('.monitor-display');
+        const glass=display.getBoundingClientRect();
+        const x=img.naturalWidth/rect.width,y=img.naturalHeight/rect.height;
+        return [img.naturalWidth,img.naturalHeight,Math.round((glass.left-rect.left)*x),
+          Math.round((glass.top-rect.top)*y),Math.round(glass.width*x),Math.round(glass.height*y),
+          glass.left>=0 && glass.right<=innerWidth && glass.top>=0 && glass.bottom<=innerHeight,
+          display.scrollWidth<=display.clientWidth];
+      });
+      assert.deepEqual(bounds,[1672,941,197,73,1276,716,true,true]);
+    }
     if(tool==='docs'){
       assert(await page.evaluate(()=>document.querySelector('.office-flight')?.getAnimations().some(a=>
         a.effect.getKeyframes().some(k=>k.transform.includes('scale')))));
@@ -53,6 +77,11 @@ async function checkOffice(page,mobile){
     assert(await source.evaluate(el=>document.activeElement===el));
   }
   await page.emulateMedia({reducedMotion:'reduce'});
+  await page.locator('.office-target[data-go="camera"]').press('Enter');
+  await wait(page,'.monitor-display');
+  assert.equal(await page.locator('.office-flight').count(),0);
+  assert.equal(await page.locator('.monitor-scene').evaluate(el=>el.getAnimations({subtree:true}).length),0);
+  await page.keyboard.press('Escape');
   await page.locator('.office-target[data-go="map"]').press('Enter');
   await wait(page,'.closeup-map');
   assert.equal(await page.locator('.office-flight').count(),0);
@@ -79,8 +108,16 @@ await S.fill('#note','QA');
 S.once('dialog',dialog=>dialog.dismiss());
 await S.keyboard.press('Escape');
 assert.equal(await S.inputValue('#note'),'QA');
-await S.fill('#note','');
-await S.keyboard.press('Escape');
+await click(S,'header [data-go="board"]');
+assert.equal(await S.inputValue('#note'),'QA');
+S.once('dialog',dialog=>dialog.dismiss());
+await click(S,'header [data-go="report"]');
+assert.equal(await S.inputValue('#note'),'QA');
+S.once('dialog',dialog=>dialog.accept());
+await click(S,'header [data-go="report"]');
+await wait(S,'.closeup-report');
+await click(S,'header [data-go="desk"]');
+console.log('PASS unsaved note guard, cancel, discard and same-tool navigation');
 await click(S,'[data-go="docs"]');await click(S,'[data-doc="T-A1"]');await wait(S,'.paper');await click(S,'[data-doc="T-A3"]');await wait(S,'.paper');
 await click(S,'header [data-go="board"]');await S.locator('#note').fill('Solo shared note');await click(S,'#note-form button');await S.waitForFunction(()=>document.querySelector('#status')?.textContent==='Zapisano');
 await click(S,'header [data-go="desk"]');await click(S,'header [data-go="board"]');assert.equal(await S.locator('#note').inputValue(),'Solo shared note');await click(S,'header [data-go="desk"]');
@@ -97,7 +134,12 @@ const previewServer=http.createServer((req,res)=>{
     res.end(fs.readFileSync(path.join(__dirname,'../frontend',asset)));
     return;
   }
-  if(req.url==='/assets/office.png'){res.writeHead(200,{'Content-Type':'image/png'});res.end(fs.readFileSync(path.join(__dirname,'../frontend/assets/office.png')));return}res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});res.end(previewSource)});
+  if(req.method==='GET' && (asset==='/assets/office.png' || asset==='/assets/monitor.png')){
+    res.writeHead(200,{'Content-Type':'image/png','Cache-Control':'public, max-age=3600','X-Content-Type-Options':'nosniff'});
+    res.end(fs.readFileSync(path.join(__dirname,'../frontend',asset)));
+    return;
+  }
+  res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});res.end(previewSource)});
 await new Promise(r=>previewServer.listen(0,'127.0.0.1',r));const previewUrl='http://127.0.0.1:'+previewServer.address().port;
 const pc=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true});try{
 const P=await pc.newPage();P.on('pageerror',e=>errors.push(String(e)));const requests=[];P.on('request',r=>requests.push(r.url()));
@@ -105,9 +147,14 @@ await P.goto(previewUrl);await click(P,'#start-solo');await wait(P,'#office-phot
 await checkOffice(P,false);
 const desktop=await browser.newPage({viewport:{width:1366,height:850}});
 try {
+  await desktop.route('**/assets/monitor.png',route=>route.abort());
   await desktop.goto(previewUrl);
   await click(desktop,'#start-solo');
   await desktop.waitForFunction(()=>document.querySelector('#office-photo')?.naturalWidth===1536);
+  await click(desktop,'.office-target[data-go="camera"]');
+  await desktop.waitForFunction(()=>document.querySelector('#status')?.textContent.includes('zdjęcia monitora'));
+  assert.equal(await desktop.locator('.monitor-scene').count(),0);
+  await desktop.unroute('**/assets/monitor.png');
   await checkOffice(desktop,false);
 } finally { await desktop.close() }
 await click(P,'[data-go="docs"]');await click(P,'[data-doc="T-A1"]');await P.waitForFunction(()=>document.querySelector('.paper h3')?.textContent==='Zlecenie transportu');await click(P,'[data-doc="T-A3"]');await P.waitForFunction(()=>document.querySelector('.paper h3')?.textContent==='Protokół wydania');
