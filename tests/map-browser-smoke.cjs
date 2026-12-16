@@ -11,7 +11,21 @@ const {chromium}=require('playwright'),{start}=require('../engine/local-server.c
  const A=await a.newPage(),B=await b.newPage(),errors=[];for(const p of [A,B])p.on('pageerror',e=>errors.push(String(e)));
  await A.goto(base);await A.locator('#start-coop').click();await A.locator('#office-photo').waitFor();
  const invite=await A.locator('#invite-url').inputValue();await B.goto(invite);await B.locator('#join-form button').click();await B.locator('#office-photo').waitFor();
- for(const p of [A,B]){await p.locator('.office-target[data-go=map]').click();await p.locator('#geo-map .leaflet-map-pane').waitFor();await p.locator('#map-expand').click();await p.waitForFunction(()=>document.querySelectorAll('#geo-map .leaflet-overlay-pane path').length>=50);}
+ for(const p of [A,B]){
+  await p.locator('.office-target[data-go=map]').click();
+  // Leaflet's absolute-positioned map pane deliberately has zero intrinsic dimensions.
+  // Check the visible viewport and actual rendered layers/controls instead.
+  await p.locator('#geo-map.leaflet-container').waitFor({state:'visible'});
+  await p.locator('#geo-map .leaflet-map-pane').waitFor({state:'attached'});
+  await p.locator('#map-expand').click();
+  await p.waitForFunction(()=>{const m=document.querySelector('#geo-map');return m&&m.clientWidth>150&&m.clientHeight>=250&&m.querySelectorAll('.leaflet-overlay-pane path').length>=50;});
+  await p.locator('#geo-map .leaflet-control-zoom-in').click();
+  await p.locator('#geo-map .leaflet-control-zoom-out').click();
+  await p.locator('#map-districts').uncheck();
+  await p.waitForFunction(()=>document.querySelectorAll('#geo-map .leaflet-overlay-pane path').length===0);
+  await p.locator('#map-districts').check();
+  await p.waitForFunction(()=>document.querySelectorAll('#geo-map .leaflet-overlay-pane path').length>=50);
+ }
  await A.locator('#map-add').click();await A.locator('#geo-map').click({position:{x:120,y:140}});
  await A.locator('#map-form').waitFor();await A.locator('#map-form [name=title]').fill('Punkt QA');await A.locator('#map-form [name=description]').fill('Neutralny opis');
  await A.locator('#map-form [name=evidence]').selectOption('doc_a');
@@ -19,10 +33,11 @@ const {chromium}=require('playwright'),{start}=require('../engine/local-server.c
  await A.locator('#map-form [name=photo]').setInputFiles({name:'training.png',mimeType:'image/png',buffer:Buffer.from(png,'base64')});await A.locator('#map-photo-preview img').waitFor();
  await A.locator('#map-form [type=submit]').click();await A.locator('#map-editor .map-detail').waitFor();assert((await A.locator('#map-editor').innerText()).includes('Punkt QA'));await A.locator('#map-editor img').waitFor();
  await B.locator('[data-map-select]').first().waitFor({timeout:15000});await B.locator('[data-map-select]').first().click();assert((await B.locator('#map-editor').innerText()).includes('Punkt QA'));await B.locator('#map-editor img').waitFor();
- await A.locator('#map-edit').click();await A.locator('#map-form [name=status]').selectOption('verified');await A.locator('#map-form [type=submit]').click();await A.locator('#map-editor .map-detail').waitFor();
+ await A.locator('#map-edit').click();await A.locator('#map-form [name=status]').selectOption('verified');await A.locator('#map-form [type=submit]').click();await A.locator('#map-editor .map-detail').waitFor();await A.waitForFunction(()=>document.querySelector('#map-editor').textContent.includes('Potwierdzone'));
+ await B.waitForFunction(()=>document.querySelector('#map-editor').textContent.includes('Potwierdzone'));
  await A.locator('#map-filter').selectOption('witness');assert.equal(await A.locator('[data-map-select]').count(),0);await A.locator('#map-filter').selectOption('');
  const shot=process.env.PZ_QA_SCREENSHOTS;if(shot){fs.mkdirSync(shot,{recursive:true});await A.screenshot({path:path.join(shot,'map-desktop.png'),fullPage:true});await B.screenshot({path:path.join(shot,'map-mobile.png'),fullPage:true});}
- A.once('dialog',d=>d.accept());await A.locator('#map-delete').click();await A.locator('[data-map-select]').waitFor({state:'detached'});
+ A.once('dialog',d=>d.accept());await A.locator('#map-delete').click();await A.locator('[data-map-select]').waitFor({state:'detached'});await B.locator('[data-map-select]').waitFor({state:'detached',timeout:15000});
  assert.deepEqual(errors,[]);console.log('PASS map browser: two devices, real districts, zoom control, pin photo upload and shared update, filter');
  }finally{if(browser)await browser.close();await new Promise(ok=>app.server.close(ok));fs.rmSync(dir,{recursive:true,force:true});}
 })().catch(e=>{console.error(e);process.exitCode=1;});
