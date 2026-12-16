@@ -1,4 +1,15 @@
 # Status produkcji (bez spoilerów)
+
+## Aktualny checkpoint v2 — 16.12.2026
+- Rebaseline zakresu: pełny fotorealizm, zbliżenia do mockupów, 1–8 graczy bez ról, wspólne i prywatne materiały, aktywna symulacja świata, przesłuchania, procedury oraz odpowiedzialność, docelowo 20/15/10 h. Wydanie Windows/Steam jako cel, nie zobowiązanie. DESIGN/ROADMAP/BACKLOG zastępują wcześniejszy zakres.
+- Stan kodu przed zmianą dokumentacji: main 2a050d80a5cc44992370cc99775d783cd3aa0082. QA #33 https://github.com/michalnicki/protokul_zero/actions/runs/49768412624 PASS; publikacja #5 https://github.com/michalnicki/protokul_zero/actions/runs/49768412296 PASS. QA #29 FAIL (test oczekiwał #switch-seat), kolejne #32 i #33 PASS. Nie potwierdza nowych wymagań.
+- Działa w neutralnych prototypach: jedno fotograficzne biuro solo, hotspoty, backend pokojów i zapisu/reconnect, narzędzia dowodowe, syntetyczny CCTV, social-lab 800 szablonowych wpisów, lokalne usuwanie i kopia PNG. Kooperacja nadal oparta na starym rozdziale ról; nowa architektura niezaimplementowana. Brak fizycznych testów urządzeń, docelowego wideo, pełnej sprawy, nowego silnika świata, AI przesłuchań i procedur.
+- Dotychczasowy prywatny scenariusz i research zachowane; konieczny redesign po odbiorze nowego neutralnego vertical slice. Nie ujawniać fabuły ani prywatnych identyfikatorów.
+- Następne: UI-02 zbliżenia do mockupów, UI-03 statyczne urządzenia, UI-04 odbiór; ograniczone projektowanie ENG-02 kontraktu API. Nie rozpoczynać produkcji głównej sprawy ani migracji UE5.
+- Decyzja techniczna: zachowanie web/Node, preferowany test Electron po vertical slice, Tauri alternatywa, UE5 osobny spike tylko przy konkretnej korzyści 3D. Brak dostępu do lokalnego UE i GPU, żadnego builda Windows ani migracji. Hosting/płatności/licencje bez zmian.
+- Commity dokumentacji: roadmap f34c74b, design d17baeb, backlog 4cdec68. To zmiany dokumentacji, nie implementacji.
+
+## Historia checkpointów (stary zakres, zachowany jako dowód)
 2026-12-16 — etap 0: organizacja i ochrona.
 
 - ROADMAP zatwierdzony przez Michała. Zmiana hostingu wymaga wcześniejszej informacji.
