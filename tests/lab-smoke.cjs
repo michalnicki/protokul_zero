@@ -1,4 +1,5 @@
 'use strict';
+const serveOfficeAsset=require('../backend/office-assets.cjs');
 const assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path');
 const {chromium}=require('playwright');const {start}=require('../backend/server.cjs');
 const dir=fs.mkdtempSync(path.join(os.tmpdir(),'pz-lab-test-'));
@@ -44,6 +45,15 @@ async function checkOffice(page,mobile){
     else await source.click();
     await wait(page,'.closeup-'+tool);
     await fits(page);
+    assert(await page.locator('.scene-photo').evaluate((scene,id)=>{
+      const img=scene.querySelector('img');
+      const surface=scene.querySelector('.surface');
+      const header=document.querySelector('header');
+      return img.naturalWidth===1672 && img.naturalHeight===941 &&
+        img.src.endsWith('/assets/'+(id==='camera'?'monitor.png':id+'.webp')) &&
+        !scene.contains(header) && !surface.querySelector('.physical-back') &&
+        getComputedStyle(document.querySelector('.closeup'),'::before').backgroundImage.indexOf('/assets/assets/')<0;
+    },tool),'photograph and external navigation: '+tool);
     if(tool==='camera'){
       assert(await page.locator('.monitor-scene').evaluate(scene=>{
         const flight=document.querySelector('.office-flight');
@@ -73,10 +83,24 @@ async function checkOffice(page,mobile){
         a.effect.getKeyframes().some(k=>k.transform.includes('scale')))));
       await page.locator('.office-flight').waitFor({state:'detached'});
     }
+    await page.locator('.office-flight').waitFor({state:'detached'});
+    assert(await page.locator('.surface').evaluate(el=>{
+      const r=el.getBoundingClientRect(),photo=el.previousElementSibling.getBoundingClientRect();
+      return r.left>=Math.max(0,photo.left)-1 && r.right<=Math.min(innerWidth,photo.right)+1 &&
+        r.top>=Math.max(document.querySelector('header').getBoundingClientRect().bottom,photo.top)-1 &&
+        r.bottom<=Math.min(innerHeight,photo.bottom)+1 && el.scrollWidth<=el.clientWidth+1;
+    }),'surface must stay inside the photo and below game navigation: '+tool);
     await page.keyboard.press('Escape');
     assert(await source.evaluate(el=>document.activeElement===el));
   }
   await page.emulateMedia({reducedMotion:'reduce'});
+  for(const tool of ['docs','web','pins','board','report']){
+    await page.locator('.office-target[data-go="'+tool+'"]').press('Enter');
+    await wait(page,'.closeup-'+tool);
+    assert.equal(await page.locator('.office-flight').count(),0);
+    assert.equal(await page.locator('.scene-photo').evaluate(el=>el.getAnimations({subtree:true}).length),0);
+    await page.keyboard.press('Escape');
+  }
   await page.locator('.office-target[data-go="camera"]').press('Enter');
   await wait(page,'.monitor-display');
   assert.equal(await page.locator('.office-flight').count(),0);
@@ -128,17 +152,7 @@ await click(S,'header [data-go="desk"]');await wait(S,'[data-go="web"]');await c
 await click(S,'header [data-go="report"]');await S.locator('[name=answer]').fill('C4');for(const id of ['T-A2','T-B2','T-A4','T-B4'])await S.locator('[value="'+id+'"]').check();await click(S,'#gate button');await wait(S,'#approve');await click(S,'#approve');await wait(S,'.complete');await S.reload();await wait(S,'#office-photo');assert.equal(await S.locator('#switch-seat').count(),0);await click(S,'header [data-go="report"]');await wait(S,'.complete');await fits(S);assert.equal(errors.length,0,errors.join('\n'));console.log('PASS solo full investigation, unified document access, shared notebook, photographic scene, no seat switch, single report approval and reload');await solo.close();
 const http=require('node:http'),previewSource=fs.readFileSync(path.join(__dirname,'../frontend/lab-preview.html'),'utf8');
 const previewServer=http.createServer((req,res)=>{
-  const asset = req.url;
-  if(req.method==='GET' && (asset==='/assets/office.js' || asset==='/assets/office.css')){
-    res.writeHead(200,{'Content-Type':asset.endsWith('.js')?'text/javascript':'text/css'});
-    res.end(fs.readFileSync(path.join(__dirname,'../frontend',asset)));
-    return;
-  }
-  if(req.method==='GET' && (asset==='/assets/office.png' || asset==='/assets/monitor.png')){
-    res.writeHead(200,{'Content-Type':'image/png','Cache-Control':'public, max-age=3600','X-Content-Type-Options':'nosniff'});
-    res.end(fs.readFileSync(path.join(__dirname,'../frontend',asset)));
-    return;
-  }
+  if(req.method==='GET' && serveOfficeAsset(req.url,res))return;
   res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});res.end(previewSource)});
 await new Promise(r=>previewServer.listen(0,'127.0.0.1',r));const previewUrl='http://127.0.0.1:'+previewServer.address().port;
 const pc=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true});try{

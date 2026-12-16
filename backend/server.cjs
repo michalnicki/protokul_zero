@@ -1,4 +1,5 @@
 'use strict';
+const serveOfficeAsset=require('./office-assets.cjs');
 // Neutral technical exercise; not the main case. Local development only.
 const http=require('node:http'), fs=require('node:fs'), path=require('node:path'), crypto=require('node:crypto'), os=require('node:os');
 const {URL}=require('node:url');
@@ -240,17 +241,7 @@ function start({dir=fs.mkdtempSync(path.join(os.tmpdir(),'pz-lab-')),port=0,host
  }
  const server=http.createServer(async(req,res)=>{try{
   const url=new URL(req.url,'http://localhost');
-  const asset = url.pathname;
-  if(req.method==='GET' && (asset==='/assets/office.js' || asset==='/assets/office.css')){
-    res.writeHead(200,{'Content-Type':asset.endsWith('.js')?'text/javascript':'text/css'});
-    res.end(fs.readFileSync(path.join(__dirname,'../frontend',asset)));
-    return;
-  }
-  if(req.method==='GET' && (asset==='/assets/office.png' || asset==='/assets/monitor.png')){
-    res.writeHead(200,{'Content-Type':'image/png','Cache-Control':'public, max-age=3600','X-Content-Type-Options':'nosniff'});
-    res.end(fs.readFileSync(path.join(__dirname,'../frontend',asset)));
-    return;
-  }
+  if(req.method==='GET' && serveOfficeAsset(url.pathname,res))return;
   if(req.method==='GET'&&url.pathname==='/'){res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','Referrer-Policy':'no-referrer'});res.end(fs.readFileSync(path.join(__dirname,'../lab/index.html')));return}
   if(req.method==='POST'&&url.pathname==='/api/rooms'){
    if(rooms.size>=100)fail(429,'lab_room_limit');const request=await json(req);const mode=request.mode===undefined?'coop':request.mode;if(!['solo','coop'].includes(mode))fail(400,'invalid_mode');
