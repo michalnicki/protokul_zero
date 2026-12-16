@@ -81,6 +81,15 @@ const cmd=(p,type,data={},expected=200)=>req('POST',url(p,'commands'),{id:'cmd_'
   const after=await view(b);assert.equal(after.minute,before.minute);assert(after.paused);assert.deepEqual(after.captures,before.captures);assert.deepEqual(after.pins,before.pins);
   app.advance(host.roomId,20);assert.equal((await view(b)).minute,before.minute);
   assert.equal((await view(other)).notes.length,0);
+  const violationRoom=await create();const witness=await req('POST',url(violationRoom,'join'),{invite:violationRoom.invite},undefined,201);
+  await cmd(violationRoom,'clock.resume');
+  await cmd(violationRoom,'legal.request',{key:'bad_request',kind:'detain',target:'npc_b',reason:'Brak podstaw',evidence:['ev_a']});
+  await cmd(violationRoom,'legal.violate_training',{key:'bad_request',confirm:true});
+  assert.equal((await view(witness)).npcs.find(x=>x.id==='npc_b').status,'unavailable');
+  app.advance(violationRoom.roomId,2);
+  await view(violationRoom,403);const remaining=await view(witness);
+  assert(remaining.host);assert.equal(remaining.sanctions[0].kind,'removed_from_case');
+  assert.equal(remaining.npcs.find(x=>x.id==='npc_b').status,'available');
   await cmd(b,'report.submit',{responsible:'npc_b',reason:'Test',evidence:['ev_a']});
   assert.equal((await view(a)).report.outcome,'insufficient');
   await cmd(host,'note.create',{key:'closed',visibility:'team',text:'no'},409);
