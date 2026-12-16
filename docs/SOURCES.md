@@ -34,6 +34,12 @@ Nie publikować przypisań do dowodów ani wyboru afer kluczowych dla sprawy. Ka
 | S-030 | https://link.springer.com/chapter/10.1007/978-3-031-33227-2_4 | Analiza prowadzenia czytelnika w kryminałach Christie | Inspiracja metodologiczna |
 | S-031 | Autorska generacja obrazu dla projektu (16.12.2026) | Fotorealistyczne fikcyjne biuro, frontend/assets/office.png | Brak zewnętrznego zdjęcia; nie jest fotografia rzeczywistej instytucji; oznaczenie AI w rejestrze |
 | S-032 | Generacja AI dla projektu na podstawie S-031 (16.12.2026) | `frontend/assets/monitor.png`, 1672 × 941, 1 603 726 B | Próbka laptopa bez treści ekranu, do oceny wizualnej. Nie jest zdjęciem rzeczywistej instytucji |
+| S-033 | Generacja AI z S-031 dla projektu (16.12.2026) | Otwarta teczka i akta, `frontend/assets/docs.webp` | 1672 × 941, WebP, odbiór wizualny otwarty |
+| S-034 | Generacja AI z S-031 dla projektu (16.12.2026) | Telefon i wyszukiwanie lokalne, `frontend/assets/web.webp` | 1672 × 941, WebP, odbiór wizualny otwarty |
+| S-035 | Generacja AI z S-031 dla projektu (16.12.2026) | Mapa, tło dekoracyjne bez wartości kartograficznej, `frontend/assets/map.webp` | 1672 × 941, WebP, odbiór wizualny otwarty |
+| S-036 | Generacja AI z S-031 dla projektu (16.12.2026) | Tablica korkowa z przypiętym arkuszem, `frontend/assets/pins.webp` | 1672 × 941, WebP, odbiór wizualny otwarty |
+| S-037 | Generacja AI z S-031 dla projektu (16.12.2026) | Notatnik spiralny, `frontend/assets/board.webp` | 1672 × 941, WebP, odbiór wizualny otwarty |
+| S-038 | Generacja AI z S-031 dla projektu (16.12.2026) | Rewers odbitki do zapisania raportu, `frontend/assets/report.webp` | 1672 × 941, WebP, odbiór wizualny otwarty |
 
 ## Zasady dostępu
 Publiczny rejestr obejmuje wyłącznie niespoilerowe źródła ogólne. Szczegółowe kontrowersje, ich źródła pierwotne i przypisania fabularne pozostają w prywatnym folderze. Nie pobrano jeszcze plików map ani fotografii; brak deklaracji ich pełnego audytu. Wersja świata gry musi mieć stałą datę. Przy doborze tras i wydarzeń odtworzyć odpowiedni rozkład i potwierdzić fakty z tej daty.

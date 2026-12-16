@@ -21,3 +21,5 @@
 - 2026-12-16: UI-02, 7ab8a39. Wspólne zbliżenia i powrót do biura w labie i podglądzie, redukcja ruchu, testy Chromium. Odbiór otwarty.
 
 - 16.12.2026 — częściowy odbiór UI-02. Ograniczona próba UI-03 w 12fd1c6 obejmuje osobny obraz laptopa S-032, powiązanie ruchu obu kadrów i sterowanie monitoringiem w obrębie matrycy. Poprawiono ochronę notatki przy zmianie narzędzia. PR #1 bez scalenia.
+
+- 16.12.2026 — po akceptacji kierunku laptopa dodano sześć ujęć S-033–S-038 i wspólny rejestr siedmiu przedmiotów. Nawigację przeniesiono poza zdjęcia. Kod i testy 1f31ce4. Pełne UI-03 czeka na odbiór.

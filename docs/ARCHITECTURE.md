@@ -3,6 +3,15 @@
 ## Obowiązujący kierunek v2
 Poniższy wcześniejszy opis jest inwentaryzacją prototypu, nie docelowym kontraktem. Zastępujemy filtry A/B równorzędnymi uprawnieniami graczy 1–8, prywatnością osobistych materiałów i współdzielonym stanem; role techniczne hosta nie mogą ograniczać narzędzi śledczych. Silnik i API niezależne od renderera: wersjonowany stan świata, kolejka zdarzeń, autorytatywny zegar, kontrolowana losowość, niezależne instytucje, walidacja rozmów NPC. Pakiety spraw i odpowiedzi pozostają prywatne. Web/Node pozostaje podstawą; test Electron/Tauri jako klient Windows, UE5 tylko po odrębnej decyzji i neutralnym spike. Nie migrować automatycznie. Pełny fotorealizm zastępuje motion comic. Zob. DESIGN, ROADMAP i BACKLOG. Ograniczenia praw, hostingu i bezpieczeństwa poniżej nadal aktualne, jeśli nie zostały zweryfikowane później.
 
+## UI-03 — mechanizm fotograficznych zbliżeń
+
+Wspólne pliki dla `lab/index.html` oraz `frontend/lab-preview.html` znajdują się w `frontend/assets/`. Obie strony ładują `scenes.js` przed `office.js`. Kopiując podgląd statyczny, zachować cały katalog zasobów.
+
+1. W `scenes.js` każdy wpis zawiera klucz narzędzia, etykiety, nazwę pliku oraz rodzaj powierzchni. `hit` opisuje pole kliknięcia w procentach. `source` wyznacza punkt startowy kamery w pikselach biura 1536 × 1024. `area` ogranicza interfejs do bezpiecznego prostokąta na zdjęciu 1672 × 941. Kolejność to x, y, szerokość, wysokość od lewego górnego rogu. Flaga `digital` zachowuje dotychczasowe filtrowanie narzędzi.
+2. Przy dodawaniu przedmiotu przygotować równoległy do powierzchni kadr z pustym miejscem na treść. Dodać zdjęcie i wpis rejestru. Serwer `backend/office-assets.cjs` wylicza dozwolone zdjęcia z rejestru. Podłączyć treść narzędzia w obu rendererach, sprawdzić także jego uprawnienia i rozszerzyć test `checkOffice`.
+3. `office.js` dekoduje ujęcie po wskazaniu, ustawieniu fokusu lub wyborze przedmiotu. Błąd pozostawia dostęp do aktualnej sceny. Podczas zbliżenia wspólny punkt obu zdjęć przemieszcza się przez 840 ms. Dla przedmiotów leżących na biurku skala kadru źródłowego jest jednolita. Dla laptopa i tablicy obie osie są dopasowane oddzielnie. To przejście dwóch ujęć 2D. Redukcja ruchu je pomija.
+4. `office.css` przycina otoczenie, zachowuje proporcje fotografii i ogranicza przewijanie do interaktywnej powierzchni. W pionie tekst na papierze układa się od lewego marginesu. Przy nietypowych proporcjach rozmyty fragment fotografii wypełnia pozostałe tło. Nagłówek gry jest osobnym elementem poza zdjęciem.
+
 ## Historyczna architektura prototypu
 Status: techniczny prototyp w branchu roboczym; nie wdrożony publicznie. Nie zawiera głównej fabuły.
 

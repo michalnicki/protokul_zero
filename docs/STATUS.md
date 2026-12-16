@@ -1,6 +1,14 @@
 # Status produkcji (bez spoilerów)
 
-## UI-03 — 16.12.2026 · IN PROGRESS · tylko monitor
+## UI-03 — 16.12.2026 · WORKING · siedem przedmiotów
+
+- Michał zaakceptował kierunek wizualny laptopa i zlecił pełny zakres UI-03. Do odbioru pozostaje zestaw siedmiu ujęć. UI-04 pozostaje w TODO.
+- Branch `ui-03-monitor` kontynuuje próbę c6d39aa. Implementacja i testy w 1f31ce4. Zależne zmiany z UI-02 są częścią historii tego brancha, więc przed odbiorem nie scalać żadnego PR. Próbę można uruchomić osobno przez `git worktree add --detach ../monitor-review c6d39aa` i `PORT=8790 node backend/server.cjs` w nowym katalogu. Main 74eba90 zachowany.
+- Po wybraniu „Zagraj solo” dostępne jest siedem stref. Zdjęcia S-032–S-038 obejmują laptop, teczkę, telefon, mapę, tablicę, notatnik i rewers odbitki na raport. Zewnętrzny pasek udostępnia powrót, notatnik i raport. Esc wraca do przedmiotu w biurze. Długie treści przewijają się na powierzchni przedmiotu.
+- Ten sam mechanizm działa na serwerze i w statycznym podglądzie solo. Dotychczasowe uprawnienia kooperacji, dane, schemat zapisu, monitoring szkoleniowy i mechaniki pozostają bez rozszerzeń. Nie zmieniano licencji ani hostingu.
+- Testy i ograniczenia w QA. Następny krok to ocena spójności ujęć, ruchu i czytelności na urządzeniach Michała.
+
+## Historia UI-03 — 16.12.2026 · próba monitora
 
 - Odbiór UI-02 jest częściowy. Michał pozytywnie ocenił główny kadr biura i potwierdził działanie zbliżeń. Oprawa mockupów CSS nie uzyskała akceptacji. [PR #1](https://github.com/michalnicki/protokul_zero/pull/1) pozostaje bez scalenia.
 - Osobny lokalny branch `ui-03-monitor` od `ui-02-office` (1e5c12a). Kod i testy 12fd1c6. Powrót do poprzedniego wariantu przez `git switch ui-02-office` i restart serwera. Brak zmian publicznego podglądu i zapisów.

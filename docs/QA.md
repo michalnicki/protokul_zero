@@ -58,3 +58,17 @@ Michał pozytywnie ocenił kadr biura i potwierdził działanie zbliżeń. Odrzu
 | Niezapisana notatka | PASS | Esc i anulowanie, ponowny wybór notatnika, anulowanie i potwierdzenie przejścia do raportu. Sprawdzono też powrót po zapisie |
 | Prywatna ścieżka próbna | PASS | Chromium na serwerze podglądu, tryb solo, odtwarzanie bez pliku, stopklatka, przejście do notatnika i anulowanie przejścia do raportu. Porównano sumy SHA-256 HTML i PNG z kopią roboczą |
 | Urządzenia fizyczne i odbiór wizualny | OTWARTE | Sprawdzić ciągłość ruchu, światło, podobieństwo obudowy do kadru biura, czytelność i przewijanie na małym ekranie |
+
+## 16.12.2026 — pełne UI-03 · 1f31ce4
+
+Michał zaakceptował kierunek laptopa. Odbiór całości pozostaje otwarty. Poniższe wyniki dotyczą uruchomienia lokalnego na Linux, Node 24.22.3 i Chromium z Playwright 1.58.2.
+
+| Próba | Wynik | Zakres |
+|---|---|---|
+| `node tests/lab-smoke.cjs` | PASS, kod 0 | API, izolacja, zapis, ponowienie offline, restart, dwa konteksty, MediaRecorder, pełne przejście solo i statyczne, ochrona notatek |
+| `node tests/legacy-smoke.cjs` | PASS, kod 0 | Starsza wersja i podgląd, zewnętrzne multimedia zastąpione w teście |
+| `node tests/social-smoke.cjs` | PASS, kod 0 | Wyszukiwanie, stronicowanie, kopia, usuwanie i eksport |
+| `checkOffice` w lab-smoke | PASS | Dla 7 przedmiotów potwierdzono poprawne zdjęcie 1672 × 941, położenie aktywnej powierzchni w kadrze poniżej nawigacji, powrót i fokus oraz redukcję ruchu. Lab 360 × 800 i statyczny podgląd 390 × 844 i 1366 × 850. Ponowienie po błędzie pliku monitora działa |
+| Dodatkowy pomiar Playwright | PASS, 56/56 | Siedem narzędzi w 320 × 640, 360 × 800, 390 × 844, 768 × 1024, 844 × 390, 1024 × 768, 1366 × 850 i 1920 × 1080. Sprawdzono granice powierzchni, położenie względem paska i brak poziomego przepełnienia. Obejrzano zrzuty desktop i telefon |
+| Prywatny serwer podglądu | PASS | Na porcie 3000 pod ścieżką /biuro/ wykonano 7 animowanych wejść i powrotów, odczyt dokumentu, wyszukiwanie, wybór miasta, sprawdzenie tablicy, zapis notatki i dostępność materiału w raporcie. Osobny kontekst otworzył zaproszenie pod tą samą ścieżką. Brak błędów JS i odpowiedzi HTTP ≥ 400 w przebiegu solo |
+| Fizyczne urządzenia i odbiór | OTWARTE | Sprawdzić ciągłość ruchu, światło, czytelność pisma, przewijanie i obsługę dotykową. Pomiary geometrii nie mierzą FPS. W pionie zalecane sprawdzenie laptopa również po obrocie telefonu |
