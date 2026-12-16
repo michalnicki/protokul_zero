@@ -35,3 +35,5 @@ Nie publikować przypisań do dowodów ani wyboru afer kluczowych dla sprawy. Ka
 
 ## Zasady dostępu
 Publiczny rejestr obejmuje wyłącznie niespoilerowe źródła ogólne. Szczegółowe kontrowersje, ich źródła pierwotne i przypisania fabularne pozostają w prywatnym folderze. Nie pobrano jeszcze plików map ani fotografii; brak deklaracji ich pełnego audytu. Wersja świata gry musi mieć stałą datę. Przy doborze tras i wydarzeń odtworzyć odpowiedni rozkład i potwierdzić fakty z tej daty.
+
+| S-031 | Autorska generacja obrazu dla projektu (16.12.2026) | Fotorealistyczne fikcyjne biuro, frontend/assets/office.png | Brak zewnętrznego zdjęcia; nie jest fotografia rzeczywistej instytucji; oznaczenie AI w rejestrze | 

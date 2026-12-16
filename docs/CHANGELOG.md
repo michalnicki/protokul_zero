@@ -13,3 +13,5 @@
 - 2026-12-16: wydzielono samodzielne repozytorium michalnicki/protokul_zero. Import snapshotu z main i protokol-zero-dev; ścieżki serwera i testów dopasowane do nowej struktury. Stare repo pozostawiono jako backup/fallback; nie przeniesiono historii commitów ani prywatnych danych. Naprawiono dwuznaczny selektor notatnika w QA solo.
 
 - Branch vertical-slice: CI #5 PASS dla mapy, intro, tablicy i narzędzi CCTV; następnie rozszerzono neutralny trening do 12 dokumentów i 8 postów na 3 profilach; nowa walidacja źródeł dla schema 2, zachowanie dawnych reguł dla istniejących sesji. Dodano oddzielny test statycznego preview. Bez publikacji, bez zmian prywatnej fabuły.
+
+- 2026-12-16: jedno fotograficzne biuro zamiast kafelków, 7 hotspotów solo, jednoczesny dostęp do odblokowanych dokumentów, bez przełączania ról; kooperacja zachowuje rozdział. Docelowe wideo przesunięte na później. Branch photo-office, a1377a3, testy 2c54bbc.

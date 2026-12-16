@@ -45,3 +45,7 @@
 - Pages: pierwsza publikacja 49760971802 FAIL w configure-pages: brak włączonego serwisu. Michał musi ustawić Settings > Pages > Source: GitHub Actions. Nie zmieniono hostingu ani nie publikowano na grupach. Stary podgląd w portfolio zachowany.
 
 - CI #25 (49761569678): wszystkie trzy zadania PASS, w tym 800-postowy demonstrator, usunięcie, zachowanie kopii, PNG, wyszukiwanie i mobilny podgląd. Michał potwierdził konfigurację Pages; ponowiono publikację 49761282043, wynik publicznego wdrożenia do sprawdzenia.
+
+## Korekta UX solo i oprawy
+- Wideo docelowe odłożone na późniejszą produkcję. Nowy priorytet: rzeczywisty fotograficzny kadr biura i klikalne przedmioty. W solo jedno biuro bez przełączania stanowisk, wszystkie odblokowane źródła dostępne z tego samego miejsca. Kooperacja zachowuje uprawnienia. Zachowano oba rejestry odczytów i starszą notatkę B.
+- Asset frontend/assets/office.png, AI-generated dla projektu, 1536×1024, 2502291 B, blob 86e33ea8ce65a7e7b36712c614f3d2cd6a50b863. W kodzie siedem stref na fotografii, opcjonalne oznaczenia i dotykowa lista. Backend i statyczny adapter zmienione; testy zaktualizowane na photo-office. CI #49767878697 do weryfikacji. Nie scalono jeszcze.
