@@ -3,7 +3,7 @@
 ## Integracja UI/Engine v2 — 16.12.2026 · WORKING
 - Branch integration-v2 łączy historię PR #2 i #3; merge commit f5594ca. Stare branche i main 74eba90 zachowane. Nowy start: npm run start:integrated z PZ_ENGINE_DIR poza repo; localhost:8788. Stary npm start pozostaje niezmieniony.
 - Nowy fotograficzny ekran tytułowy: menu solo/grupa/dołącz/wznów, bez starej grafiki motion comic. Wszystkie 7 zdjęć i animacje Codexa wykorzystane w nowym kliencie; stan pochodzi z v2 API. Wnioski, rozmowy, materiały, wyszukiwarka, zrzuty, notatki, hipotezy, mapa i raport mają interfejs. Próbki neutralne, nie właściwa sprawa.
-- Pierwsze QA integracji #129 ujawniło brak reakcji na fragment zaproszenia przy nawigacji w tej samej stronie. Poprawka bab380b; nowsze testy na 3e5a1f4. Nie oznaczać PASS bez odczytu. Ostatnie znane heads PR #2 i #3 miały zielone CI (#47 i #119).
+- Pierwsze QA integracji #129 ujawniło brak reakcji na fragment zaproszenia przy nawigacji w tej samej stronie. Poprawka bab380b; nowszy QA #134 na 3e5a1f4: wszystkie 5 jobów PASS. PR #4 otwarty jako draft. Zrzuty: https://github.com/michalnicki/protokul_zero/actions/runs/49794827790/artifacts/16998561678. Obejrzano ekran desktop/mobile i 7 powierzchni. Ostatnie znane heads PR #2 i #3 miały zielone CI (#47 i #119).
 - Odbiór menu i całości oprawy, pełne testy, UI dla bardziej zaawansowanej tablicy i procedur, docelowy monitoring i neutralny slice otwarte. Brak AI, zmiany hostingu, publikacji, kosztów i prywatnej fabuły. Nie scalać main przed odbiorem.
 
 ## Engine v2 — rozszerzenie P0 (16.12.2026)

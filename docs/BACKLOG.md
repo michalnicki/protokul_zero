@@ -12,7 +12,7 @@ Aktualizacja 16.12.2026. Kolejność: ROADMAP.md. P0 = konieczne dla gry; P1 = j
 | UI-02 | P0 | Zbliżenia do odrębnych mockupów i szybki powrót | UI-01 | WORKING | Mechanika zbliżeń działa. Michał nie zaakceptował oprawy mockupów CSS. PR #1 pozostaje bez scalenia |
 | UI-03 | P0 | Fotorealistyczne statyczne urządzenia i narzędzia | UI-02 | WORKING | Kierunek laptopa zatwierdzony. 1f31ce4, 7 zdjęć i interaktywnych powierzchni, nawigacja poza nimi. QA lokalne PASS. Do odbioru przez Michała komplet scen na komputerze i telefonie |
 | UI-04 | P1 | Spójne światło, dźwięk tła, dostępność | UI-03 | TODO | Odbiór wizualny, czytelność, klawiatura/dotyk |
-| UI-05 | P0 | Filmowy ekran startowy, wejście solo/grupa/wznowienie | UI-03 | WORKING | Nowe menu na integration-v2; odbiór wizualny Michała otwarty |
+| UI-05 | P0 | Filmowy ekran startowy, wejście solo/grupa/wznowienie | UI-03 | WORKING | QA #134: menu desktop/mobile i zdjęcia z Chromium; odbiór wizualny Michała otwarty |
  
 ## Fundament silnika i współpraca
 | ID | P | Zadanie | Zależność | Status | Kryterium odbioru / dowód |
@@ -20,7 +20,7 @@ Aktualizacja 16.12.2026. Kolejność: ROADMAP.md. P0 = konieczne dla gry; P1 = j
 | ENG-01 | P0 | Dotychczasowy backend neutralnego labu: pokoje, tokeny, zapis, reconnect | ORG-04 | VERIFIED | QA #33; Chromium/local, NIE fizyczne urządzenia |
 | ENG-02 | P0 | Kontrakt API niezależny od klienta, wersjonowanie pakietów | ENG-01 | IN PROGRESS | ENGINE_V2, walidacja pakietu i poleceń, loader prywatnego JSON, klient API, idempotencja; CI #103 engine PASS; integracja UI i pełny schemat zasobów nadal otwarte |
 | ENG-03 | P0 | Solo bez przełączania stanowisk (obecny prototyp) | ENG-01 | VERIFIED | QA #33; nie oznacza pełnej sprawy |
-| ENG-04 | P0 | Kooperacja 1–8 bez narzuconych ról, wspólny dostęp | ENG-02 | IN PROGRESS | 8 klientów HTTP na PR #3; nowy klient z wszystkimi 7 narzędziami, zaproszenie i wznowienie na integration-v2; fizyczne urządzenia i migracja starej gry otwarte |
+| ENG-04 | P0 | Kooperacja 1–8 bez narzuconych ról, wspólny dostęp | ENG-02 | IN PROGRESS | 8 klientów HTTP na PR #3; nowy klient: QA #134 PASS, dwa konteksty bez ról, 7+7 narzędzi, zaproszenie i wznowienie; fizyczne urządzenia i migracja starej gry otwarte |
 | ENG-05 | P0 | Wspólna tablica/notatnik, prywatne notatki/zrzuty, publikowanie kopii | ENG-04 | IN PROGRESS | Notatki prywatne/wspólne, piny, hipotezy, wersjonowane kopie tekstowe, klient PNG; CI #103 engine PASS; nowy test dwóch kontekstów Chromium i PNG PASS #103; integracja UI otwarta |
 | ENG-06 | P0 | Trwała baza i bezpieczny produkcyjny backend | ENG-02..05 | IN PROGRESS | SQLite WAL/FULL, zachowanie/import JSON, prywatny loader i restart; CI #103 engine PASS; hosting, HTTPS, backup produkcyjny i audyt otwarte |
 | ENG-07 | P1 | Obecność, aktywność partnera, opcjonalne zadania/komentarze | ENG-05 | TODO | Bez wymuszonej roli; test wieloosobowy |
@@ -40,7 +40,7 @@ Aktualizacja 16.12.2026. Kolejność: ROADMAP.md. P0 = konieczne dla gry; P1 = j
 | ID | P | Zadanie | Zależność | Status | Kryterium odbioru / dowód |
 |---|---|---|---|---|---|
 | TOOL-01 | P0 | Neutralne dokumenty, wyszukiwarka, mapa, tablica, CCTV | ORG-04 | VERIFIED | QA #33; kontrolowany prototyp, nie docelowe dowody |
-| TOOL-02 | P0 | Integracja narzędzi z silnikiem, chronologia i hipotezy | ENG-05, WORLD-02 | IN PROGRESS | 7 fotograficznych powierzchni i nowe API na integration-v2, testy integracji; monitoring szkoleniowy, promptowe pozycjonowanie tablicy, kompletność i UX otwarte |
+| TOOL-02 | P0 | Integracja narzędzi z silnikiem, chronologia i hipotezy | ENG-05, WORLD-02 | IN PROGRESS | 7 fotograficznych powierzchni i nowe API, QA #134 PASS: 2 konteksty, notatki, archiwum, procedury, wznowienie; monitoring szkoleniowy, promptowe pozycjonowanie tablicy, kompletność i UX otwarte |
 | TOOL-03 | P1 | Laboratorium i raporty badań | TOOL-02 | TODO | Asynchroniczne zdarzenia w czasie gry, stan i historia |
 | NPC-01 | P0 | Przesłuchania tekstowe z ograniczoną wiedzą i stanem NPC | WORLD-02 | IN PROGRESS | Autorskie dialogi i konfrontacje z dozwolonych faktów, historia; #103 PASS; model AI odłożony decyzją Michała |
 | NPC-02 | P0 | Walidacja odpowiedzi AI, brak spoilerów, fallback, koszty | NPC-01 | BLOCKED | Wybór modelu/API odłożony przez Michała. Dotychczasowy fallback i redakcja danych pozostają; nie uruchamiać LLM ani płatności |
