@@ -1,4 +1,9 @@
-# Architektura i ryzyka — etap 3, 16.12.2026
+# Architektura i ryzyka — 16.12.2026
+
+## Obowiązujący kierunek v2
+Poniższy wcześniejszy opis jest inwentaryzacją prototypu, nie docelowym kontraktem. Zastępujemy filtry A/B równorzędnymi uprawnieniami graczy 1–8, prywatnością osobistych materiałów i współdzielonym stanem; role techniczne hosta nie mogą ograniczać narzędzi śledczych. Silnik i API niezależne od renderera: wersjonowany stan świata, kolejka zdarzeń, autorytatywny zegar, kontrolowana losowość, niezależne instytucje, walidacja rozmów NPC. Pakiety spraw i odpowiedzi pozostają prywatne. Web/Node pozostaje podstawą; test Electron/Tauri jako klient Windows, UE5 tylko po odrębnej decyzji i neutralnym spike. Nie migrować automatycznie. Pełny fotorealizm zastępuje motion comic. Zob. DESIGN, ROADMAP i BACKLOG. Ograniczenia praw, hostingu i bezpieczeństwa poniżej nadal aktualne, jeśli nie zostały zweryfikowane później.
+
+## Historyczna architektura prototypu
 Status: techniczny prototyp w branchu roboczym; nie wdrożony publicznie. Nie zawiera głównej fabuły.
 
 ## Zasada architektury
