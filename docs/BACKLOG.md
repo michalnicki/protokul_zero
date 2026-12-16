@@ -9,7 +9,7 @@ Aktualizacja 16.12.2026. Kolejność: ROADMAP.md. P0 = konieczne dla gry; P1 = j
 | ORG-03 | P0 | Rebaseline, plan, tracker | ORG-01 | VERIFIED | Dokumenty v2, README i AGENTS.md zapisane i odczytane z main; checkpoint 801a00c + b06fb3c |
 | ORG-04 | P0 | Aktualny checkpoint, rollback i zasady CI | ORG-03 | VERIFIED | 2a050d80; QA #33 i deploy #5 PASS; QA #29 historyczny FAIL |
 | UI-01 | P0 | Fotograficzne biuro, 7 hotspotów | ORG-04 | VERIFIED | Neutralny kadr, aktualny QA #33; nie oznacza odbioru stylu |
-| UI-02 | P0 | Zbliżenia do odrębnych mockupów i szybki powrót | UI-01 | TODO | Kliknięcia, responsywność, test animacji/redukcji ruchu, akceptacja Michała |
+| UI-02 | P0 | Zbliżenia do odrębnych mockupów i szybki powrót | UI-01 | WORKING | 7ab8a39, QA lokalne PASS dla 7 narzędzi, ruchu i redukcji. Do odbioru przez Michała na desktopie i telefonie |
 | UI-03 | P0 | Fotorealistyczne statyczne urządzenia i narzędzia | UI-02 | TODO | Monitor, telefon, teczka, mapa, tablica, notatnik; brak dashboardu głównego |
 | UI-04 | P1 | Spójne światło, dźwięk tła, dostępność | UI-03 | TODO | Odbiór wizualny, czytelność, klawiatura/dotyk |
  
@@ -74,4 +74,4 @@ Aktualizacja 16.12.2026. Kolejność: ROADMAP.md. P0 = konieczne dla gry; P1 = j
 | REL-03 | P1 | Windows .exe, test dystrybucji i Steam beta | REL-01..02 | TODO | Rzeczywisty build i instalacja, zgoda na publikację |
 | REL-04 | P2 | Edytor spraw, generator/walidator i następne kampanie | REL-03 | TODO | Druga niezależna sprawa bez zmian rdzenia; model komercyjny osobno |
  
-Najbliższe zadanie: UI-02, potem UI-03 i UI-04. ENG-02 można projektować równolegle jako ograniczony kontrakt API. Nie implementować nowych spraw przed SLICE-01. Nie ujawniać fabuły.
+Najbliższe zadanie: odbiór UI-02, potem UI-03 i UI-04. ENG-02 można projektować równolegle jako ograniczony kontrakt API. Nie implementować nowych spraw przed SLICE-01. Nie ujawniać fabuły.

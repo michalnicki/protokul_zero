@@ -33,3 +33,14 @@ Nie traktować przerwanego CI jako zaliczonej bramki. Ponowić na aktualnym kodz
 ## Rebaseline v2 — 16.12.2026
 - QA #29 https://github.com/michalnicki/protokul_zero/actions/runs/49767810150 FAIL: lab-smoke timeout oczekiwania na #switch-seat. Social i legacy PASS. Następne #32 https://github.com/michalnicki/protokul_zero/actions/runs/49768302021 oraz #33 https://github.com/michalnicki/protokul_zero/actions/runs/49768412624 PASS; publikacja #5 https://github.com/michalnicki/protokul_zero/actions/runs/49768412296 PASS. Kod bazowy main 2a050d80.
 - Wymagania v2 (1–8 równorzędnych graczy, żywy świat, prywatne/wspólne materiały, przesłuchania, konsekwencje) NIE TESTOWANO; nie istnieją jako kompletne implementacje. Testy starych ról nie wystarczają. Nie obniżać testów, aby uzyskać zielone CI.
+
+## UI-02 — 16.12.2026 · lokalnie
+Linux, Node 24.22.3, Playwright 1.58.2, Chromium Headless Shell 145.0.7632.6. Instalacja przez `npm install --no-package-lock` oraz `npx playwright install chromium --only-shell`. Serwer `npm start` odpowiada na GET / pod 127.0.0.1:8787.
+
+| Próba | Wynik | Zakres |
+|---|---|---|
+| Baza 74eba90 | PASS | legacy-smoke, lab-smoke i social-smoke, trzy kody wyjścia 0 |
+| Regresja UI-02 | PASS | Wszystkie trzy skrypty uruchomione osobno przez node tests/<nazwa>.cjs. Po ostatniej zmianie obsługi notatki ponowiono lab-smoke na 7ab8a39, kod 0 |
+| checkOffice w tests/lab-smoke.cjs, 7ab8a39 | PASS | Lab 360×800 dotykowa lista, statyczny podgląd 390×844 i 1366×850 hotspoty. Po 7 widoków bez poziomego przepełnienia, Esc i fokus. Dla akt wykryto skalowanie i usunięcie warstwy, dla mapy Enter i brak animacji przy redukcji ruchu |
+| Anulowanie powrotu z niezapisanym tekstem | PASS | Lab 360×800, Esc, odrzucenie potwierdzenia, zachowana wartość pola |
+| Odbiór wizualny i sprzęt fizyczny | OTWARTE | Sprawdzić płynność, cel zbliżenia i czytelność. Test animacji nie mierzy FPS. Brak nowego CI i wdrożenia |

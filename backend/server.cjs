@@ -240,6 +240,12 @@ function start({dir=fs.mkdtempSync(path.join(os.tmpdir(),'pz-lab-')),port=0,host
  }
  const server=http.createServer(async(req,res)=>{try{
   const url=new URL(req.url,'http://localhost');
+  const asset = url.pathname;
+  if(req.method==='GET' && (asset==='/assets/office.js' || asset==='/assets/office.css')){
+    res.writeHead(200,{'Content-Type':asset.endsWith('.js')?'text/javascript':'text/css'});
+    res.end(fs.readFileSync(path.join(__dirname,'../frontend',asset)));
+    return;
+  }
   if(req.method==='GET'&&url.pathname==='/assets/office.png'){res.writeHead(200,{'Content-Type':'image/png','Cache-Control':'public, max-age=3600','X-Content-Type-Options':'nosniff'});res.end(fs.readFileSync(path.join(__dirname,'../frontend/assets/office.png')));return}
   if(req.method==='GET'&&url.pathname==='/'){res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','Referrer-Policy':'no-referrer'});res.end(fs.readFileSync(path.join(__dirname,'../lab/index.html')));return}
   if(req.method==='POST'&&url.pathname==='/api/rooms'){
