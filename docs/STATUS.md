@@ -43,3 +43,5 @@
 - Nowa decyzja Michała: 500–1000 wpisów w 5–10 funkcjonalnych profilach plus generowane konta tła i nowe treści; instrukcja o moderacji, usuwanie i utrwalanie wpisów. DESIGN.md 0530cac.
 - Oddzielny neutralny social-lab.html, 24ee846: 800 wpisów z generatora szablonowego + wpis szkoleniowy, 8 profili, automatyczny zegar, nowe posty i konta tła, kontrolowane usunięcie, lokalne archiwum, eksport PNG rekonstrukcji karty, wyszukiwanie i stronicowanie. Grafiki zastępcze, nie fotografie. To test skali, nie finalna treść i nie integracja z główną sprawą; zegar i archiwum są lokalne, nie synchronizowane. Test social-smoke w CI od 650de93, wynik do sprawdzenia.
 - Pages: pierwsza publikacja 49760971802 FAIL w configure-pages: brak włączonego serwisu. Michał musi ustawić Settings > Pages > Source: GitHub Actions. Nie zmieniono hostingu ani nie publikowano na grupach. Stary podgląd w portfolio zachowany.
+
+- CI #25 (49761569678): wszystkie trzy zadania PASS, w tym 800-postowy demonstrator, usunięcie, zachowanie kopii, PNG, wyszukiwanie i mobilny podgląd. Michał potwierdził konfigurację Pages; ponowiono publikację 49761282043, wynik publicznego wdrożenia do sprawdzenia.
