@@ -36,3 +36,7 @@ Nie traktować przerwanego CI jako zaliczonej bramki. Ponowić na aktualnym kodz
 
 ## Engine P0 — 16.12.2026
 - engine-smoke, commit 5aaa835: PASS w CI #58, job https://github.com/michalnicki/protokul_zero/actions/runs/49789233319/job/153392210648. Test Node HTTP 8 klientów, limit, izolacja pokojów/tokenów, prywatność notatek/kopii, równoczesna edycja, idempotencja, deterministyczny tick, usunięcie postu i kopia, ograniczona wiedza NPC, odmowa/zgoda, sankcja i przekazanie hosta, restart, raport. Test używa jawnego advance zamiast czekania na timer; rzeczywisty automatyczny zegar, fizyczne urządzenia, bezpieczeństwo produkcyjne, PNG, LLM i pełna sprawa NIEPOTWIERDZONE. Social-smoke #58 PASS; pozostałe zadania przy odczycie jeszcze w toku. Nie uznawać całego workflow za zakończony bez odczytu.
+
+## Engine v2 — 16.12.2026
+- CI #103, commit ba3bc50, https://github.com/michalnicki/protokul_zero/actions/runs/49792428398/job/153403160267: PASS engine-smoke, engine-v2-smoke, engine-storage-smoke, engine-clock-smoke. Osiem klientów HTTP, zakres uprawnień, wnioski i sankcje, edycja/usunięcie postu, replay, raport, SQLite import/restart, wyszukiwanie, rzeczywisty timer i pauza po braku aktywności. Social-smoke PASS. Browser adapter i PNG mają nowy test w lab-smoke; w chwili tego wpisu job jeszcze w toku. Nie twierdzić, że cały workflow już PASS.
+- Brak płatnego LLM, pełnej integracji biura, testów fizycznych urządzeń, audytu produkcji i pełnej sprawy.
