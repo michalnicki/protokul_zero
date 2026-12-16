@@ -1,6 +1,29 @@
 # Status produkcji (bez spoilerów)
 
-## Aktualny checkpoint v2 — 16.12.2026
+## UI-03 — 16.12.2026 · WORKING · siedem przedmiotów
+
+- Michał zaakceptował kierunek wizualny laptopa i zlecił pełny zakres UI-03. Do odbioru pozostaje zestaw siedmiu ujęć. UI-04 pozostaje w TODO.
+- Branch `ui-03-monitor` kontynuuje próbę c6d39aa. Implementacja i testy w 1f31ce4. Zależne zmiany z UI-02 są częścią historii tego brancha, więc przed odbiorem nie scalać żadnego PR. Próbę można uruchomić osobno przez `git worktree add --detach ../monitor-review c6d39aa` i `PORT=8790 node backend/server.cjs` w nowym katalogu. Main 74eba90 zachowany.
+- Po wybraniu „Zagraj solo” dostępne jest siedem stref. Zdjęcia S-032–S-038 obejmują laptop, teczkę, telefon, mapę, tablicę, notatnik i rewers odbitki na raport. Zewnętrzny pasek udostępnia powrót, notatnik i raport. Esc wraca do przedmiotu w biurze. Długie treści przewijają się na powierzchni przedmiotu.
+- Ten sam mechanizm działa na serwerze i w statycznym podglądzie solo. Dotychczasowe uprawnienia kooperacji, dane, schemat zapisu, monitoring szkoleniowy i mechaniki pozostają bez rozszerzeń. Nie zmieniano licencji ani hostingu.
+- Testy i ograniczenia w QA. Następny krok to ocena spójności ujęć, ruchu i czytelności na urządzeniach Michała.
+
+## Historia UI-03 — 16.12.2026 · próba monitora
+
+- Odbiór UI-02 jest częściowy. Michał pozytywnie ocenił główny kadr biura i potwierdził działanie zbliżeń. Oprawa mockupów CSS nie uzyskała akceptacji. [PR #1](https://github.com/michalnicki/protokul_zero/pull/1) pozostaje bez scalenia.
+- Osobny lokalny branch `ui-03-monitor` od `ui-02-office` (1e5c12a). Kod i testy 12fd1c6. Powrót do poprzedniego wariantu przez `git switch ui-02-office` i restart serwera. Brak zmian publicznego podglądu i zapisów.
+- Próbę otwiera kliknięcie laptopa w trybie solo. Aktywny obszar w S-031 ma przybliżony prostokąt (616, 426, 350, 200). W S-032 jest to (197, 73, 1276, 716). Wartości w pikselach oznaczają x, y, szerokość i wysokość. W `frontend/assets/office.js` obiekt `monitor` wiąże oba kadry. Przy podmianie zdjęcia należy ponownie zmierzyć matrycę i zaktualizować test. Obecne dopasowanie zakłada frontalny kadr.
+- Przejście 840 ms synchronizuje przesunięcie i skalowanie dwóch zdjęć, następnie rozświetla warstwę interaktywną. Redukcja ruchu pomija animację. Monitoring zachowuje syntetyczny materiał szkoleniowy. Na wąskim ekranie przewijanie odbywa się w obrębie matrycy.
+- Zmiana narzędzia z niezapisaną notatką wymaga potwierdzenia. Ponowne wybranie notatnika zachowuje tekst.
+- Bramka otwarta. Michał oceni ciągłość ruchu, wygląd laptopa i czytelność. Bez rozpoczęcia pozostałych sześciu scen.
+
+## Poprzedni checkpoint UI-02 — 16.12.2026 · WORKING
+- Lokalny branch `ui-02-office`, kod i testy `7ab8a39`. Powrót do bazy przez `git switch main` (74eba90) i ponowne uruchomienie serwera. Bez publikacji, migracji zapisów i zmian uprawnień.
+- Audyt wykazał dwa renderery biura, natychmiastową wymianę widoku oraz brak testów ruchu. Lab i statyczny podgląd korzystają teraz ze wspólnych plików office.js i office.css. Serwer udostępnia oba pliki pod konkretnymi ścieżkami. Przy kopiowaniu podglądu zachować katalog assets.
+- Siedem zbliżeń solo z kadru S-031, szybki powrót przyciskiem lub Esc, przywracanie fokusu i przewijania. Dotychczasowe ograniczenia kooperacji pozostają. Lokalny Chromium PASS, szczegóły w QA.
+- Następny krok to ocena płynności i czytelności UI-02 przez Michała na komputerze i telefonie. Oprawa urządzeń jest próbna. Docelowe grafiki należą do UI-03.
+
+## Poprzedni checkpoint v2 — 16.12.2026
 - Rebaseline zakresu: pełny fotorealizm, zbliżenia do mockupów, 1–8 graczy bez ról, wspólne i prywatne materiały, aktywna symulacja świata, przesłuchania, procedury oraz odpowiedzialność, docelowo 20/15/10 h. Wydanie Windows/Steam jako cel, nie zobowiązanie. DESIGN/ROADMAP/BACKLOG zastępują wcześniejszy zakres.
 - Stan kodu przed zmianą dokumentacji: main 2a050d80a5cc44992370cc99775d783cd3aa0082. QA #33 https://github.com/michalnicki/protokul_zero/actions/runs/49768412624 PASS; publikacja #5 https://github.com/michalnicki/protokul_zero/actions/runs/49768412296 PASS. QA #29 FAIL (test oczekiwał #switch-seat), kolejne #32 i #33 PASS. Nie potwierdza nowych wymagań.
 - Działa w neutralnych prototypach: jedno fotograficzne biuro solo, hotspoty, backend pokojów i zapisu/reconnect, narzędzia dowodowe, syntetyczny CCTV, social-lab 800 szablonowych wpisów, lokalne usuwanie i kopia PNG. Kooperacja nadal oparta na starym rozdziale ról; nowa architektura niezaimplementowana. Brak fizycznych testów urządzeń, docelowego wideo, pełnej sprawy, nowego silnika świata, AI przesłuchań i procedur.

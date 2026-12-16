@@ -7,6 +7,9 @@ Pełnoprawny symulator aktywnego śledztwa, thriller kryminalny z elementami ARG
 ## Oprawa i UX
 Pełny fotorealizm filmowy, także intro; nie mieszać kreskówki z realistycznymi dowodami. Najpierw statyczne fotograficzne biuro, klikalne przedmioty i osobne realistyczne mockupy, płynne zbliżenie kamery i szybki powrót. Komputer, telefon, akta, notatnik, mapa, tablica, monitoring. Bez dashboardu w roli głównego widoku; szybka alternatywna nawigacja, dostępność, napisy, pomijanie/replay, redukcja ruchu. Wideo docelowe i animacje dopiero po odbiorze statycznej oprawy. 3D opcjonalne, nie warunek wydania .exe.
  
+### Ustalenie po ocenie UI-02
+Każdy docelowy przedmiot wymaga własnego fotorealistycznego kadru zgodnego z biurem pod względem wyglądu, materiału, perspektywy, światła i otoczenia. Fizyczna obudowa i tło należą do obrazu. CSS nie może zastępować ich imitacją. Interaktywna treść musi mieścić się na aktywnej powierzchni przedmiotu. W trakcie ruchu kamery położenie tej powierzchni w obu kadrach powinno się pokrywać. Po akceptacji kierunku wizualnego laptopa zakres UI-03 obejmuje siedem przedmiotów. Nawigacja gry pozostaje poza aktywną powierzchnią. Akceptacja kierunku nie zamyka odbioru kompletu.
+
 ## Współpraca
 Każdy gracz ma identyczny zakres uprawnień dochodzeniowych, własny widok i może samodzielnie korzystać z każdego aktualnie dostępnego narzędzia. Żadnego przypisania informacji według A/B, wymuszonych miejsc ani obligatoryjnego zatwierdzania przez konkretną liczbę osób. Wspólne: świat, sociale, monitoring, akta, tablica, notatnik zespołu, chronologia i historia czynności. Prywatne: notatki osobiste, zrzuty, nawigacja; świadome udostępnianie materiałów na wspólną tablicę. Współbieżna edycja, autorstwo i wersjonowanie, reconnect, zapis trwały, izolacja pokoi. Wskaźnik aktywności partnerów opcjonalnie. Jedna mechanika solo/grupa; jeden raport zespołu.
  
