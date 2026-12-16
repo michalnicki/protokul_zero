@@ -1,6 +1,15 @@
 # PROTOKÓŁ ZERO
 
-Interaktywny thriller detektywistyczny osadzony w Trójmieście. Docelowo pełna sprawa w trybie solo i dla dwóch osób. Obecnie rozwój, nie wersja 1.0.
+Fotorealistyczny symulator śledztwa osadzony w Trójmieście. Docelowo 1–8 graczy bez narzuconych ról, 10–20 godzin na sprawę, żywy świat, przesłuchania i konsekwencje procesowe. Obecnie prototyp, nie wersja 1.0.
+
+## Obowiązująca dokumentacja v2
+- [DESIGN](docs/DESIGN.md) — aktualna wizja i wymagania.
+- [ROADMAP](docs/ROADMAP.md) — kolejność etapów i bramki.
+- [BACKLOG](docs/BACKLOG.md) — jedyny tracker zadań i statusów.
+- [STATUS](docs/STATUS.md) — checkpoint i następny krok.
+- [QA](docs/QA.md) — wyniki testów. [ARCHITECTURE](docs/ARCHITECTURE.md) — architektura i ryzyka.
+
+Przed każdą sesją rozwoju przeczytać powyższe dokumenty. Historyczne założenia o rolach, 3–5 h i motion comic nie obowiązują.
 
 ## Podgląd bez spoilerów
 Dotychczasowy działający podgląd: https://michalnicki.github.io/portfolio/protokol-zero/lab-preview.html
