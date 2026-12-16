@@ -17,3 +17,5 @@
 - 2026-12-16: jedno fotograficzne biuro zamiast kafelków, 7 hotspotów solo, jednoczesny dostęp do odblokowanych dokumentów, bez przełączania ról; kooperacja zachowuje rozdział. Docelowe wideo przesunięte na później. Branch photo-office, a1377a3, testy 2c54bbc.
 
 - 2026-12-16: rebaseline v2. Fotorealizm zamiast motion comic, 1–8 graczy bez ról, docelowe 20/15/10 h, żywy świat, przesłuchania, czynności i konsekwencje procesowe, samodzielny klient Windows/Steam jako cel. Zastąpiono DESIGN/ROADMAP/BACKLOG, zaktualizowano checkpoint i opis architektury. Bez implementacji mechanik, migracji UE5, wydatków, zmian prywatnej fabuły lub licencji. Kod bazowy 2a050d80, QA #33 PASS.
+
+- 2026-12-16: niezależny neutralny spike engine-p0-foundation, kod 5aaa835, kontrakt cbb0c81, test engine-smoke #58 PASS. Bez zmiany UI lub publicznego wdrożenia. Model fikcyjnych procedur jest przykładem, nie gotowym systemem prawnym.
