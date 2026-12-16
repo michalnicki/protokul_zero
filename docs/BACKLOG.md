@@ -11,12 +11,12 @@ P0 = niezbędne do ukończenia; P1 = jakość wydania; P2 = dodatki. Statusy: N 
 | RES-04 | P1 | Lokalny humor, zamknięte lokale, kultura, literatura | ORG-03 | Udokumentowany kontekst i sensowne użycie | A (baza) |
 | NAR-01 | P0 | Scenariusz, chronologia i role | RES-01..04 | Spójny prywatny dokument | A (projekt papierowy) |
 | NAR-02 | P0 | Macierz dowodów, zależności, alternatywy, finał | NAR-01 | Przejście na papierze bez blokad | A (audyt strukturalny; playtest później) |
-| TEC-01 | P0 | Kooperacja, pokoje, zapisy, backend | NAR-02 | Izolacja, reconnect, walidacja, test | V (API PASS, browser CI niepełne) |
-| TEC-02 | P1 | CCTV, maski i odtwarzanie | NAR-02 | Kontrolowany materiał i interakcja | V (syntetyczna próbka; pełny test do potwierdzenia) |
+| TEC-01 | P0 | Kooperacja, pokoje, zapisy, backend | NAR-02 | Izolacja, reconnect, walidacja, test | V (API i oba tryby neutralnego labu PASS; urządzenia fizyczne później) |
+| TEC-02 | P1 | CCTV, maski i odtwarzanie | NAR-02 | Kontrolowany materiał i interakcja | V (syntetyczny klip i interakcja PASS; docelowy fotorealizm niezweryfikowany) |
 | TEC-03 | P1 | Kamery rzeczywiste + fallback | NAR-02 | Zgoda/warunki, osadzanie, niezależność krytycznej ścieżki | B (dostęp/prawa obrazu niezweryfikowane; fallback) |
 | TEC-04 | P1 | Motion comic, audio, wideo | NAR-02 | Oceniona próbka i wykonalny pipeline | W (prototyp; brak fotorealistycznego wideo) |
 | TEC-05 | P0 | Hosting, prawa, wydajność | NAR-02 | Architektura i limity; informacja przed migracją | W (architektura i limit zapisane; bez migracji) |
-| SLICE-01 | P1 | Trening: intro, biuro, dokumenty, profile, mapa, monitoring | TEC-01..05 | Grywalny pełny cykl 15–25 min; akceptacja Michała | N |
+| SLICE-01 | P1 | Trening: intro, biuro, dokumenty, profile, mapa, monitoring | TEC-01..05 | Grywalny pełny cykl 15–25 min; akceptacja Michała | W (12 dokumentów, sieć, QA w toku; czas i styl nieodebrane) |
 | PROD-01 | P0 | Komplet dowodów, zagadek i raportu | SLICE-01 | Brak placeholderów na ścieżce głównej | N |
 | PROD-02 | P1 | Ilustracje, animacje, dźwięk, intro i epilog | SLICE-01 | Filmowa narracja, spójność i dostępność | N |
 | PROD-03 | P1 | Świat social/OSINT, lokalne media i easter eggi | SLICE-01 | Wyszukiwarka i organiczne odniesienia | N |
@@ -26,6 +26,6 @@ P0 = niezbędne do ukończenia; P1 = jakość wydania; P2 = dodatki. Statusy: N 
 | REL-01 | P1 | Publiczne wydanie i licencje | PLAY-01 | Zgoda Michała na wydanie | N |
 | REL-02 | P2 | Komercjalizacja | REL-01 | Osobna decyzja o modelu | N |
 
-| SOLO-01 | P0 | Adaptacja tej samej historii i macierzy do solo | NAR-01..02 | Bez skrócenia historii, oba stanowiska osiągalne i obowiązkowe | W |
+| SOLO-01 | P0 | Adaptacja tej samej historii i macierzy do solo | NAR-01..02 | Bez skrócenia historii, oba stanowiska osiągalne i obowiązkowe | A (projekt prywatny) |
 | SOLO-02 | P0 | Wybór solo/coop, uprawnienia, wspólny zapis, przełączanie stanowisk, jeden raport | TEC-01 | Test izolacji, progresu, pełnego przejścia i odtworzenia | V |
 | SOLO-03 | P0 | Pełna sprawa i niezależny playtest solo | PROD-01..03, SOLO-02 | Ukończenie bez pomocy autora, zmierzony czas | N |
