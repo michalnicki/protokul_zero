@@ -30,7 +30,7 @@ const {chromium}=require('playwright'),{start}=require('../engine/local-server.c
   await B.goto(invite);await visible(B,'#join-form');await click(B,'#join-form button');await visible(B,'#office-photo');
   assert.equal(await B.locator('.office-target').count(),7);
   await A.waitForFunction(()=>document.querySelector('#session-info')?.textContent.includes('2/8'));
-  if(shot)await A.screenshot({path:path.join(shot,'03-office.png'),fullPage:true});
+  if(shot)await A.screenshot({path:path.join(shot,'03-office.png'),fullPage:true,mask:[A.locator('#invite-url')]});
   for(const tool of ['docs','camera','web','map','pins','board','report']){
    await open(A,tool);if(shot)await A.screenshot({path:path.join(shot,'tool-'+tool+'.png'),fullPage:true});await back(A);
    await open(B,tool);await back(B);
