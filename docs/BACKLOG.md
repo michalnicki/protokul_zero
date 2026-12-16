@@ -29,3 +29,7 @@ P0 = niezbędne do ukończenia; P1 = jakość wydania; P2 = dodatki. Statusy: N 
 | SOLO-01 | P0 | Adaptacja tej samej historii i macierzy do solo | NAR-01..02 | Bez skrócenia historii, oba stanowiska osiągalne i obowiązkowe | A (projekt prywatny) |
 | SOLO-02 | P0 | Wybór solo/coop, uprawnienia, wspólny zapis, przełączanie stanowisk, jeden raport | TEC-01 | Test izolacji, progresu, pełnego przejścia i odtworzenia | V |
 | SOLO-03 | P0 | Pełna sprawa i niezależny playtest solo | PROD-01..03, SOLO-02 | Ukończenie bez pomocy autora, zmierzony czas | N |
+
+| SOC-01 | P0 | 500–1000 wpisów 5–10 funkcjonalnych profili, relacje, zdjęcia, komentarze | NAR-01..02, SLICE-01 | Różnorodna treść i spójna chronologia, test obciążenia | W (800 szablonowych w demonstratorze, nie finalna treść) |
+| SOC-02 | P0 | Generator neutralnego tła i publikacja w czasie sesji | TEC-01 | Autorytatywny zegar, deterministyczne zdarzenia, brak realnych publikacji | W (lokalny demonstrator) |
+| SOC-03 | P0 | Moderacja, usuwanie, zapis kopii i PNG, odzyskanie dowodu | SOC-02 | Kopia pozostaje po usunięciu, synchronizacja, alternatywna dedukcja | V (lokalny test; pełna integracja N) |
