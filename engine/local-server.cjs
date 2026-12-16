@@ -72,7 +72,7 @@ function start({dir,packageData,host='127.0.0.1',port=0,autoClock=true,minuteMs=
       }
       err('not_found');
     }catch(e){
-      const statuses={forbidden:403,not_found:404,room_full:409,version_conflict:409,review_pending:409,idempotency_conflict:409,duplicate_id:409,case_closed:409,too_large:413,not_authorized:403,unavailable:409,invalid_input:400,invalid_command:400,unknown_command:400,invalid_evidence:400,invalid_report:400,invalid_player:400};
+      const statuses={forbidden:403,not_found:404,room_full:409,version_conflict:409,measure_conflict:409,restricted:403,review_pending:409,idempotency_conflict:409,duplicate_id:409,case_closed:409,too_large:413,not_authorized:403,unavailable:409,invalid_input:400,invalid_command:400,unknown_command:400,invalid_evidence:400,invalid_report:400,invalid_player:400};
       const status=statuses[e.code]||500;
       if(!res.headersSent)send(res,status,{error:status===500?'internal_error':e.code});
     }
