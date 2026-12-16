@@ -1,0 +1,58 @@
+'use strict';
+const assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path');
+const {chromium}=require('playwright');const {start}=require('../backend/server.cjs');
+const dir=fs.mkdtempSync(path.join(os.tmpdir(),'pz-lab-test-'));
+let app,browser;
+async function api(url,route,cred,body,expect=200){const res=await fetch(url+route+(cred?'?room='+cred.room:''),{method:body===undefined?'GET':'POST',headers:{'Content-Type':'application/json',...(cred?{Authorization:'Bearer '+cred.token}:{})},body:body===undefined?undefined:JSON.stringify(body)});assert.equal(res.status,expect);return res.json()}
+async function test(){
+app=await start({dir});let url=app.url;
+const a=await api(url,'/api/rooms',null,{},201),b={room:a.room,token:a.invite};
+const other=await api(url,'/api/rooms',null,{},201);
+let av=await api(url,'/api/session',a),bv=await api(url,'/api/session',b);
+assert.equal(av.role,'A');assert.equal(bv.role,'B');assert.deepEqual(av.docs.map(x=>x.id),['T-A1']);assert.deepEqual(bv.docs.map(x=>x.id),['T-B1']);
+await api(url,'/api/session',{room:other.room,token:a.token},undefined,401);
+await api(url,'/api/action',a,{id:'wrong-role1',type:'read',doc:'T-B1'},403);
+await api(url,'/api/action',a,{id:'locked-doc1',type:'read',doc:'T-A2'},403);
+await api(url,'/api/action',a,{id:'early-guess1',type:'gate',answer:'F-27',evidence:['T-A1','T-B1']},422);
+const e={id:'same-event1',type:'read',doc:'T-A1'};const r1=await api(url,'/api/action',a,e),r2=await api(url,'/api/action',a,e);assert.equal(r1.revision,r2.revision);
+await api(url,'/api/action',a,{id:'same-event1',type:'note',text:'collision',expected:0},409);
+await api(url,'/api/action',a,{id:'save-note1',type:'note',text:'First note',expected:0});
+await api(url,'/api/action',a,{id:'stale-note1',type:'note',text:'Stale',expected:0},409);
+assert.equal((await api(url,'/api/session',b)).notes.A.text,'First note');
+await api(url,'/api/action',b,{id:'read-b001',type:'read',doc:'T-B1'});
+await api(url,'/api/action',b,{id:'observe1x',type:'observe',doc:'T-B1',object:'training-bag'});
+await api(url,'/api/action',a,{id:'gate001x',type:'gate',answer:'F-27',evidence:['T-A1','T-B1']});
+assert.equal((await api(url,'/api/session',b)).stage,1);
+await app.close();app=await start({dir});url=app.url;
+assert.equal((await api(url,'/api/session',a)).stage,1);
+assert.equal((await api(url,'/api/session',a)).notes.A.text,'First note');
+assert.equal((await api(url,'/api/session',other)).stage,0);
+console.log('PASS role permissions, room isolation, gated data, evidence requirements, idempotency, note conflicts, durable restart');
+browser=await chromium.launch({headless:true});
+const ca=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true}),cb=await browser.newContext({viewport:{width:360,height:800},isMobile:true,hasTouch:true});
+const A=await ca.newPage(),B=await cb.newPage();const errors=[];for(const p of [A,B])p.on('pageerror',e=>errors.push(String(e)));
+async function click(p,s){await p.locator(s).click({timeout:15000})}
+async function wait(p,s){await p.locator(s).waitFor({state:'visible',timeout:20000})}
+async function fits(p){assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),'horizontal overflow')}
+await A.goto(url);await fits(A);await click(A,'#next');await click(A,'#next');await click(A,'#start');await wait(A,'#invite-url');const invite=await A.locator('#invite-url').inputValue();await B.goto(invite);await wait(B,'[data-go="camera"]');await fits(B);
+await click(A,'[data-go="docs"]');await click(A,'[data-doc="T-A1"]');await wait(A,'.paper');
+await click(B,'[data-go="camera"]');await click(B,'#generate');await B.waitForFunction(()=>document.querySelector('#camlabel')?.textContent.includes('Wygenerowano klip'),{},{timeout:20000});assert(await B.locator('#clip').evaluate(el=>el.src.startsWith('blob:')));await wait(B,'#hotspot');await click(B,'#hotspot');await wait(B,'#camera-result');await fits(B);
+await click(A,'header [data-go="board"]');await A.locator('#note').fill('Test: first context');await click(A,'#note-form button');await click(B,'header [data-go="board"]');await B.waitForFunction(()=>document.querySelector('#partner-note')?.textContent.includes('first context'));
+await cb.setOffline(true);await B.locator('#note').fill('Test: queued offline');await click(B,'#note-form button');await B.waitForFunction(()=>document.querySelector('#status')?.textContent.includes('Brak połączenia'));await cb.setOffline(false);await A.waitForFunction(()=>document.querySelector('#partner-note')?.textContent.includes('queued offline'),{},{timeout:15000});
+await click(A,'header [data-go="report"]');await A.locator('[name=answer]').fill('F-27');for(const id of ['T-A1','T-B1'])await A.locator('[value="'+id+'"]').check();await click(A,'#gate button');await A.waitForFunction(()=>document.querySelector('h2')?.textContent.includes('Gdzie odłożono'));await click(A,'[data-go="desk"]');await click(A,'[data-go="docs"]');await click(A,'[data-doc="T-A2"]');
+await click(B,'[data-go="desk"]');await click(B,'[data-go="web"]');await B.locator('#query').fill('F-27');await click(B,'#search button');await wait(B,'#read-social');await click(B,'#read-social');
+await click(A,'[data-go="desk"]');await A.waitForFunction(()=>document.querySelector('#progress')?.textContent.includes('B 2'));await click(A,'header [data-go="report"]');await A.locator('[name=answer]').fill('C4');for(const id of ['T-A2','T-B2'])await A.locator('[value="'+id+'"]').check();await click(A,'#gate button');await wait(A,'#approve');await click(A,'#approve');await click(B,'header [data-go="report"]');await wait(B,'#approve');await click(B,'#approve');await wait(A,'.complete');await wait(B,'.complete');
+await B.reload();await wait(B,'header [data-go="report"]');await click(B,'header [data-go="report"]');await wait(B,'.complete');
+assert.equal(errors.length,0,errors.join('\n'));console.log('PASS two independent browser contexts, actual MediaRecorder clip, clickable object, notes sync, offline queue, search, shared report, reload');
+await ca.close();await cb.close();
+const solo=await browser.newContext({viewport:{width:360,height:800},isMobile:true,hasTouch:true});const S=await solo.newPage();S.on('pageerror',e=>errors.push(String(e)));await S.goto(url);await click(S,'#start-solo');await wait(S,'#switch-seat');assert.equal(await S.locator('#invite-url').count(),0);
+await click(S,'[data-go="docs"]');await click(S,'[data-doc="T-A1"]');await wait(S,'.paper');
+await click(S,'header [data-go="board"]');await S.locator('#note').fill('Solo shared note');await click(S,'#note-form button');await S.waitForFunction(()=>document.querySelector('#status')?.textContent==='Zapisano');
+await click(S,'#switch-seat');await wait(S,'[data-go="camera"]');await click(S,'header [data-go="board"]');assert((await S.locator('#partner-note').textContent()).includes('Solo shared note'));await click(S,'[data-go="desk"]');
+await click(S,'[data-go="camera"]');await click(S,'#fallback');await wait(S,'#hotspot');await click(S,'#hotspot');await wait(S,'#camera-result');
+await click(S,'header [data-go="report"]');await S.locator('[name=answer]').fill('F-27');for(const id of ['T-A1','T-B1'])await S.locator('[value="'+id+'"]').check();await click(S,'#gate button');await S.waitForFunction(()=>document.querySelector('h2')?.textContent.includes('Gdzie odłożono'));
+await click(S,'#switch-seat');await wait(S,'[data-go="docs"]');await click(S,'[data-go="docs"]');await click(S,'[data-doc="T-A2"]');await wait(S,'.paper');
+await click(S,'#switch-seat');await wait(S,'[data-go="web"]');await click(S,'[data-go="web"]');await S.locator('#query').fill('F-27');await click(S,'#search button');await click(S,'#read-social');await S.waitForFunction(()=>document.querySelector('#status')?.textContent.includes('Wpis dołączony'));
+await click(S,'header [data-go="report"]');await S.locator('[name=answer]').fill('C4');for(const id of ['T-A2','T-B2'])await S.locator('[value="'+id+'"]').check();await click(S,'#gate button');await wait(S,'#approve');await click(S,'#approve');await wait(S,'.complete');await S.reload();await wait(S,'#switch-seat');await click(S,'header [data-go="report"]');await wait(S,'.complete');await fits(S);assert.equal(errors.length,0,errors.join('\n'));console.log('PASS solo full investigation, both seats, note sharing, no invitation, single report approval and reload');await solo.close();
+}
+test().catch(e=>{console.error(e.stack||e);process.exitCode=1}).finally(async()=>{if(browser)await browser.close();if(app)await app.close().catch(()=>{});fs.rmSync(dir,{recursive:true,force:true})});

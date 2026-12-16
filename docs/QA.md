@@ -1,0 +1,28 @@
+# QA — wyniki, nie deklaracje
+| Test | Wynik | Dowód |
+|---|---|---|
+| Automatyczny browser-smoke 0.2 i preview | PASS | https://github.com/michalnicki/portfolio/actions/runs/49752364969 |
+| Publikacja i weryfikacja publicznego pliku | PASS | https://github.com/michalnicki/portfolio/actions/runs/49752364920 |
+| Prawdziwe urządzenia i różne sieci | NIE WYKONANO | Wymaga testerów |
+| Prawdziwe kamery, prawa i CORS | NIE WYKONANO | Etap 3 |
+| Nowa sprawa, jej dedukcja i długość | NIE WYKONANO | Etapy 2, 6, 7 |
+| Generowanie wideo i jakość CCTV | NIE WYKONANO | Etap 3 |
+
+Testy preview używają zamockowanych zewnętrznych zasobów. Sukces CI nie potwierdza działania rzeczywistych zdjęć/map/kamer ani multiplayera na żywo.
+
+## Checkpoint etapu 3
+| Test | Wynik | Dowód |
+|---|---|---|
+| Macierz zależności 62 materiałów, 4 bramek i 6 wniosków | PASS strukturalny | Prywatny dokument produkcyjny, audyt na papierze; nie publikować |
+| API: role, pokoje, dane etapów, dowody, idempotencja, konflikty notatek, restart | PASS | https://github.com/michalnicki/portfolio/actions/runs/49755437641 — log lab-smoke przed anulowaniem |
+| Neutralny browser QA #7 | FAIL — nawigacja skryptu testowego | https://github.com/michalnicki/portfolio/actions/runs/49755063447 ; poprawka 77a817a |
+| Pełny przebieg QA #11 po poprawkach | ANULOWANY przez kolejne zmiany | https://github.com/michalnicki/portfolio/actions/runs/49755437641 |
+| Rzeczywista kamera, aktualność, CORS i prawa | NIEPOTWIERDZONE | Katalog danych i archiwalna próbka JSON nie potwierdzają transmisji |
+| Fotorealistyczny film AI | NIE WYKONANO | Syntetyczny klip Canvas/MediaRecorder to prototyp, nie materiał finalny |
+
+Nie traktować przerwanego CI jako zaliczonej bramki. Ponowić na aktualnym kodzie, zachowując zmiany solo.
+
+## Migracja
+- Źródłowe QA #22: legacy browser-smoke PASS, API PASS, dwa konteksty przeglądarki w coop PASS; solo FAIL z powodu dwuznacznego selektora notatnika. https://github.com/michalnicki/portfolio/actions/runs/49757257340. Selektor zawężony do header w nowym repo, bez zmiany kryteriów.
+- Źródłowy deploy #317: PASS z weryfikacją publiczną. https://github.com/michalnicki/portfolio/actions/runs/49757352866.
+- Nowa infrastruktura: testy do potwierdzenia po imporcie; fizyczny multiplayer i pełna sprawa wciąż niezweryfikowane.

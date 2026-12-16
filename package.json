@@ -1,0 +1,16 @@
+{
+  "name": "protokol-zero",
+  "version": "0.3.0",
+  "private": true,
+  "scripts": {
+    "start": "node backend/server.cjs",
+    "preview": "python3 -m http.server 8000 --directory frontend",
+    "test": "node tests/legacy-smoke.cjs && node tests/lab-smoke.cjs"
+  },
+  "devDependencies": {
+    "playwright": "1.58.2"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}
