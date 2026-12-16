@@ -19,3 +19,5 @@
 - 2026-12-16: rebaseline v2. Fotorealizm zamiast motion comic, 1–8 graczy bez ról, docelowe 20/15/10 h, żywy świat, przesłuchania, czynności i konsekwencje procesowe, samodzielny klient Windows/Steam jako cel. Zastąpiono DESIGN/ROADMAP/BACKLOG, zaktualizowano checkpoint i opis architektury. Bez implementacji mechanik, migracji UE5, wydatków, zmian prywatnej fabuły lub licencji. Kod bazowy 2a050d80, QA #33 PASS.
 
 - 2026-12-16: niezależny neutralny spike engine-p0-foundation, kod 5aaa835, kontrakt cbb0c81, test engine-smoke #58 PASS. Bez zmiany UI lub publicznego wdrożenia. Model fikcyjnych procedur jest przykładem, nie gotowym systemem prawnym.
+
+- 2026-12-16: engine v2 na PR #3, kod/testy ba3bc50, ENGINE_V2.md aed5f90. 9 fikcyjnych procedur i kontrola, żywy świat, replay, SQLite, klient API i PNG, wyszukiwarka i rozszerzony raport. CI #103 engine PASS. AI wstrzymane na decyzję Michała. Bez wdrożenia i ingerencji w UI.
