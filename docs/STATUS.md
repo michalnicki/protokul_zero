@@ -1,5 +1,10 @@
 # Status produkcji (bez spoilerów)
 
+## Alpha 0.1 — prywatna paczka testowa, checkpoint 16.12.2026
+- Kod 2a8ea6d, branch playable-alpha. Prywatna zawartość przygotowana poza GitHubem i połączona lokalnie z neutralnym artefaktem build #2 (49810661498, PASS). 27 kart dokumentów JPEG, autoryzowany dostęp tylko po ujawnieniu, bez klucza w projekcji. 6 NPC, 38 odpowiedzi/konfrontacji, 33 autorskie posty, 11 dalszych czynności. Bez LLM, bez produkcyjnego hostingu.
+- Dwie poprawne ścieżki i dwa błędne/niepełne rozstrzygnięcia przeszły test prywatnego silnika; replay, dynamiczne wpisy i prywatność PASS. Launcher, SQLite i HTTP na dostępnym Linuxie PASS; załączniki ujawnione dostępne z tokenem, niezabezpieczone/nieujawnione niedostępne. ZIP Windows x64 z Node 22.16.0, START.cmd i instrukcją, około 40 MiB; Windows fizycznie nie testowany, lokalny Chromium zablokowany polityką środowiska. Neutralne testy CI #152 5/5 PASS; #153 odczyt 4 PASS, starszy browser-smoke w toku. Paczka do prywatnego ślepego testu solo; cel 60–90 min niezmierzony, brak połączenia między osobnymi PC bez hostingu. Nie publikować prywatnej paczki, nie kopiować rozwiązań do repo. Odbiór przez testera i realistyczne zdjęcia/wideo otwarte.
+
+
 ## Playable Alpha 0.1 — 16.12.2026
 - Michał zatwierdził priorytet kompletnej, niezależnej sprawy demonstracyjnej (cel 60–90 min, nie gwarancja), bez LLM. Branch playable-alpha od bed5382 (QA #149 PASS 5/5). Prywatny pakiet poza repo, nie publikować odpowiedzi ani danych. Lokalna paczka dla testera, bez zmiany hostingu. Dopracowano odprawę, metadane dowodów, tematy autorskich rozmów i pozyskiwanie materiałów przez rozmowy. Odbiór i ślepy test nadal otwarte.
 
