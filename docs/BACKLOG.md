@@ -6,7 +6,7 @@ Aktualizacja 16.12.2026. Kolejność: ROADMAP.md. P0 = konieczne dla gry; P1 = j
 |---|---|---|---|---|---|
 | ORG-01 | P0 | Oddzielne repo i backup | — | VERIFIED | Repo main 2a050d80, historyczny backup, CI #33 PASS |
 | ORG-02 | P0 | Prywatny magazyn scenariusza | ORG-01 | VERIFIED | Historyczny audyt uprawnień w STATUS; sprawdzać przed każdym użyciem |
-| ORG-03 | P0 | Rebaseline, plan, tracker | ORG-01 | IN PROGRESS | Spójne dokumenty v2 i odczyt po zapisie |
+| ORG-03 | P0 | Rebaseline, plan, tracker | ORG-01 | VERIFIED | Dokumenty v2, README i AGENTS.md zapisane i odczytane z main; checkpoint 801a00c + b06fb3c |
 | ORG-04 | P0 | Aktualny checkpoint, rollback i zasady CI | ORG-03 | VERIFIED | 2a050d80; QA #33 i deploy #5 PASS; QA #29 historyczny FAIL |
 | UI-01 | P0 | Fotograficzne biuro, 7 hotspotów | ORG-04 | VERIFIED | Neutralny kadr, aktualny QA #33; nie oznacza odbioru stylu |
 | UI-02 | P0 | Zbliżenia do odrębnych mockupów i szybki powrót | UI-01 | TODO | Kliknięcia, responsywność, test animacji/redukcji ruchu, akceptacja Michała |
