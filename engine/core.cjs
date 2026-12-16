@@ -37,7 +37,7 @@ function createState(pkg,hostId){
   return {schemaVersion:1,caseId:pkg.id,caseVersion:pkg.version,revision:0,minute:0,paused:true,hostId,
     players:{[hostId]:{id:hostId,removed:false}},notes:dict(),captures:dict(),pins:dict(),timeline:[],
     revealed:[...new Set(pkg.initialEvidence)],posts:dict(),npcStatus:dict(),conversations:[],requests:dict(),
-    sanctions:[],report:null,finished:false,processed:[],eventLog:[],executed:[]};
+    sanctions:[],reviews:[],report:null,finished:false,processed:[],eventLog:[],executed:[]};
 }
 function requireMember(s,actor){check(id(actor)&&own(s.players,actor)&&!s.players[actor].removed,'forbidden');}
 function addPlayer(s,actor,playerId){
@@ -57,9 +57,23 @@ function tick(s,p,minutes){
   check(integer(minutes)&&minutes<=60,'bad_tick');
   if(s.paused||s.finished||!minutes)return s;
   const n=clone(s),end=n.minute+minutes;
-  const due=Object.values(p.events).filter(e=>e.at<=end&&!n.executed.includes(e.id)).sort((a,b)=>a.at-b.at||(a.id<b.id?-1:a.id>b.id?1:0));
-  for(const e of due){n.minute=Math.max(n.minute,e.at);applyEvent(n,p,e);}
-  n.minute=end;n.revision++;return n;
+  const due=[...Object.values(p.events).filter(e=>e.at<=end&&!n.executed.includes(e.id)).map(e=>({...e,queue:'world'})),...n.reviews.filter(r=>!r.resolved&&r.at<=end).map(r=>({id:r.id,at:r.at,queue:'review'}))].sort((a,b)=>a.at-b.at||(a.queue<b.queue?-1:a.queue>b.queue?1:a.id<b.id?-1:a.id>b.id?1:0));
+  for(const e of due){
+    n.minute=Math.max(n.minute,e.at);
+    if(e.queue==='world')applyEvent(n,p,e);
+    else {const r=n.reviews.find(x=>x.id===e.id);r.resolved=true;
+      if(r.kind==='unauthorized_action'){
+        n.npcStatus[r.target]='available';
+        n.sanctions.push({actor:r.actor,kind:'removed_from_case',reason:'Wykonano czynność pomimo odmowy w neutralnym ćwiczeniu.',minute:n.minute,request:r.request});
+        n.players[r.actor].removed=true;
+        record(n,'review.resolved',{request:r.request,actor:r.actor});
+        const remaining=Object.values(n.players).filter(x=>!x.removed);
+        if(!remaining.length){n.finished=true;n.paused=true;n.report={outcome:'team_removed'};break;}
+        if(n.hostId===r.actor)n.hostId=remaining[0].id;
+      }
+    }
+  }
+  if(!n.finished)n.minute=end;n.revision++;return n;
 }
 function availableEvidence(s,k){return typeof k==='string'&&s.revealed.includes(k);}
 function visibleNote(s,actor,k){return own(s.notes,k)&&(s.notes[k].visibility==='team'||s.notes[k].owner===actor);}
@@ -119,6 +133,13 @@ function command(state,p,actor,c){
       check(r.decision==='approved'&&!r.executed,'not_authorized');r.executed=true;
       if(r.kind==='detain')s.npcStatus[r.target]='unavailable';
       record(s,'legal.executed',{request:c.key,kind:r.kind,target:r.target});break;}
+    case 'legal.violate_training':{
+      // Explicit neutral simulation of bypassing a denied action; no real emergency exception.
+      check(own(s.requests,c.key),'not_found');const r=s.requests[c.key];
+      check(r.decision==='denied'&&r.kind==='detain'&&!r.executed&&c.confirm===true,'not_authorized');
+      r.executed=true;s.npcStatus[r.target]='unavailable';
+      s.reviews.push({id:'review_'+c.id,request:r.id,actor,target:r.target,kind:'unauthorized_action',at:s.minute+2,resolved:false});
+      record(s,'review.opened',{request:r.id,actor});break;}
     case 'report.submit':{
       check(id(c.responsible)&&own(p.npcs,c.responsible)&&str(c.reason)&&Array.isArray(c.evidence)&&c.evidence.length<=200&&c.evidence.every(k=>availableEvidence(s,k)),'invalid_report');
       const supplied=[...new Set(c.evidence)];const correct=c.responsible===p.rubric.responsible, sufficient=p.rubric.requiredEvidence.every(k=>supplied.includes(k));
@@ -136,6 +157,6 @@ function project(s,p,actor){
     players:filter(s.players,()=>true),notes:filter(s.notes,n=>n.visibility==='team'||n.owner===actor),captures:filter(s.captures,n=>n.visibility==='team'||n.owner===actor),
     pins:filter(s.pins,()=>true),timeline:clone(s.timeline),evidence:s.revealed.map(k=>({id:k,title:p.evidence[k].title,text:p.evidence[k].text})),
     posts:filter(s.posts,x=>!x.deleted),npcs:Object.values(p.npcs).map(n=>({id:n.id,name:n.name,status:s.npcStatus[n.id]||'available'})),
-    conversations:clone(s.conversations),requests:filter(s.requests,()=>true),report:s.report?clone(s.report):null,finished:s.finished};
+    conversations:clone(s.conversations),requests:filter(s.requests,()=>true),sanctions:clone(s.sanctions),reviews:s.reviews.map(r=>({request:r.request,actor:r.actor,resolved:r.resolved})),report:s.report?clone(s.report):null,finished:s.finished};
 }
 module.exports={validatePackage,createState,addPlayer,tick,command,project};
