@@ -141,6 +141,7 @@ function command(state,p,actor,c){
       s.reviews.push({id:'review_'+c.id,request:r.id,actor,target:r.target,kind:'unauthorized_action',at:s.minute+2,resolved:false});
       record(s,'review.opened',{request:r.id,actor});break;}
     case 'report.submit':{
+      check(!s.reviews.some(r=>!r.resolved),'review_pending');
       check(id(c.responsible)&&own(p.npcs,c.responsible)&&str(c.reason)&&Array.isArray(c.evidence)&&c.evidence.length<=200&&c.evidence.every(k=>availableEvidence(s,k)),'invalid_report');
       const supplied=[...new Set(c.evidence)];const correct=c.responsible===p.rubric.responsible, sufficient=p.rubric.requiredEvidence.every(k=>supplied.includes(k));
       s.report={actor,responsible:c.responsible,reason:c.reason,evidence:supplied,outcome:correct&&sufficient?'supported':correct?'insufficient':'unsupported'};
