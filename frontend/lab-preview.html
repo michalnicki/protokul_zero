@@ -4,15 +4,207 @@
 :root{color-scheme:dark;--ink:#f3e7d2;--muted:#c2b9a7;--gold:#d8b77c;--panel:#17211f;--line:#77664e}*{box-sizing:border-box}body{margin:0;background:#111719;color:var(--ink);font:16px/1.6 system-ui,sans-serif;min-height:100dvh}button,input,textarea{font:inherit}button{border:1px solid #8a7960;border-radius:4px;padding:12px 16px;min-height:44px;background:#282c25;color:var(--ink);cursor:pointer}button:disabled{opacity:.45;cursor:not-allowed}button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid #e8ca85;outline-offset:3px}input,textarea{width:100%;padding:12px;border:1px solid #8a7960;background:#131918;color:var(--ink);border-radius:4px;font-size:16px}textarea{min-height:100px;resize:vertical}h1,h2,h3,p{margin:0 0 12px}h1,h2{font-family:Georgia,serif;font-weight:400;line-height:1.04;letter-spacing:-.03em}h1{font-size:clamp(44px,9vw,100px)}h2{font-size:clamp(30px,5vw,46px)}p{max-width:740px}.meta{font:600 10px/1.6 system-ui,sans-serif;letter-spacing:.18em;text-transform:uppercase;color:var(--muted)}.shell{max-width:1060px;margin:auto;padding:20px clamp(14px,4vw,48px) 48px}.top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;border-bottom:1px solid #77664e55;padding:13px clamp(14px,4vw,48px)}.top .row{justify-content:flex-end}.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.primary{background:#d8b77c;color:#191911;font-weight:750}.muted{color:var(--muted);font-size:13px}.notice{padding:10px 14px;border-left:3px solid var(--gold);background:#d8b77c12;margin:12px 0}.status{min-height:24px;color:#d4cca9;font-size:13px}.hero{position:relative;min-height:100dvh;background:linear-gradient(180deg,#0b1317aa,#101718 80%),radial-gradient(ellipse at 70% 15%,#4c635b,transparent 65%);display:flex;flex-direction:column;justify-content:flex-end;overflow:hidden}.hero-art{position:absolute;inset:0;pointer-events:none;opacity:.72}.hero-art svg{width:100%;height:100%;object-fit:cover}.hero-content{position:relative;z-index:1;max-width:1050px;padding:25px clamp(18px,7vw,80px) 50px}.hero h1{max-width:800px;text-shadow:0 4px 15px #000}.hero-content p{font-size:clamp(17px,3vw,23px);font-family:Georgia,serif;text-shadow:0 2px 6px #000}.desk{margin-top:24px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;padding:25px 20px;background:radial-gradient(ellipse at 30% 20%,#b2854d55,transparent 65%),repeating-linear-gradient(94deg,#503621 0 5px,#624327 6px 12px,#4a3423 12px 15px);border:1px solid #a68b65;box-shadow:0 25px 60px #0009;border-radius:4px}.object{display:flex;flex-direction:column;justify-content:space-between;min-height:155px;text-align:left;transform:rotate(var(--tilt,0deg));box-shadow:5px 9px 16px #0008;overflow-wrap:anywhere;transition:transform .2s}.object:hover{transform:rotate(0) translateY(-2px)}.object strong{font:700 clamp(18px,4vw,27px)/1.1 Georgia,serif}.object small{font-size:12px}.folder{--tilt:-3deg;background:#c4a26b;color:#2b2014;border:7px solid #a68552;border-top-width:14px}.laptop{--tilt:2deg;border:7px solid #3c4444;border-bottom-width:15px;background:#182529}.notebook{--tilt:2deg;background:repeating-linear-gradient(0deg,#e1d8be 0 24px,#a0ada8 25px,#e1d8be 26px);color:#29394a;border-left:12px solid #766043}.report{--tilt:-2deg;background:#d9d4c3;color:#30352d;border:5px solid #a4a28d}.paper{margin:20px 5px;background:#e6ddc9;color:#29281f;padding:clamp(18px,5vw,40px);box-shadow:3px 4px #b1a283,6px 7px #0005;font:18px/1.7 Georgia,serif;overflow-wrap:anywhere}.paper .meta{color:#665b45}.paper h3{font-size:23px;margin:12px 0}.panel{padding:18px;border:1px solid #5b6155;background:#202927;margin:15px 0;border-radius:5px}.screen{position:relative;aspect-ratio:16/9;background:#080e10;overflow:hidden;border:5px solid #404747}.screen canvas,.screen video{width:100%;height:100%;object-fit:contain;display:block}.screen [hidden]{display:none!important}.hotspot{position:absolute;left:62%;top:61%;width:17%;height:23%;background:transparent;border:0;border-radius:0;padding:0;min-height:0;box-shadow:none}.hotspot:focus-visible{outline:3px dashed #d8b77c}.camlabel{font:12px monospace;color:#c5d6c6;margin-top:8px}.docs button{display:block;width:100%;text-align:left;margin-bottom:8px}.form{display:grid;gap:10px}.profile{padding:15px;background:#dce1dc;color:#1c2b2c;margin:12px 0;border-radius:6px}.profile .muted{color:#465a56}.quote{border-left:3px solid #6d8078;padding-left:12px;margin:10px 0}.two{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr))}.error{color:#ffb6a8}.complete{border:2px solid #9db59b;padding:24px;background:#263f30}.invite{overflow-wrap:anywhere}.fog{animation:drift 10s alternate infinite ease-in-out}@keyframes drift{from{transform:translateX(-1%)}to{transform:translateX(2%)}}.shot{animation:shot .55s both}@keyframes shot{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}@media(min-width:780px){.desk{grid-template-columns:repeat(3,minmax(0,1fr));padding:45px;gap:25px}.object{min-height:190px}}@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}@media(max-width:350px){.desk{padding:14px 10px;gap:12px}.object{padding:8px}}
 
 .hero-art svg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.hero-art{opacity:1}.hero:after{content:'';position:absolute;inset:0;pointer-events:none;background:linear-gradient(180deg,#06101022,transparent 30%,#090f12c9 72%,#0a1114 100%);z-index:0}.hero-content{z-index:2}.hero-content h1{max-width:760px;text-shadow:0 6px 24px #000}.hero-content p{max-width:720px}.scene-label{letter-spacing:.24em;text-transform:uppercase;font-size:11px;color:#dfc89f;margin-bottom:12px}.progress-track{height:3px;display:flex;gap:6px;max-width:480px;margin:18px 0}.progress-track i{flex:1;background:#e4ddc43a}.progress-track i.on{background:#d8b77c}.hero-tools{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}.hero-tools button{font-size:13px;padding:8px 12px}.map-paper{background:#e2dcc8;padding:12px;color:#2d3e3a;box-shadow:4px 5px #998b71;margin:18px 0}.map-paper svg{display:block;width:100%;height:auto;max-height:62vh}.map-paper a{color:#284b51}.map-paper button{background:#eae0ca;color:#283a38;flex:1;min-width:80px}.map-paper button.selected{background:#314b4a;color:#fff}.map-pin{cursor:pointer}.map-pin:focus{outline:none}.map-pin:focus circle{stroke:#f4ae57;stroke-width:6}.pinboard{background:repeating-linear-gradient(45deg,#795437 0 2px,#7b563a 2px 6px,#795237 6px 10px);padding:24px 12px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,165px),1fr));gap:16px;border:7px solid #3b2b1d;box-shadow:0 10px 24px #0008;margin:18px 0}.pin-card{position:relative;background:#e9dfc6;color:#302c22;padding:20px 12px 12px;font:15px/1.5 Georgia,serif;box-shadow:4px 6px 8px #0008;transform:rotate(-1deg);overflow-wrap:anywhere}.pin-card:nth-child(even){transform:rotate(2deg)}.pin-card:before{content:'';width:9px;height:9px;border-radius:50%;position:absolute;top:6px;left:48%;background:#a44631;box-shadow:1px 2px #0006}.pin-card small{display:block;color:#695c47;font:11px system-ui}.record-tools{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.record-tools button{font-size:13px}.screen.zoomed canvas,.screen.zoomed video{transform:scale(1.5);transform-origin:70% 72%}.screen.zoomed .hotspot{left:58%;top:55%;width:26%;height:35%}.screen.mono canvas,.screen.mono video{filter:grayscale(1) contrast(1.25)}.film-grain{animation:grain .2s steps(2) infinite;pointer-events:none}@keyframes grain{from{transform:translate(0,0)}to{transform:translate(-3px,2px)}}.rain-layer{animation:rain 1.8s linear infinite}@keyframes rain{from{transform:translateY(-28px)}to{transform:translateY(0)}}.lamp-glow{animation:glow 4.5s ease-in-out infinite alternate}@keyframes glow{from{opacity:.55}to{opacity:.9}}.hero-pan{animation:slowpan 18s ease-out both;transform-origin:55% 40%}@keyframes slowpan{from{transform:scale(1.01)}to{transform:scale(1.09)}}.hero-art .silhouette{animation:reveal 2.5s ease-out both}@keyframes reveal{from{opacity:.4;transform:translateX(-8px)}to{opacity:1;transform:translateX(0)}}.photo-card{--tilt:3deg;background:#ded7c3;color:#30382d;border:8px solid #e8dfcb;border-bottom-width:17px}.map-object{--tilt:-2deg;background:linear-gradient(40deg,#c7cdb5,#e4dcc0);color:#354e49;border:4px solid #c4b998}.profile .post{border-top:1px solid #9faea2;padding:12px 0}.profile .post small{color:#52605b}.profile .post p{margin:4px 0}.meta-date{font:12px monospace;color:#d4be94}.film-strip{display:flex;gap:7px;overflow-x:auto;padding:10px 0}.film-strip button{min-width:70px;font:12px monospace}.intro-caption{color:#e8d9bf;font-size:13px;max-width:680px}.paper hr{border:0;border-top:1px solid #b1a488;margin:16px 0}
-</style></head>
+.dossier-stamp{display:inline-block;color:#823e33;border:2px solid #823e33;font:700 11px system-ui;letter-spacing:.14em;padding:6px;transform:rotate(-4deg);margin:8px 0}.doc-table{width:100%;border-collapse:collapse;font:13px/1.5 system-ui}.doc-table td{border-bottom:1px solid #a79e89;padding:10px;overflow-wrap:anywhere;vertical-align:top}.doc-table td:first-child{width:34%;font-weight:600}.doc-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:8px}.doc-list button{display:flex;flex-direction:column;align-items:flex-start;gap:6px;min-height:76px}.doc-list button small{color:#c8bda8;font-size:11px}.network-profile{border:1px solid #a1aea6;border-radius:4px;padding:14px;background:#d9e0db;margin-bottom:12px;color:#21332d}.network-profile h3{margin:0 0 6px;font-family:Georgia,serif}.network-profile .post{border-top:1px solid #a1aea6;margin-top:8px;padding:10px 0}.network-profile small,.post-tag{color:#536760}.network-profile button{color:#eee4cb;background:#293b35;font-size:12px}.network-result{font-size:13px;color:#c5c6b8}.post-tag{font-size:11px}.paper-footer{border-top:1px solid #ac9f85;margin-top:22px;padding-top:10px;font:11px system-ui;color:#675e4d}.file-status{font-size:11px;font-weight:600;letter-spacing:.05em;color:#d0bb92}</style></head>
 <body><main id="app"></main><script>
 /* Standalone preview adapter. No network, no real cooperation, no main case. */
 (()=>{'use strict';
 const docs=[
-{id:'T-A1',role:'A',stage:0,title:'Zlecenie transportu',body:'Plansza wystawowa M-08. Niebieski futerał. Etykieta przewozowa do weryfikacji na obrazie. Wpis z 15:10. Materiał fikcyjny.'},
-{id:'T-B1',role:'B',stage:0,title:'Zapis kamery pracowni',body:'Kontrolowany zapis rekonstrukcyjny. Odtwórz i odszukaj niebieski futerał. Przyjrzyj się etykiecie.'},
-{id:'T-A2',role:'A',stage:1,title:'Rejestr przyjęcia',body:'Etykieta F-27, obszar C. Numer półki w potwierdzeniu odbioru. Obszar D był wykorzystywany poprzedniego dnia.'},
-{id:'T-B2',role:'B',stage:1,title:'Wpis i komentarze pracowni',body:'Archiwalny wpis pokazuje obszar D. Aktualny komentarz opiekuna: materiał F-27 przyjęty na półkę 4. Data komentarza odpowiada dzisiejszemu ćwiczeniu.'}
+  {
+    "id": "T-A1",
+    "role": "A",
+    "stage": 0,
+    "title": "Zlecenie transportu",
+    "kind": "ZLECENIE",
+    "date": "16.12.2026 · 15:10",
+    "body": "Zlecenie 08/12. Przedmiot: plansza wystawowa M-08. Opakowanie: niebieski futerał. Przekazano do strefy odbioru. Pole etykiety przewozowej nieuzupełnione. Uwaga: rejestr obrazu zawiera kilka przesyłek; sprawdź zgodność z czasem i opisem.",
+    "rows": [
+      [
+        "Nr zlecenia",
+        "08/12"
+      ],
+      [
+        "Przedmiot",
+        "M-08"
+      ],
+      [
+        "Opakowanie",
+        "niebieski futerał"
+      ],
+      [
+        "Etykieta",
+        "brak w zleceniu"
+      ]
+    ]
+  },
+  {
+    "id": "T-B1",
+    "role": "B",
+    "stage": 0,
+    "title": "Zapis kamery pracowni",
+    "kind": "EKSPORT WIDEO",
+    "date": "16.12.2026 · 15:09–15:12",
+    "body": "Kontrolowany zapis rekonstrukcyjny T-01. Odtwórz i odszukaj niebieski futerał. Przyjrzyj się etykiecie. Rejestrator pokazuje czas od początku klipu, nie rzeczywisty zegar."
+  },
+  {
+    "id": "T-A3",
+    "role": "A",
+    "stage": 0,
+    "title": "Protokół wydania",
+    "kind": "PROTOKÓŁ",
+    "date": "16.12.2026 · 15:14",
+    "body": "Pracownia T — fikcyjna. Wydano jeden niebieski futerał do transportu planszy M-08. Szare opakowanie z wcześniejszej dostawy pozostaje w strefie pakowania. Zgodność opakowania i przedmiotu musi wynikać z zestawienia protokołu, zlecenia i obrazu.",
+    "rows": [
+      [
+        "15:02",
+        "Szary pojemnik / materiały techniczne"
+      ],
+      [
+        "15:10",
+        "Niebieski futerał / M-08"
+      ],
+      [
+        "15:14",
+        "Potwierdzenie wydania"
+      ]
+    ]
+  },
+  {
+    "id": "T-B3",
+    "role": "B",
+    "stage": 0,
+    "title": "Indeks zapisów T-01",
+    "kind": "METADANE",
+    "date": "16.12.2026 · 15:20",
+    "body": "Zestawienie zakresów rejestratora. Materiał 01 dotyczy poprzedniej dostawy; materiał 02 odpowiada wydaniu z 15:10. Nie opieraj identyfikacji na samym kolorze. Odczyt etykiety wymaga rekonstrukcji z właściwego zakresu.",
+    "rows": [
+      [
+        "01",
+        "15:02 · poprzednia dostawa"
+      ],
+      [
+        "02",
+        "15:10 · zlecenie 08/12"
+      ],
+      [
+        "03",
+        "15:18 · porządkowanie strefy"
+      ]
+    ]
+  },
+  {
+    "id": "T-A5",
+    "role": "A",
+    "stage": 0,
+    "title": "Notatka kuratorska",
+    "kind": "NOTATKA",
+    "date": "15.12.2026 · 12:45",
+    "body": "Przygotowujemy niewielką wystawę poświęconą pamięci przemysłowej Trójmiasta. Plansza M-08 jest częścią zestawu o zmianach krajobrazu nad wodą. Materiał ćwiczeniowy; nie dotyczy żadnej prawdziwej instytucji."
+  },
+  {
+    "id": "T-B5",
+    "role": "B",
+    "stage": 0,
+    "title": "Katalog kopii cyfrowych",
+    "kind": "KATALOG",
+    "date": "16.12.2026 · 14:55",
+    "body": "Kopie robocze plansz M-06, M-07 i M-08. Nazwa pliku nie jest numerem przewozowym. Nie ma podstaw, aby z nazwy obrazu wyprowadzać identyfikator fizycznego futerału."
+  },
+  {
+    "id": "T-A2",
+    "role": "A",
+    "stage": 1,
+    "title": "Rejestr przyjęcia",
+    "kind": "REJESTR",
+    "date": "16.12.2026 · 16:30",
+    "body": "Etykieta F-27, obszar C. Pole półki pozostawiono do uzupełnienia w potwierdzeniu odbioru. Obszar D był wykorzystywany poprzedniego dnia.",
+    "rows": [
+      [
+        "15.12",
+        "Obszar D · archiwalny układ"
+      ],
+      [
+        "16.12",
+        "Obszar C · bieżący układ"
+      ],
+      [
+        "F-27",
+        "Półka: potwierdzenie odbioru"
+      ]
+    ]
+  },
+  {
+    "id": "T-B2",
+    "role": "B",
+    "stage": 1,
+    "title": "Wpis i komentarze pracowni",
+    "kind": "ZAPIS PROFILU",
+    "date": "16.12.2026 · 17:12",
+    "body": "Archiwalny wpis pokazuje obszar D. Aktualny komentarz opiekuna: materiał F-27 przyjęty na półkę 4. Data komentarza odpowiada dzisiejszemu ćwiczeniu."
+  },
+  {
+    "id": "T-A4",
+    "role": "A",
+    "stage": 1,
+    "title": "Komunikat o zmianie układu",
+    "kind": "KOMUNIKAT",
+    "date": "16.12.2026 · 09:00",
+    "body": "Od godz. 09:00 plansze odbierane tego dnia trafiają do obszaru C. Dokumentacja zdjęciowa z 15.12 przedstawia układ sprzed zmiany. Półki mają oddzielną numerację w każdym obszarze; sam numer nie określa pełnej lokalizacji.",
+    "rows": [
+      [
+        "Obowiązuje od",
+        "16.12 · 09:00"
+      ],
+      [
+        "Nowe dostawy",
+        "Obszar C"
+      ],
+      [
+        "Zdjęcia z 15.12",
+        "Układ archiwalny"
+      ]
+    ]
+  },
+  {
+    "id": "T-B4",
+    "role": "B",
+    "stage": 1,
+    "title": "Historia publikacji profilu",
+    "kind": "METADANE WPISU",
+    "date": "16.12.2026 · 17:20",
+    "body": "Wpis pracowni opublikowano 15.12 o 19:25. Komentarz z potwierdzeniem odbioru dodano 16.12 o 17:12. Oba znaczniki czasu są niezależne. Zdjęcie z wpisu nie jest aktualną fotografią stanu magazynu.",
+    "rows": [
+      [
+        "15.12 · 19:25",
+        "Publikacja fotografii"
+      ],
+      [
+        "16.12 · 17:12",
+        "Komentarz opiekuna"
+      ],
+      [
+        "16.12 · 17:20",
+        "Eksport historii"
+      ]
+    ]
+  },
+  {
+    "id": "T-A6",
+    "role": "A",
+    "stage": 1,
+    "title": "Notatka po obchodzie",
+    "kind": "NOTATKA",
+    "date": "16.12.2026 · 17:40",
+    "body": "Nie odnaleziono planszy w miejscu, w którym szukano według wczorajszej fotografii. Nie stwierdzono uszkodzenia ani braków innych materiałów. Należy porównać aktualny rejestr i chronologię wpisów przed wyciągnięciem wniosku."
+  },
+  {
+    "id": "T-B6",
+    "role": "B",
+    "stage": 1,
+    "title": "Archiwum komunikatów sieci",
+    "kind": "KATALOG",
+    "date": "16.12.2026 · 17:30",
+    "body": "Wiadomości neutralne: przygotowania ekspozycji, wspomnienia dawnych klubów, rozmowy o dojazdach SKM. Komentarze są fikcyjne. Wyszukiwarka obejmuje treść, nazwę profilu, datę i tagi; nie wszystkie wyniki są dowodami."
+  }
 ];
 const prefix='pz-public-training-preview-v1:';
 const token=()=>Array.from(crypto.getRandomValues(new Uint8Array(24)),x=>x.toString(16).padStart(2,'0')).join('');
@@ -20,13 +212,13 @@ const error=(status,code)=>({status,error:code});
 function respond(status,data){return new Response(JSON.stringify(data),{status,headers:{'Content-Type':'application/json'}})}
 function get(id){try{return JSON.parse(localStorage.getItem(prefix+id))}catch{return null}}
 function put(r){localStorage.setItem(prefix+r.id,JSON.stringify(r))}
-function view(r,role){return {room:r.id,mode:'solo',role,revision:r.rev,stage:r.stage,docs:docs.filter(d=>d.role===role&&d.stage<=r.stage),read:r.read,observations:r.observations,notes:r.notes,approvals:r.approvals,complete:r.complete}}
+function view(r,role){return {room:r.id,mode:'solo',schema:r.schema||1,role,revision:r.rev,stage:r.stage,docs:docs.filter(d=>d.role===role&&d.stage<=r.stage),read:r.read,observations:r.observations,notes:r.notes,approvals:r.approvals,complete:r.complete}}
 const nativeFetch=window.fetch.bind(window);
 window.fetch=async (input,init={})=>{const u=new URL(input,location.href);if(!u.pathname.startsWith('/api/'))return nativeFetch(input,init);try{
 const method=init.method||'GET',b=JSON.parse(init.body||'{}');
 if(u.pathname==='/api/rooms'&&method==='POST'){
 if(b.mode!=='solo')throw error(400,'preview_solo_only');
-const id=token().slice(0,32),a=token(),z=token(),r={id,mode:'solo',tokens:{A:a,B:z},rev:0,stage:0,read:{A:[],B:[]},observations:[],notes:{A:{text:'',version:0},B:{text:'',version:0}},approvals:{A:false,B:false},complete:false,events:{}};
+const id=token().slice(0,32),a=token(),z=token(),r={id,mode:'solo',schema:2,tokens:{A:a,B:z},rev:0,stage:0,read:{A:[],B:[]},observations:[],notes:{A:{text:'',version:0},B:{text:'',version:0}},approvals:{A:false,B:false},complete:false,events:{}};
 put(r);return respond(201,{room:id,mode:'solo',token:a,seats:{A:a,B:z},role:'A'});
 }
 const r=get(u.searchParams.get('room'));const t=(init.headers?.Authorization||'').replace(/^Bearer /,'');const role=r&&['A','B'].find(k=>r.tokens[k]===t);if(!role)throw error(401,'unauthorized');
@@ -36,7 +228,7 @@ if(typeof b.id!=='string')throw error(400,'bad_event_id');const k=role+':'+b.id,
 if(b.type==='read'){const d=docs.find(d=>d.id===b.doc&&d.role===role&&d.stage<=r.stage);if(!d)throw error(403,'not_available');if(!r.read[role].includes(d.id))r.read[role].push(d.id)}
 else if(b.type==='observe'){if(role!=='B'||b.doc!=='T-B1'||!r.read.B.includes('T-B1')||b.object!=='training-bag')throw error(403,'not_available');if(!r.observations.includes('training-bag'))r.observations.push('training-bag')}
 else if(b.type==='note'){if(typeof b.text!=='string'||b.text.length>2000||b.expected!==r.notes[role].version)throw error(409,'note_conflict');r.notes[role]={text:b.text,version:b.expected+1}}
-else if(b.type==='gate'){const c=r.stage===0?{answer:'F-27',ids:['T-A1','T-B1'],obj:true}:r.stage===1?{answer:'C4',ids:['T-A2','T-B2']}:null;if(!c||typeof b.answer!=='string'||b.answer.trim().toUpperCase()!==c.answer||!Array.isArray(b.evidence)||!c.ids.every(id=>b.evidence.includes(id)&&r.read[id.includes('-A')?'A':'B'].includes(id))||(c.obj&&!r.observations.includes('training-bag')))throw error(422,'insufficient_evidence');r.stage++}
+else if(b.type==='gate'){const c=r.stage===0?{answer:'F-27',ids:['T-A1','T-B1'],obj:true}:r.stage===1?{answer:'C4',ids:['T-A2','T-B2']}:null;if(c&&r.schema===2)c.ids.push(...(r.stage===0?['T-A3','T-B3']:['T-A4','T-B4']));if(!c||typeof b.answer!=='string'||b.answer.trim().toUpperCase()!==c.answer||!Array.isArray(b.evidence)||!c.ids.every(id=>b.evidence.includes(id)&&r.read[id.includes('-A')?'A':'B'].includes(id))||(c.obj&&!r.observations.includes('training-bag')))throw error(422,'insufficient_evidence');r.stage++}
 else if(b.type==='approve'){if(r.stage!==2)throw error(422,'incomplete_case');r.approvals={A:true,B:true};r.complete=true}else throw error(400,'unknown_action');
 r.events[k]=signature;r.rev++;put(r);return respond(200,view(r,role));
 }catch(e){return respond(e.status||500,{error:e.error||'preview_storage_error'})}};
@@ -77,19 +269,22 @@ const places=[{name:'Gdańsk',x:200,y:315,detail:'Gdańsk Główny, Wrzeszcz, Ol
 function pinboardHTML(){const read=[...view.read.A,...view.read.B];return '<div class="meta">Wspólna tablica / zebrane materiały</div><h2>Ślady i ustalenia</h2><p>Tablica pokazuje materiały z obu stanowisk, ale nie ich nieudostępnioną treść. Żaden wniosek nie jest dopisywany automatycznie.</p><div class="pinboard" id="pins">'+(read.length?read.map(id=>'<article class="pin-card"><small>Stanowisko '+id.split('-')[1][0]+'</small><b>'+esc(id)+'</b><br>Materiał odczytany</article>').join(''):'<article class="pin-card">Brak odczytanych materiałów.</article>')+view.observations.map(()=>'<article class="pin-card"><small>Obserwacja / B</small>Przedmiot zapisany z obrazu.</article>').join('')+'</div><button data-go="board">Przejdź do notatek</button>'}
 function header(){return '<header class="top"><div><div class="meta">PROTOKÓŁ ZERO / laboratorium</div><strong>Stanowisko '+esc(view.role)+'</strong><span class="muted"> · '+(view.mode==='solo'?'Solo':'Kooperacja')+'</span><div class="muted" id="connection">'+(online?'Podgląd lokalny · zapis w przeglądarce':'Offline')+'</div><div class="muted" id="rev">Aktualizacja '+view.revision+'</div></div><div class="row">'+(view.mode==='solo'?'<button id="switch-seat">Przejdź do '+(view.role==='A'?'B':'A')+'</button>':'')+'<button data-go="desk">Biurko</button><button data-go="board">Notatnik</button><button data-go="report">Raport</button></div></header>'}
 function render(){if(!view){renderIntro();return}introStop();let content='';if(tab==='desk'){content='<div class="meta">Ćwiczenie / bez spoilerów</div><h2>Pracownia.</h2><p>'+(view.mode==='solo'?'Odnajdź brakującą planszę, przechodząc między stanowiskami A i B. Wszystkie ustalenia pozostają w jednym zapisie.':'Odnajdźcie brakującą planszę wystawową. Wymieńcie informacje ze stanowiska A i B.')+'</p><div class="notice" id="progress">Etap '+(view.stage+1)+' · A '+view.read.A.length+' / B '+view.read.B.length+'</div>'+(credentials?.invite?'<div class="panel"><div class="meta">Zaproszenie dla B</div><button id="invite">Kopiuj link partnera</button><input id="invite-url" class="invite" readonly value="'+esc(invite())+'" aria-label="Link zaproszenia"></div>':'')+'<div class="desk"><button class="object folder" data-go="docs"><span class="meta" style="color:#594a33">AKTA</span><strong>Teczka ćwiczenia</strong><small>Dokumenty stanowiska</small></button>'+(view.role==='B'?'<button class="object laptop" data-go="camera"><span class="meta">CCTV</span><strong>Pracownia obrazu</strong><small>Kontrolowane nagranie</small></button><button class="object laptop" data-go="web"><span class="meta">SIEĆ</span><strong>Profile i wpisy</strong><small>Wyszukiwanie informacji</small></button>':'')+'<button class="object map-object" data-go="map"><span class="meta" style="color:#405e56">TEREN</span><strong>Mapa Trójmiasta</strong><small>Geografia i kontekst</small></button><button class="object photo-card" data-go="pins"><span class="meta" style="color:#565d48">MATERIAŁY</span><strong>Tablica śledcza</strong><small>Wspólne obserwacje</small></button><button class="object notebook" data-go="board"><span class="meta" style="color:#49584d">USTALENIA</span><strong>Notatnik</strong><small>Wspólna wymiana</small></button><button class="object report" data-go="report"><span class="meta" style="color:#526253">WERYFIKACJA</span><strong>Raport</strong><small>Uzasadnij ustalenia</small></button></div>'}
-else if(tab==='docs'){const docs=view.docs.filter(d=>d.id!=='T-B2');content='<div class="meta">Akta / '+view.role+'</div><h2>Teczka materiałów</h2><div class="docs">'+docs.map(d=>'<button data-doc="'+d.id+'">'+esc(d.title)+(view.read[view.role].includes(d.id)?' · odczytano':'')+'</button>').join('')+'</div><div id="doc-view"></div>'}
+else if(tab==='docs'){const docs=view.docs.filter(d=>d.id!=='T-B2');content='<div class="meta">Akta / '+view.role+'</div><h2>Teczka materiałów</h2><p class="muted">Otwórz dokumenty, porównuj daty i zapamiętaj sygnatury. Nie każdy materiał rozstrzyga sprawę.</p><div class="doc-list">'+docs.map(d=>'<button data-doc="'+d.id+'"><small>'+esc(d.id)+' · '+esc(d.kind||'AKTA')+'</small><strong>'+esc(d.title)+'</strong><span class="file-status">'+(view.read[view.role].includes(d.id)?'ODCZYTANO':esc(d.date||'NOWY MATERIAŁ'))+'</span></button>').join('')+'</div><div id="doc-view"></div>'}
 else if(tab==='camera'&&view.role==='B'){content='<div class="meta">Kontrolowany zapis / ćwiczenie</div><h2>Pracownia obrazu</h2><p class="muted">Syntetyczna rekonstrukcja techniczna. Nie jest zdjęciem ani nagraniem z rzeczywistej kamery.</p><div class="screen" id="screen"><canvas id="cam" width="640" height="360"></canvas><video id="clip" playsinline controls muted hidden></video><button class="hotspot" id="hotspot" hidden aria-label="Zbadaj przedmiot na obrazie"></button></div><div class="camlabel" id="camlabel">KAMERA T-01 / zapis testowy</div><div class="row"><button class="primary" id="generate">Wygeneruj klip testowy</button><button id="fallback">Odtwórz rekonstrukcję bez pliku</button></div><div class="record-tools"><button id="cam-zoom">Powiększenie</button><button id="cam-mono">Tryb monochromatyczny</button><button id="cam-still">Stopklatka</button></div><p id="camera-result" class="notice" hidden></p>'}
 else if(tab==='web'&&view.role==='B'){content='<div class="meta">Lokalna sieć / fikcyjne profile</div><h2>Szukaj informacji</h2><form id="search" class="row"><input id="query" name="query" value="'+esc(query)+'" placeholder="Wpisz frazę z akt" aria-label="Wyszukiwanie" required><button>Wyszukaj</button></form><div id="results">'+(searchResults?resultHTML():'')+'</div><p class="muted">Wszystkie osoby i wpisy są fikcyjne. Wyszukiwanie nie wychodzi poza ćwiczenie.</p>'}
 else if(tab==='map'){content=mapHTML()}else if(tab==='pins'){content=pinboardHTML()}else if(tab==='board'){const n=view.notes[view.role];noteVersion=n.version;content='<div class="meta">Wspólne ustalenia</div><h2>Notatnik</h2><form id="note-form" class="form"><label>Twoja notatka<textarea id="note" maxlength="2000">'+esc(n.text)+'</textarea></label><button class="primary">Zapisz notatkę</button></form><div class="paper"><div class="meta">'+(view.mode==='solo'?'Notatka drugiego stanowiska':'Notatka partnera')+'</div><p id="partner-note">'+esc(view.notes[view.role==='A'?'B':'A'].text||'Brak notatek partnera')+'</p></div>'}
 else if(tab==='report'){if(view.complete)content='<section class="complete"><h2>Ćwiczenie ukończone.</h2><p>'+(view.mode==='solo'?'Samodzielnie połączyłeś materiały obu stanowisk.':'Oba stanowiska potwierdziły raport.')+' To nie jest rozwiązanie głównej sprawy.</p></section>';else if(view.stage===2)content=view.mode==='solo'?'<h2>Raport końcowy</h2><p>Wnioski potwierdzone materiałem obu stanowisk. Zatwierdź raport.</p><button class="primary" id="approve">Zatwierdź raport</button>':'<h2>Wspólny raport</h2><p>Wnioski potwierdzone. Każde stanowisko zatwierdza raport niezależnie.</p><p>A: '+(view.approvals.A?'zatwierdzono':'oczekuje')+' · B: '+(view.approvals.B?'zatwierdzono':'oczekuje')+'</p><button class="primary" id="approve" '+(view.approvals[view.role]?'disabled':'')+'>Zatwierdź moje stanowisko</button>';else content='<h2>'+ (view.stage===0?'Jaka jest etykieta przewozowa?':'Gdzie odłożono planszę?')+'</h2><p>Wniosek wymaga odczytanych dowodów obu stanowisk. Zaznacz materiały, na których opierasz odpowiedź.</p><form id="gate" class="form"><input name="answer" aria-label="Wniosek" required maxlength="40"><div class="panel" id="evidence-list">'+[...view.read.A,...view.read.B].map(id=>'<label class="row"><input type="checkbox" name="evidence" value="'+id+'" style="width:20px;min-height:20px">'+id+'</label>').join('')+'</div><button class="primary">Przekaż wniosek</button></form>'}
 app.innerHTML=header()+'<section class="shell shot">'+content+'<div id="status" role="status" class="status"></div></section>';if(tab==='camera'){camT=0;drawCam(document.querySelector('#cam'),0)}}
-function resultHTML(){if(!view||view.stage<1)return '<p class="muted">Brak dostępnych wyników na tym etapie.</p>';const q=query.trim().toLowerCase();if(!q||!['f-27','plansza','pracownia','wystawa','futerał','magazyn'].some(t=>q.includes(t)))return '<p>Brak wyników. Spróbuj innego zapytania.</p>';return '<article class="profile"><div class="meta" style="color:#52685f">Pracownia wystawowa · profil fikcyjny</div><h3>Wspomnienie z wczoraj</h3><p>Zdjęcie obszaru D, archiwalna publikacja.</p><div class="quote"><b>Opiekun · dzisiaj</b><p>Potwierdzenie odbioru F-27: materiał znajduje się na półce 4.</p></div><button id="read-social" data-doc="T-B2">Zapisz wpis do akt</button></article>'}
+const socialPosts=[{"stage":0,"profile":"Pracownia T","handle":"@pracownia_t","date":"12.12.2026 · 14:15","title":"Przygotowania do wystawy","body":"Składamy ostatnie plansze. Temat: przemiany krajobrazu nad wodą. Materiał roboczy nie jest jeszcze gotowy do pokazania.","tags":"wystawa plansza gdańsk pracownia","comments":["Marta / fikcyjna: Czekamy na otwarcie!"]},{"stage":0,"profile":"Kadry znad zatoki","handle":"@kadry_zatoki","date":"13.12.2026 · 19:25","title":"Miasto w grudniu","body":"Dzisiaj między Sopotem a Gdynią wiatr robił za dodatkowy statyw. Następnym razem biorę cięższy plecak.","tags":"sopot gdynia fotografia wiatr","comments":["Komentarz fikcyjny: Tylko nie wystawiaj statywu na molo."]},{"stage":0,"profile":"Dojazdy nad morzem","handle":"@trojmiasto_dojazdy","date":"14.12.2026 · 08:10","title":"Zimowy poranek","body":"Grudniowy dojazd, kawa i SKM. Trzy miasta, jeden rytuał. Wpis obyczajowy, nie informacja o faktycznych kursach.","tags":"skm gdańsk sopot gdynia dojazd","comments":["Komentarz fikcyjny: W Gdyni jeszcze przesiadka na trajtek."]},{"stage":0,"profile":"Kadry znad zatoki","handle":"@kadry_zatoki","date":"15.12.2026 · 16:40","title":"Archiwum wspomnień","body":"Kto pamięta stare sopockie kluby? Niektóre miejsca zostały już tylko na zdjęciach i w opowieściach.","tags":"sopot lokal kluby archiwum nostalgia","comments":["Komentarz fikcyjny: Monciak kiedyś wyglądał dla mnie zupełnie inaczej."]},{"stage":1,"profile":"Pracownia T","handle":"@pracownia_t","date":"15.12.2026 · 19:25","title":"Wspomnienie z wczoraj","body":"Fotografia robocza obszaru D, zrobiona przed zmianą układu. Półki gotowe na kolejną dostawę.","tags":"f-27 plansza pracownia wystawa futerał magazyn obszar","comments":["Opiekun · 16.12.2026 · 17:12: Potwierdzenie odbioru F-27: materiał znajduje się na półce 4."],"evidence":"T-B2"},{"stage":1,"profile":"Pracownia T","handle":"@pracownia_t","date":"16.12.2026 · 09:30","title":"Porządki przed otwarciem","body":"Układ roboczy się zmienił. Wczorajsze fotografie zostają w archiwum jako zapis przygotowań.","tags":"pracownia magazyn wystawa zdjęcie obszar","comments":["Marta / fikcyjna: Dobrze, że zostawiliście historię wpisów."]},{"stage":1,"profile":"Pracownia T","handle":"@pracownia_t","date":"16.12.2026 · 14:50","title":"Ostatnie kopie","body":"Zapisaliśmy cyfrowe wersje plansz. Numery plików służą katalogowaniu, nie ewidencji przesyłek.","tags":"plansza wystawa pracownia katalog","comments":[]},{"stage":1,"profile":"Dojazdy nad morzem","handle":"@trojmiasto_dojazdy","date":"16.12.2026 · 17:00","title":"Miasto po zmroku","body":"O tej porze najchętniej patrzyłbym na port z okna. Pozdrowienia dla wszystkich, którzy jeszcze pracują.","tags":"gdynia port gdańsk sopot","comments":[]}];
+const norm=x=>String(x).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ł/g,'l');
+function resultHTML(){const q=norm(query).trim().split(/\s+/).filter(Boolean);if(!q.length)return '<p>Wpisz nazwę profilu, hasło lub datę.</p>';const found=socialPosts.filter(p=>p.stage<=view.stage&&q.every(w=>norm([p.profile,p.handle,p.date,p.title,p.body,p.tags,...p.comments].join(' ')).includes(w))).sort((a,b)=>a.date.localeCompare(b.date));if(!found.length)return '<p>Brak wyników. Spróbuj innej frazy.</p>';return '<p class="network-result">Znaleziono '+found.length+' wpisów. Porównuj daty publikacji i komentarzy.</p>'+found.map(p=>'<article class="network-profile"><small>'+esc(p.profile)+' · '+esc(p.handle)+' · profil fikcyjny</small><h3>'+esc(p.title)+'</h3><small>'+esc(p.date)+'</small><p>'+esc(p.body)+'</p><div class="post-tag">#'+esc(p.tags.split(' ').join(' #'))+'</div>'+p.comments.map(c=>'<div class="post">'+esc(c)+'</div>').join('')+(p.evidence?'<button id="read-social" data-doc="'+p.evidence+'">Dołącz wpis do akt</button>':'')+'</article>').join('')}
+function docHTML(d){return '<article class="paper"><div class="meta">'+esc(d.id)+' / '+esc(d.kind||'AKTA')+' / '+esc(d.date||'')+'</div><div class="dossier-stamp">KOPIA ROBOCZA</div><h3>'+esc(d.title)+'</h3><p>'+esc(d.body)+'</p>'+(d.rows?'<table class="doc-table"><tbody>'+d.rows.map(row=>'<tr><td>'+esc(row[0])+'</td><td>'+esc(row[1])+'</td></tr>').join('')+'</tbody></table>':'')+(d.id==='T-B1'?'<button data-go="camera">Otwórz zapis</button>':'')+'<div class="paper-footer">PROTOKÓŁ ZERO / neutralne ćwiczenie. Dokument fikcyjny, nie akta rzeczywistej instytucji.</div></article>'}
 function drawCam(c,t){if(!c)return;const x=c.getContext('2d');const w=c.width,h=c.height;x.clearRect(0,0,w,h);x.fillStyle='#565e59';x.fillRect(0,0,w,h);x.fillStyle='#28302d';x.fillRect(0,0,w,55);x.fillStyle='#3d4641';x.beginPath();x.moveTo(0,220);x.lineTo(640,125);x.lineTo(640,360);x.lineTo(0,360);x.fill();x.strokeStyle='#7c867c';x.lineWidth=2;for(let i=0;i<5;i++){x.beginPath();x.moveTo(0,240+i*28);x.lineTo(640,145+i*52);x.stroke()}x.fillStyle='#222b29';x.fillRect(35,65,112,150);x.fillStyle='#717b6e';x.fillRect(43,70,95,142);x.fillStyle='#303c35';x.fillRect(462,58,150,175);x.strokeStyle='#a1a99c';for(let i=0;i<4;i++){x.strokeRect(463,62+i*43,145,38)}x.fillStyle='#bbbda0';x.fillRect(182,33,125,13);x.fillStyle='#9fbba217';x.beginPath();x.moveTo(182,46);x.lineTo(308,46);x.lineTo(420,285);x.lineTo(90,285);x.fill();if(t>=1.15){let bx=220+Math.min(1,(t-1.15)/.6)*200;let by=245;x.fillStyle='#182a2d';x.beginPath();x.ellipse(bx+35,by+40,40,9,0,0,Math.PI*2);x.fill();x.fillStyle='#354c60';x.fillRect(bx,by,72,37);x.strokeStyle='#93a7aa';x.strokeRect(bx,by,72,37);x.strokeStyle='#1b2b30';x.strokeRect(bx+23,by-7,25,7);x.fillStyle='#d2d4b8';x.fillRect(bx+33,by+14,31,11);x.fillStyle='#101e23';x.font='bold 9px monospace';x.fillText('F-27',bx+35,by+22)}for(let i=0;i<360;i+=4){x.fillStyle='rgba(0,0,0,.10)';x.fillRect(0,i,w,1)}x.fillStyle='#15211ee0';x.fillRect(8,8,325,26);x.fillStyle='#d3e2d4';x.font='15px monospace';x.fillText('T-01 / REKONSTRUKCJA / 00:0'+Math.floor(t),15,26);x.fillStyle='#d9c9b0';x.font='11px monospace';x.fillText('FIKCYJNY MATERIAŁ TRENINGOWY',13,348)}
 function cameraTick(t){camT=t;drawCam(document.querySelector('#cam'),t);const h=document.querySelector('#hotspot');if(h)h.hidden=t<1.75}
 async function openCameraDoc(){if(!view.read.B.includes('T-B1'))return act('read',{doc:'T-B1'});return true}
 async function generate(){if(recording)return;if(!await openCameraDoc())return;const c=document.querySelector('#cam'),v=document.querySelector('#clip');if(!c||!v)return;if(!window.MediaRecorder||!c.captureStream){status('Brak MediaRecorder. Użyj rekonstrukcji bez pliku.');return}const gen=++camGeneration;recording=true;document.querySelector('#generate').disabled=true;const chunks=[];let stream,rec;try{stream=c.captureStream(12);activeStream=stream;const mime=['video/webm;codecs=vp8','video/webm','video/mp4'].find(t=>MediaRecorder.isTypeSupported(t));rec=mime?new MediaRecorder(stream,{mimeType:mime}):new MediaRecorder(stream);activeRecorder=rec;rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};rec.onstop=()=>{stream.getTracks().forEach(x=>x.stop());if(gen!==camGeneration)return;activeRecorder=null;activeStream=null;recording=false;const blob=new Blob(chunks,{type:rec.mimeType||'video/webm'});if(!blob.size){status('Nie utworzono pliku. Użyj rekonstrukcji.');return}if(recordedURL)URL.revokeObjectURL(recordedURL);recordedURL=URL.createObjectURL(blob);v.src=recordedURL;v.hidden=false;c.hidden=true;cameraReady=true;document.querySelector('#camlabel').textContent='Wygenerowano klip: '+blob.size+' B · materiał syntetyczny';document.querySelector('#generate').disabled=false;v.addEventListener('timeupdate',()=>{const h=document.querySelector('#hotspot');if(h)h.hidden=v.currentTime<1.75});v.addEventListener('ended',()=>{const h=document.querySelector('#hotspot');if(h)h.hidden=false});v.play().catch(()=>status('Naciśnij odtwarzanie klipu.'))};rec.start();let frame=0;cameraTick(0);clipTimer=setInterval(()=>{if(gen!==camGeneration){clearInterval(clipTimer);if(rec.state!=='inactive')rec.stop();return}frame++;cameraTick(frame/12);if(frame>=36){clearInterval(clipTimer);rec.stop();document.querySelector('#hotspot').hidden=true}},1000/12)}catch{recording=false;stream?.getTracks().forEach(x=>x.stop());document.querySelector('#generate').disabled=false;status('Nagranie niedostępne. Użyj rekonstrukcji bez pliku.',true)}}
 async function fallback(){if(recording)return;if(!await openCameraDoc())return;const c=document.querySelector('#cam'),v=document.querySelector('#clip');if(!c||!v)return;v.pause();v.hidden=true;c.hidden=false;cancelAnimationFrame(canvasPlay);const start=performance.now();const tick=now=>{const t=Math.min(3,(now-start)/1000);cameraTick(t);if(t<3&&tab==='camera')canvasPlay=requestAnimationFrame(tick)};canvasPlay=requestAnimationFrame(tick);document.querySelector('#camlabel').textContent='Rekonstrukcja deterministyczna / bez pliku'}
-app.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.city!==undefined){mapCity=Number(b.dataset.city);render();return}if(b.dataset.go){go(b.dataset.go);return}if(b.dataset.doc){const id=b.dataset.doc,d=view.docs.find(x=>x.id===id);if(!d)return;await act('read',{doc:id});if(id==='T-B2'){status('Wpis dołączony do akt');return}const el=document.querySelector('#doc-view');if(el)el.innerHTML='<article class="paper"><div class="meta">'+id+' / dokument fikcyjny</div><h3>'+esc(d.title)+'</h3><p>'+esc(d.body)+'</p>'+(id==='T-B1'?'<button data-go="camera">Otwórz zapis</button>':'')+'</article>';return}switch(b.id){case'intro-play':introPlaying=!introPlaying;renderIntro();break;case'intro-sound':introSound();break;case'cam-zoom':document.querySelector('#screen')?.classList.toggle('zoomed');break;case'cam-mono':document.querySelector('#screen')?.classList.toggle('mono');break;case'cam-still':{const v=document.querySelector('#clip');if(v&&!v.hidden){v.pause();status('Stopklatka zapisu')}else if(!recording){cancelAnimationFrame(canvasPlay);status('Stopklatka rekonstrukcji')}break}case'prev':shot=Math.max(0,shot-1);renderIntro();break;case'next':if(shot<2){shot++;renderIntro()}else{document.querySelector('#next').hidden=true;document.querySelector('#start-solo').focus()}break;case'switch-seat':await switchSeat();break;case'start-solo':case'start':introStop();introPlaying=false;if(audioContext&&ambienceGain){ambience=false;ambienceGain.gain.setTargetAtTime(0,audioContext.currentTime,.15)}b.disabled=true;try{credentials=await call('/api/rooms',{mode:b.id==='start-solo'?'solo':'coop'});saveSession();await refresh()}catch{b.disabled=false;status('Nie udało się utworzyć pokoju.',true)}break;case'invite':try{await navigator.clipboard.writeText(invite());status('Skopiowano zaproszenie')}catch{document.querySelector('#invite-url').select();status('Skopiuj zaznaczony link')}break;case'generate':generate();break;case'fallback':fallback();break;case'hotspot':if(await act('observe',{doc:'T-B1',object:'training-bag'})){const r=document.querySelector('#camera-result');if(r){r.hidden=false;r.textContent='Zapisana obserwacja: niebieski futerał, etykieta F-27.'}}break;case'approve':await act('approve');break}});
+app.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.city!==undefined){mapCity=Number(b.dataset.city);render();return}if(b.dataset.go){go(b.dataset.go);return}if(b.dataset.doc){const id=b.dataset.doc,d=view.docs.find(x=>x.id===id);if(!d)return;await act('read',{doc:id});if(id==='T-B2'){status('Wpis dołączony do akt');return}const el=document.querySelector('#doc-view');if(el)el.innerHTML=docHTML(d);return}switch(b.id){case'intro-play':introPlaying=!introPlaying;renderIntro();break;case'intro-sound':introSound();break;case'cam-zoom':document.querySelector('#screen')?.classList.toggle('zoomed');break;case'cam-mono':document.querySelector('#screen')?.classList.toggle('mono');break;case'cam-still':{const v=document.querySelector('#clip');if(v&&!v.hidden){v.pause();status('Stopklatka zapisu')}else if(!recording){cancelAnimationFrame(canvasPlay);status('Stopklatka rekonstrukcji')}break}case'prev':shot=Math.max(0,shot-1);renderIntro();break;case'next':if(shot<2){shot++;renderIntro()}else{document.querySelector('#next').hidden=true;document.querySelector('#start-solo').focus()}break;case'switch-seat':await switchSeat();break;case'start-solo':case'start':introStop();introPlaying=false;if(audioContext&&ambienceGain){ambience=false;ambienceGain.gain.setTargetAtTime(0,audioContext.currentTime,.15)}b.disabled=true;try{credentials=await call('/api/rooms',{mode:b.id==='start-solo'?'solo':'coop'});saveSession();await refresh()}catch{b.disabled=false;status('Nie udało się utworzyć pokoju.',true)}break;case'invite':try{await navigator.clipboard.writeText(invite());status('Skopiowano zaproszenie')}catch{document.querySelector('#invite-url').select();status('Skopiuj zaznaczony link')}break;case'generate':generate();break;case'fallback':fallback();break;case'hotspot':if(await act('observe',{doc:'T-B1',object:'training-bag'})){const r=document.querySelector('#camera-result');if(r){r.hidden=false;r.textContent='Zapisana obserwacja: niebieski futerał, etykieta F-27.'}}break;case'approve':await act('approve');break}});
 app.addEventListener('submit',async e=>{e.preventDefault();const f=e.target;if(f.id==='search'){query=document.querySelector('#query').value;searchResults=true;document.querySelector('#results').innerHTML=resultHTML()}else if(f.id==='note-form'){const n=document.querySelector('#note');await act('note',{text:n.value,expected:noteVersion})}else if(f.id==='gate'){const fd=new FormData(f);await act('gate',{answer:fd.get('answer'),evidence:fd.getAll('evidence')})}});
 window.addEventListener('online',refresh);window.addEventListener('offline',()=>{online=false;refreshIndicator()});
 render();if(credentials)refresh();pollTimer=setInterval(refresh,1100);
