@@ -33,3 +33,12 @@ Nie traktować przerwanego CI jako zaliczonej bramki. Ponowić na aktualnym kodz
 ## Rebaseline v2 — 16.12.2026
 - QA #29 https://github.com/michalnicki/protokul_zero/actions/runs/49767810150 FAIL: lab-smoke timeout oczekiwania na #switch-seat. Social i legacy PASS. Następne #32 https://github.com/michalnicki/protokul_zero/actions/runs/49768302021 oraz #33 https://github.com/michalnicki/protokul_zero/actions/runs/49768412624 PASS; publikacja #5 https://github.com/michalnicki/protokul_zero/actions/runs/49768412296 PASS. Kod bazowy main 2a050d80.
 - Wymagania v2 (1–8 równorzędnych graczy, żywy świat, prywatne/wspólne materiały, przesłuchania, konsekwencje) NIE TESTOWANO; nie istnieją jako kompletne implementacje. Testy starych ról nie wystarczają. Nie obniżać testów, aby uzyskać zielone CI.
+
+## Engine P0 — 16.12.2026
+- engine-smoke, commit 5aaa835: PASS w CI #58, job https://github.com/michalnicki/protokul_zero/actions/runs/49789233319/job/153392210648. Test Node HTTP 8 klientów, limit, izolacja pokojów/tokenów, prywatność notatek/kopii, równoczesna edycja, idempotencja, deterministyczny tick, usunięcie postu i kopia, ograniczona wiedza NPC, odmowa/zgoda, sankcja i przekazanie hosta, restart, raport. Test używa jawnego advance zamiast czekania na timer; rzeczywisty automatyczny zegar, fizyczne urządzenia, bezpieczeństwo produkcyjne, PNG, LLM i pełna sprawa NIEPOTWIERDZONE. Social-smoke #58 PASS; pozostałe zadania przy odczycie jeszcze w toku. Nie uznawać całego workflow za zakończony bez odczytu.
+
+## Engine v2 — 16.12.2026
+- CI #103, commit ba3bc50, https://github.com/michalnicki/protokul_zero/actions/runs/49792428398/job/153403160267: PASS engine-smoke, engine-v2-smoke, engine-storage-smoke, engine-clock-smoke. Osiem klientów HTTP, zakres uprawnień, wnioski i sankcje, edycja/usunięcie postu, replay, raport, SQLite import/restart, wyszukiwanie, rzeczywisty timer i pauza po braku aktywności. Social-smoke PASS. Browser adapter i PNG mają nowy test w lab-smoke; w chwili tego wpisu job jeszcze w toku. Nie twierdzić, że cały workflow już PASS.
+- Brak płatnego LLM, pełnej integracji biura, testów fizycznych urządzeń, audytu produkcji i pełnej sprawy.
+
+- Potwierdzono lab-smoke #103 PASS (w tym nowy engine-browser-smoke, dwa niezależne konteksty Chromium, API, prywatność, rzeczywisty PNG, przypięcie i wyszukiwanie): https://github.com/michalnicki/protokul_zero/actions/runs/49792428398/job/153403160318. Browser-smoke legacy: in_progress.

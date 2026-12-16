@@ -28,6 +28,7 @@ jobs:
       - run: npm install
       - run: npx playwright install chromium --only-shell
       - run: node tests/lab-smoke.cjs
+      - run: node tests/engine-browser-smoke.cjs
   social-smoke:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -39,3 +40,16 @@ jobs:
       - run: npm install
       - run: npx playwright install chromium --only-shell
       - run: node tests/social-smoke.cjs
+
+  engine-smoke:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node tests/engine-smoke.cjs
+      - run: node tests/engine-v2-smoke.cjs
+      - run: node tests/engine-storage-smoke.cjs
+      - run: node tests/engine-clock-smoke.cjs
