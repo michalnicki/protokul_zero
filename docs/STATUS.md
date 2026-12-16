@@ -1,5 +1,13 @@
 # Status produkcji (bez spoilerów)
 
+## Engine v2 — rozszerzenie P0 (16.12.2026)
+- Branch engine-p0-foundation, PR #3. Kod/testy ba3bc50, dokumentacja ENGINE_V2.md aed5f90. Bez scalenia, zmian oprawy Codexa, publicznego wdrożenia, prywatnej sprawy, licencji i kosztów.
+- Rozszerzenia: 9 fikcyjnych procedur, terminy i wygasanie, ponowny wniosek, zatrzymanie/areszt/zwolnienie, ochrona, udokumentowane wyniki czynności, skarga/kontrola/roszczenie/media, sankcje i transfer hosta; seed, 800 postów/50 profili tła, edycja, utrwalanie, rutyny i konflikt, hipotezy, alternatywne dowody, konfrontacje; SQLite i zachowanie JSON, klient API/PNG, wyszukiwarka, ścisły kontrakt, dziennik i replay, wieloczęściowy raport.
+- CI #103 engine-smoke PASS wszystkie cztery testy: https://github.com/michalnicki/protokul_zero/actions/runs/49792428398/job/153403160267. Social-smoke PASS; pozostałe joby przy odczycie jeszcze w toku. Nie mylić neutralnej funkcjonalności z gotową grą. Szczegóły ENGINE_V2.md.
+- AI celowo odłożone na decyzję Michała. Bez dostawcy/modelu/API; pozostaje deterministyczny dialog i konfrontacje. Procedury są fikcyjnym modelem gry, nie pełną implementacją prawa.
+- Otwarte: integracja realnego UI po PR #2, docelowa treść i zachowania, semantyczna ocena raportu, bogatsze odwołania, realna infrastruktura/bezpieczeństwo, fizyczne urządzenia, neutralny vertical slice i pełna sprawa. Nie oznaczać całego P0 jako ukończone.
+
+
 ## Engine P0 — neutralny spike, osobny branch (16.12.2026)
 - Base main 74eba90; branch engine-p0-foundation. Kod 5aaa835, kontrakt cbb0c81. Brak zmian istniejącego UI, uruchamiania gry, publicznego preview, licencji, hostingu i prywatnego scenariusza.
 - Nowy rdzeń, lokalne API, neutralny pakiet i testy: 8 klientów HTTP, izolacja tokenów i pokoi, redakcja danych, prywatne/wspólne notatki i tekstowe kopie, wersjonowanie pinów, zegar, zdarzenia, rozmowy autorskie, uproszczone fikcyjne wnioski, odroczone odsunięcie, raport, zapis/restart. engine-smoke #58 PASS: https://github.com/michalnicki/protokul_zero/actions/runs/49789233319/job/153392210648. Nie jest pełną integracją gry, LLM ani symulacją polskiego prawa.
