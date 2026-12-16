@@ -36,3 +36,6 @@ Serwerowy engine niezależny od klienta, wersjonowane schematy spraw, API, trwa�
  
 ## Historia
 Poprzedni DESIGN (w tym szczegółowe zasady źródeł, researchu i CCTV) zachowany w Git na 2a050d80a5cc44992370cc99775d783cd3aa0082; zachować jego niesprzeczne wymagania i rejestr SOURCES. Podział ról, 3–5 h, kreska/motion comic nie obowiązują.
+
+## Decyzja Alpha 0.1
+Pierwsza niezależna kompletna sprawa o orientacyjnym celu 60–90 min. Dialogi autorskie, AI nie jest bramką tej wersji. Prywatna paczka dla kolegi do ślepego testu; główna kampania pozostaje oddzielna. Bez publikowania fabuły i rozwiązań.

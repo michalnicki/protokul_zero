@@ -1,5 +1,9 @@
 # Status produkcji (bez spoilerów)
 
+## Playable Alpha 0.1 — 16.12.2026
+- Michał zatwierdził priorytet kompletnej, niezależnej sprawy demonstracyjnej (cel 60–90 min, nie gwarancja), bez LLM. Branch playable-alpha od bed5382 (QA #149 PASS 5/5). Prywatny pakiet poza repo, nie publikować odpowiedzi ani danych. Lokalna paczka dla testera, bez zmiany hostingu. Dopracowano odprawę, metadane dowodów, tematy autorskich rozmów i pozyskiwanie materiałów przez rozmowy. Odbiór i ślepy test nadal otwarte.
+
+
 ## Mapa operacyjna i oprawa chłodna — 16.12.2026
 - Branch map-premium od integration-v2 ba0a0a5; kod 6d09eef, testy 54eb735. Bez zmian main, hostingu, AI ani właściwej fabuły.
 - Leaflet 1.9.4 lokalnie, rzeczywiste uproszczone granice 57 dzielnic Gdańska i Gdyni (import #2 PASS), zewnętrzny podkład OpenStreetMap dla prototypu, zoom/pan, warstwy, filtr, pełny obszar pracy. Granice Sopotu niezweryfikowane, brak osobnej warstwy. W razie braku kafli lokalne granice i pinezki działają. Warunki dostawcy podkładu do ponownego audytu przed wydaniem; nie pobierać kafli masowo ani offline.

@@ -16,7 +16,7 @@ function validate(p,npcs,evidence){
  }
  check(Array.isArray(w.relations)&&w.relations.every(r=>own(npcs,r.from)&&own(npcs,r.to)&&r.from!==r.to&&['friend','family','colleague','conflict'].includes(r.kind)),'bad_package');
  check(Array.isArray(w.routines)&&w.routines.every(r=>own(npcs,r.npc)&&Number.isSafeInteger(r.at)&&r.at>=0&&text(r.location,100)),'bad_package');
- check(Array.isArray(w.recovery)&&w.recovery.every(r=>id(r.id)&&own(evidence,r.source)&&own(evidence,r.unlock)),'bad_package');
+ check(Array.isArray(w.recovery)&&w.recovery.every(r=>id(r.id)&&own(evidence,r.source)&&own(evidence,r.unlock)&&(r.label===undefined||text(r.label,150))),'bad_package');
  return structuredClone(w);
 }
 function pick(seed,key,n){return createHash('sha256').update(seed+':'+key).digest().readUInt32BE(0)%n;}
@@ -71,12 +71,13 @@ function apply(s,p,actor,c){
  case 'npc.confront':{
   check(own(p.npcs,c.npc)&&s.npcStatus[c.npc]!=='unavailable','unavailable');check(s.revealed.includes(c.evidence),'invalid_evidence');
   const reply=(p.npcs[c.npc].confrontations||[]).find(x=>x.evidence===c.evidence);
+  if(reply?.unlock&&!s.revealed.includes(reply.unlock))s.revealed.push(reply.unlock);
   s.conversations.push({npc:c.npc,actor,minute:s.minute,question:'Konfrontacja z materiałem '+c.evidence,answer:reply?p.facts[reply.fact].text:'Nie mam nic do dodania w sprawie tego materiału.'});return true;}
  default:return false;
  }
 }
 function project(s,p){
  const w=s.world;if(!w||!p.world)return null;
- return {profiles:p.world.profiles.map(x=>({id:x.id,name:x.name})),hypotheses:Object.values(w.hypotheses).map(x=>structuredClone(x)),locations:structuredClone(w.locations),cooperation:structuredClone(w.trust),followUps:p.world.recovery.filter(x=>s.revealed.includes(x.source)&&!w.recovered.includes(x.id)).map(x=>({id:x.id,source:x.source}))};
+ return {profiles:p.world.profiles.map(x=>({id:x.id,name:x.name})),hypotheses:Object.values(w.hypotheses).map(x=>structuredClone(x)),locations:structuredClone(w.locations),cooperation:structuredClone(w.trust),followUps:p.world.recovery.filter(x=>s.revealed.includes(x.source)&&!w.recovered.includes(x.id)).map(x=>({id:x.id,source:x.source,label:x.label}))};
 }
 module.exports={validate,bootstrap,advance,apply,project};

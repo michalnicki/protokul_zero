@@ -59,7 +59,7 @@ Aktualizacja 16.12.2026. Kolejność: ROADMAP.md. P0 = konieczne dla gry; P1 = j
 |---|---|---|---|---|---|
 | RES-01 | P0 | Baza researchu Trójmiasta i źródła | ORG-01 | VERIFIED | SOURCES.md, historyczny audyt; prawa konkretnych assetów osobno |
 | CASE-00 | P0 | Dotychczasowa krótsza prywatna sprawa i macierz | RES-01 | WORKING | Audyt papierowy starego zakresu; wymaga redesignu, NIE 20 h |
-| SLICE-01 | P0 | Neutralny pełny wycinek 45–60 min, solo i grupa | UI-04, ENG-05, SOC-04, NPC-02, LAW-06 | TODO | Ślepy test, zmierzony czas, akceptacja bez spoilerów |
+| SLICE-01 | P0 | Grywalna prywatna Alpha 0.1, cel 60–90 min, solo i grupa | UI-04, ENG-05, SOC-04, LAW-06 | IN PROGRESS | Decyzja Michała: dialogi autorskie zamiast AI; prywatny pakiet, ślepy test i dostęp dla kolegi, czas do pomiaru |
 | CASE-01 | P0 | Prywatny redesign 10–20 h, chronologia, NPC, sieć dowodów | SLICE-01, CASE-00 | TODO | Audyt spójności i alternatyw, brak podziału ról, warunki zakończeń |
 | CASE-02 | P0 | Produkcja pełnej sprawy, dokumentów, raportów, powiązań | CASE-01 | TODO | Komplet dowodów i testy, zero placeholderów |
 | ART-01 | P1 | Syntetyczny klip CCTV z interakcjami | TOOL-01 | VERIFIED | Neutralne QA; NIE fotorealistyczne wideo |
