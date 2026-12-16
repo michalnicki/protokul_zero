@@ -26,3 +26,9 @@
 - Źródłowy QA #22: legacy PASS, pełna kooperacja przeglądarkowa PASS, solo zatrzymane na dwuznacznym selektorze notatnika. Poprawiono selektor podczas importu; nowe CI do weryfikacji.
 - Źródłowa publikacja preview #317 PASS. Nowe Pages wymagają niezależnej konfiguracji. Nie usuwać portfolio ani nie przenosić automatycznie zapisów z przeglądarki.
 - Aktualny etap 3, przed odbiorem pionowego wycinka. Tryb solo P0. Docelowy motion comic i fotorealistyczny monitoring nie są gotowe.
+
+## Checkpoint po migracji — prototyp pionowego wycinka
+- Nowe repo: CI #1 (49758201823) obydwa zadania PASS; API, pełne przejście neutralnego treningu w dwóch kontekstach Chromium, odzyskanie po utracie sieci i restarcie, solo z przełączaniem stanowisk i pojedynczym zatwierdzeniem. Nie jest to test fizycznych urządzeń ani pełnej sprawy.
+- Branch vertical-slice od bb057f3ddd11537fe01c6020ab6933e742255aa7. Nowe intro treningowe (trzy autorskie sceny SVG, animacja, dźwięk proceduralny), mapa poglądowa Trójmiasta z odnośnikiem do OSM, tablica odczytanych materiałów, zoom/mono/stopklatka CCTV: 7a423e80de9ba3eec67d3109b7080b2ef04d6b5c. Testy: 149f1133a127059a77fbeae54e4a448690da9762. Podgląd statyczny: d04dbe6afbc4b7d29275e8453cbe69793123a0b2.
+- Etap 3: mechaniki krytyczne potwierdzone dla neutralnego prototypu. Realne kamery nadal wymagają licencji/dostępu; na razie wyłączone, używamy kontrolowanej rekonstrukcji. Docelowy fotorealizm wideo i jakość ilustracji wymagają osobnej oceny. Etap 4 w toku jako ograniczony prototyp, nie zatwierdzony vertical slice. Długość 15–25 min niezmierzona, brak pełnego materiału treningowego i akceptacji stylistyki.
+- Nowe QA #5 (49758862734) uruchomione. Nie scalać ani publikować przed potwierdzeniem wyników. GitHub Pages w nowym repo nadal wymaga potwierdzenia konfiguracji. Stary podgląd pozostaje dostępny.
