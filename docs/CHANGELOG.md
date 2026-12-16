@@ -27,3 +27,5 @@
 - 2026-12-16: niezależny neutralny spike engine-p0-foundation, kod 5aaa835, kontrakt cbb0c81, test engine-smoke #58 PASS. Bez zmiany UI lub publicznego wdrożenia. Model fikcyjnych procedur jest przykładem, nie gotowym systemem prawnym.
 - 2026-12-16: engine v2 na PR #3, kod/testy ba3bc50, ENGINE_V2.md aed5f90. 9 fikcyjnych procedur i kontrola, żywy świat, replay, SQLite, klient API i PNG, wyszukiwarka i rozszerzony raport. CI #103 engine PASS. AI wstrzymane na decyzję Michała. Bez wdrożenia i ingerencji w UI.
 - 2026-12-16: integration-v2 łączy oprawę i silnik; fotograficzne menu, 7 narzędzi API, rozgrywka solo/grupa i wznowienie; poprawka hashchange zaproszenia. Bez wdrożenia.
+
+- 2026-12-16: map-premium — Leaflet, lokalne granice Gdańska i Gdyni, współdzielone/prywatne punkty i miniatury, chłodny grading i typografia. QA #146. Bez wdrożenia.

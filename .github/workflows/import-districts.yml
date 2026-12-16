@@ -1,0 +1,23 @@
+name: Import municipal district data
+on:
+  push:
+    paths:
+      - 'scripts/import-districts.py'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  import:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install geopandas==1.1.1
+      - run: python scripts/import-districts.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: municipal-districts
+          path: engine/districts.json

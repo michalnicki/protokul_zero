@@ -88,3 +88,7 @@ Michał zaakceptował kierunek laptopa. Odbiór całości pozostaje otwarty. Pon
 - Zrzuty z testów są artefaktami CI; neutralne dane, maskowanie zaproszenia od 3e5a1f4. Odbiór graficzny człowieka i fizyczne urządzenia otwarte.
 
 - Potwierdzony QA #134 na 3e5a1f4: integration-smoke, engine-smoke, lab-smoke, browser-smoke, social-smoke — wszystkie PASS. https://github.com/michalnicki/protokul_zero/actions/runs/49794827790. Dwa konteksty (1366×850 i 390×844), 7+7 fotograficznych scen, wejście linkiem, prywatność notatki, udostępnianie, zrzut materiału, wniosek/zgoda/wykonanie i wznowienie. Integracja testowana z reduced motion; wcześniejsze testy UI-03 obejmują ruch. Obejrzano zrzuty desktop/mobile menu i siedmiu narzędzi; odbiór użytkownika otwarty. Brak testu 8 fizycznych urządzeń, docelowej treści i publicznego wdrożenia.
+
+## Mapa i nowa oprawa — 16.12.2026
+- Import dzielnic #2 PASS: https://github.com/michalnicki/protokul_zero/actions/runs/49801855425; 57 geometrii, Gdańsk/Gdynia. Granice uproszczone, nie stan prawny.
+- QA #146: https://github.com/michalnicki/protokul_zero/actions/runs/49802357266; dodano test core prywatności/referencji/wersji/replay i browser dwóch kontekstów, zdjęć, edycji/filtrów. W teście browser kafle OSM blokowane celowo; nie potwierdza ich faktycznej dostępności ani ostatecznego wyglądu. Wyniki w toku przy tym wpisie.

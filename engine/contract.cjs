@@ -13,6 +13,9 @@ const F=Object.freeze({
  'procedure.submit':['key','kind','target','reason','evidence'],'procedure.reconsider':['key','reason','evidence'],
  'procedure.execute':['key'],'procedure.override':['key','reason','confirm'],'procedure.release':['key'],
  'procedure.respond':['key','reason'],'procedure.appeal_review':['key','reason'],
+ 'map.create':['key','title','description','lat','lng','category','status','visibility','evidence','npcs','notes','captures','photo'],
+ 'map.update':['key','version','title','description','lat','lng','category','status','visibility','evidence','npcs','notes','captures','photo'],
+ 'map.delete':['key','version'],
  'report.submit':['responsible','reason','evidence','motivation','chronology','alternatives']
 });
 const OPTIONAL=new Set(['motivation','chronology','alternatives']);

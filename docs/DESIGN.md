@@ -10,6 +10,9 @@ Pełny fotorealizm filmowy, także intro; nie mieszać kreskówki z realistyczny
 ### Ustalenie po ocenie UI-02
 Każdy docelowy przedmiot wymaga własnego fotorealistycznego kadru zgodnego z biurem pod względem wyglądu, materiału, perspektywy, światła i otoczenia. Fizyczna obudowa i tło należą do obrazu. CSS nie może zastępować ich imitacją. Interaktywna treść musi mieścić się na aktywnej powierzchni przedmiotu. W trakcie ruchu kamery położenie tej powierzchni w obu kadrach powinno się pokrywać. Po akceptacji kierunku wizualnego laptopa zakres UI-03 obejmuje siedem przedmiotów. Nawigacja gry pozostaje poza aktywną powierzchnią. Akceptacja kierunku nie zamyka odbioru kompletu.
 
+### Ustalenie wizualne i mapa operacyjna
+Współczesny thriller, chłodny granat/grafit/stal z przygaszoną czerwienią, niemal monochromatyczny grading; bez retro-sepii. Mapa funkcjonalna, z realnym podkładem i granicami, zoom/pan, pinezki, kategorie/statusy, fotografie i powiązania. Dane sprawy wyłącznie w silniku; podkład zewnętrzny nie otrzymuje tekstów/dowodów. Zachować czytelność i fizyczne fotografie. Nie deklarować jakości premium bez odbioru.
+
 ## Współpraca
 Każdy gracz ma identyczny zakres uprawnień dochodzeniowych, własny widok i może samodzielnie korzystać z każdego aktualnie dostępnego narzędzia. Żadnego przypisania informacji według A/B, wymuszonych miejsc ani obligatoryjnego zatwierdzania przez konkretną liczbę osób. Wspólne: świat, sociale, monitoring, akta, tablica, notatnik zespołu, chronologia i historia czynności. Prywatne: notatki osobiste, zrzuty, nawigacja; świadome udostępnianie materiałów na wspólną tablicę. Współbieżna edycja, autorstwo i wersjonowanie, reconnect, zapis trwały, izolacja pokoi. Wskaźnik aktywności partnerów opcjonalnie. Jedna mechanika solo/grupa; jeden raport zespołu.
  

@@ -1,5 +1,12 @@
 # Status produkcji (bez spoilerów)
 
+## Mapa operacyjna i oprawa chłodna — 16.12.2026
+- Branch map-premium od integration-v2 ba0a0a5; kod 6d09eef, testy 54eb735. Bez zmian main, hostingu, AI ani właściwej fabuły.
+- Leaflet 1.9.4 lokalnie, rzeczywiste uproszczone granice 57 dzielnic Gdańska i Gdyni (import #2 PASS), zewnętrzny podkład OpenStreetMap dla prototypu, zoom/pan, warstwy, filtr, pełny obszar pracy. Granice Sopotu niezweryfikowane, brak osobnej warstwy. W razie braku kafli lokalne granice i pinezki działają. Warunki dostawcy podkładu do ponownego audytu przed wydaniem; nie pobierać kafli masowo ani offline.
+- Współdzielone/prywatne punkty, kategorie/statusy, opis i współrzędne, powiązania z ujawnionymi materiałami i osobami, notatkami i archiwum, miniatura JPEG do 33 KB; weryfikacja uprawnień, wersji i referencji serwerowo, zapis i replay. Limit 120 punktów na sesję. Nie jest to magazyn zdjęć w pełnej jakości.
+- Chłodna paleta, bez zmiany fotografii źródłowych; grading CSS i nowe kroje interfejsu. Odbiór premium i ewentualna wymiana fizycznych rekwizytów pozostają otwarte. Testy #146 rozpoczęte, bez deklaracji PASS przed wynikiem.
+
+
 ## Integracja UI/Engine v2 — 16.12.2026 · WORKING
 - Branch integration-v2 łączy historię PR #2 i #3; merge commit f5594ca. Stare branche i main 74eba90 zachowane. Nowy start: npm run start:integrated z PZ_ENGINE_DIR poza repo; localhost:8788. Stary npm start pozostaje niezmieniony.
 - Nowy fotograficzny ekran tytułowy: menu solo/grupa/dołącz/wznów, bez starej grafiki motion comic. Wszystkie 7 zdjęć i animacje Codexa wykorzystane w nowym kliencie; stan pochodzi z v2 API. Wnioski, rozmowy, materiały, wyszukiwarka, zrzuty, notatki, hipotezy, mapa i raport mają interfejs. Próbki neutralne, nie właściwa sprawa.
