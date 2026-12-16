@@ -5,20 +5,25 @@ const core=require('./core.cjs');
 const token=()=>crypto.randomBytes(32).toString('hex');
 const hash=t=>crypto.createHash('sha256').update(t).digest('hex');
 const err=(code)=>{throw Object.assign(new Error(code),{code});};
-function start({dir,packageData,host='127.0.0.1',port=0,autoClock=true,minuteMs=60000,leaseMs=30000}){
+function start({dir,packageData,host='127.0.0.1',port=0,autoClock=true,minuteMs=60000,leaseMs=30000,storage='json'}){
   if(!dir||!packageData||!['127.0.0.1','::1'].includes(host))throw Error('Local development only');
   if(!Number.isSafeInteger(minuteMs)||minuteMs<100||!Number.isSafeInteger(leaseMs)||leaseMs<100)throw Error('Invalid clock settings');
   const pkg=core.validatePackage(packageData), rooms=new Map(), presence=new Map();
   fs.mkdirSync(dir,{recursive:true,mode:0o700});
+  function validateSave(r,id){
+    if(!r||r.id!==id||!/^[a-f0-9]{64}$/.test(id)||r.state?.caseId!==pkg.id||r.state.caseVersion!==pkg.version||r.state.schemaVersion!==1)throw Error('Incompatible save; explicit migration required');
+  }
+  if(!['json','sqlite'].includes(storage))throw Error('Unknown storage adapter');
+  const store=storage==='sqlite'?require('./storage.cjs').openStore(dir,validateSave):null;
   function persist(r){
+    if(store){store.save(r);rooms.set(r.id,r);return;}
     const target=path.join(dir,r.id+'.json'),tmp=target+'.'+token()+'.tmp';
     const fd=fs.openSync(tmp,'wx',0o600);
     try{fs.writeFileSync(fd,JSON.stringify(r));fs.fsyncSync(fd);}finally{fs.closeSync(fd);}
     fs.renameSync(tmp,target);rooms.set(r.id,r);
   }
-  for(const name of fs.readdirSync(dir).filter(x=>/^[a-f0-9]{64}\.json$/.test(x))){
-    const r=JSON.parse(fs.readFileSync(path.join(dir,name),'utf8'));
-    if(r.id+'.json'!==name||r.state.caseId!==pkg.id||r.state.caseVersion!==pkg.version||r.state.schemaVersion!==1)throw Error('Incompatible save; explicit migration required');
+  const saved=store?store.list():fs.readdirSync(dir).filter(x=>/^[a-f0-9]{64}\.json$/.test(x)).map(name=>{const r=JSON.parse(fs.readFileSync(path.join(dir,name),'utf8'));validateSave(r,name.slice(0,-5));return r;});
+  for(const r of saved){
     if(!r.state.paused){r.state.paused=true;r.state.revision++;persist(r);}else rooms.set(r.id,r);
   }
   function authenticate(req,r){
@@ -48,7 +53,7 @@ function start({dir,packageData,host='127.0.0.1',port=0,autoClock=true,minuteMs=
         const r={id,inviteHash:hash(invite),credentials:{[hash(secret)]:actor},state:core.createState(pkg,actor)};
         persist(r);touch(r,actor);return send(res,201,{roomId:id,playerId:actor,token:secret,invite});
       }
-      const m=/^\/api\/v1\/rooms\/([a-f0-9]{64})\/(join|state|commands)$/.exec(u.pathname);
+      const m=/^\/api\/v1\/rooms\/([a-f0-9]{64})\/(join|state|commands|search)$/.exec(u.pathname);
       if(!m)err('not_found');
       const roomId=m[1],op=m[2];
       if(op==='join'&&method==='POST'){
@@ -62,6 +67,17 @@ function start({dir,packageData,host='127.0.0.1',port=0,autoClock=true,minuteMs=
       if(op==='state'&&method==='GET'){
         const r=rooms.get(roomId);if(!r)err('not_found');
         const actor=authenticate(req,r);touch(r,actor);return send(res,200,core.project(r.state,pkg,actor));
+      }
+      if(op==='search'&&method==='GET'){
+        const r=rooms.get(roomId);if(!r)err('not_found');const actor=authenticate(req,r);touch(r,actor);
+        const q=u.searchParams.get('q')||'',offset=Number(u.searchParams.get('offset')||0),limit=Number(u.searchParams.get('limit')||30);
+        if(q.length>200||!Number.isSafeInteger(offset)||offset<0||!Number.isSafeInteger(limit)||limit<1||limit>100)err('invalid_input');
+        const projection=core.project(r.state,pkg,actor),norm=x=>String(x).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ł/g,'l');
+        const words=norm(q).trim().split(/\s+/).filter(Boolean),kind=u.searchParams.get('kind')||'posts';
+        if(!['posts','evidence'].includes(kind))err('invalid_input');
+        const profiles=new Map([...(projection.world?.profiles||[]),...projection.npcs].map(x=>[x.id,x.name]));
+        const found=projection[kind].filter(x=>words.every(w=>norm([x.id,x.title,x.text,x.author,profiles.get(x.author)].filter(Boolean).join(' ')).includes(w)));
+        return send(res,200,{revision:projection.revision,total:found.length,offset,items:found.slice(offset,offset+limit)});
       }
       if(op==='commands'&&method==='POST'){
         const b=await body(req),r=rooms.get(roomId);if(!r)err('not_found');
@@ -90,7 +106,7 @@ function start({dir,packageData,host='127.0.0.1',port=0,autoClock=true,minuteMs=
       }catch(e){console.error('Engine clock storage failure');}
     }
   },minuteMs);
-  server.on('close',()=>clearInterval(timer));
+  server.on('close',()=>{clearInterval(timer);store?.close();});
   server.listen(port,host);
   return {server,advance};
 }
@@ -98,6 +114,9 @@ module.exports={start};
 if(require.main===module){
   const dir=process.env.PZ_ENGINE_DIR;
   if(!dir)throw Error('Set PZ_ENGINE_DIR to a private local data directory');
-  const {server}=start({dir,packageData:require('./neutral-case.cjs'),port:8788});
+  const external=process.env.PZ_CASE_PATH;
+  let packageData=require('./neutral-case-v2.cjs');
+  if(external){const target=fs.realpathSync(external),root=fs.realpathSync(path.join(__dirname,'..'));if(target===root||target.startsWith(root+path.sep))throw Error('Private case must remain outside the repository');packageData=JSON.parse(fs.readFileSync(target,'utf8'));}
+  const {server}=start({dir,packageData,port:8788,storage:process.env.PZ_STORAGE||'sqlite'});
   server.on('listening',()=>console.log('Neutral engine API: http://127.0.0.1:8788'));
 }
