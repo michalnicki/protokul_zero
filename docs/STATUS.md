@@ -1,6 +1,12 @@
 # Status produkcji (bez spoilerów)
 
-## Aktualny checkpoint v2 — 16.12.2026
+## UI-02 — 16.12.2026 · WORKING
+- Lokalny branch `ui-02-office`, kod i testy `7ab8a39`. Powrót do bazy przez `git switch main` (74eba90) i ponowne uruchomienie serwera. Bez publikacji, migracji zapisów i zmian uprawnień.
+- Audyt wykazał dwa renderery biura, natychmiastową wymianę widoku oraz brak testów ruchu. Lab i statyczny podgląd korzystają teraz ze wspólnych plików office.js i office.css. Serwer udostępnia oba pliki pod konkretnymi ścieżkami. Przy kopiowaniu podglądu zachować katalog assets.
+- Siedem zbliżeń solo z kadru S-031, szybki powrót przyciskiem lub Esc, przywracanie fokusu i przewijania. Dotychczasowe ograniczenia kooperacji pozostają. Lokalny Chromium PASS, szczegóły w QA.
+- Następny krok to ocena płynności i czytelności UI-02 przez Michała na komputerze i telefonie. Oprawa urządzeń jest próbna. Docelowe grafiki należą do UI-03.
+
+## Poprzedni checkpoint v2 — 16.12.2026
 - Rebaseline zakresu: pełny fotorealizm, zbliżenia do mockupów, 1–8 graczy bez ról, wspólne i prywatne materiały, aktywna symulacja świata, przesłuchania, procedury oraz odpowiedzialność, docelowo 20/15/10 h. Wydanie Windows/Steam jako cel, nie zobowiązanie. DESIGN/ROADMAP/BACKLOG zastępują wcześniejszy zakres.
 - Stan kodu przed zmianą dokumentacji: main 2a050d80a5cc44992370cc99775d783cd3aa0082. QA #33 https://github.com/michalnicki/protokul_zero/actions/runs/49768412624 PASS; publikacja #5 https://github.com/michalnicki/protokul_zero/actions/runs/49768412296 PASS. QA #29 FAIL (test oczekiwał #switch-seat), kolejne #32 i #33 PASS. Nie potwierdza nowych wymagań.
 - Działa w neutralnych prototypach: jedno fotograficzne biuro solo, hotspoty, backend pokojów i zapisu/reconnect, narzędzia dowodowe, syntetyczny CCTV, social-lab 800 szablonowych wpisów, lokalne usuwanie i kopia PNG. Kooperacja nadal oparta na starym rozdziale ról; nowa architektura niezaimplementowana. Brak fizycznych testów urządzeń, docelowego wideo, pełnej sprawy, nowego silnika świata, AI przesłuchań i procedur.
