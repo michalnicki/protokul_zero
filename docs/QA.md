@@ -40,3 +40,5 @@ Nie traktować przerwanego CI jako zaliczonej bramki. Ponowić na aktualnym kodz
 ## Engine v2 — 16.12.2026
 - CI #103, commit ba3bc50, https://github.com/michalnicki/protokul_zero/actions/runs/49792428398/job/153403160267: PASS engine-smoke, engine-v2-smoke, engine-storage-smoke, engine-clock-smoke. Osiem klientów HTTP, zakres uprawnień, wnioski i sankcje, edycja/usunięcie postu, replay, raport, SQLite import/restart, wyszukiwanie, rzeczywisty timer i pauza po braku aktywności. Social-smoke PASS. Browser adapter i PNG mają nowy test w lab-smoke; w chwili tego wpisu job jeszcze w toku. Nie twierdzić, że cały workflow już PASS.
 - Brak płatnego LLM, pełnej integracji biura, testów fizycznych urządzeń, audytu produkcji i pełnej sprawy.
+
+- Potwierdzono lab-smoke #103 PASS (w tym nowy engine-browser-smoke, dwa niezależne konteksty Chromium, API, prywatność, rzeczywisty PNG, przypięcie i wyszukiwanie): https://github.com/michalnicki/protokul_zero/actions/runs/49792428398/job/153403160318. Browser-smoke legacy: in_progress.
