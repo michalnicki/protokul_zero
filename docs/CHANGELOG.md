@@ -11,3 +11,5 @@
 - Etap 3: neutralny serwer 8833b82, UI da6546d, QA 316fe81, poprawka nawigacji 77a817a i stanu interfejsu f70a640; ARCHITECTURE.md 7ce573d. API PASS; pełny browser CI niepotwierdzony z powodu anulowania po równoległych zmianach. Bez wdrożenia do main.
 
 - 2026-12-16: wydzielono samodzielne repozytorium michalnicki/protokul_zero. Import snapshotu z main i protokol-zero-dev; ścieżki serwera i testów dopasowane do nowej struktury. Stare repo pozostawiono jako backup/fallback; nie przeniesiono historii commitów ani prywatnych danych. Naprawiono dwuznaczny selektor notatnika w QA solo.
+
+- Branch vertical-slice: CI #5 PASS dla mapy, intro, tablicy i narzędzi CCTV; następnie rozszerzono neutralny trening do 12 dokumentów i 8 postów na 3 profilach; nowa walidacja źródeł dla schema 2, zachowanie dawnych reguł dla istniejących sesji. Dodano oddzielny test statycznego preview. Bez publikacji, bez zmian prywatnej fabuły.
