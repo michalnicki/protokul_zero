@@ -23,3 +23,7 @@
 - 16.12.2026 — częściowy odbiór UI-02. Ograniczona próba UI-03 w 12fd1c6 obejmuje osobny obraz laptopa S-032, powiązanie ruchu obu kadrów i sterowanie monitoringiem w obrębie matrycy. Poprawiono ochronę notatki przy zmianie narzędzia. PR #1 bez scalenia.
 
 - 16.12.2026 — po akceptacji kierunku laptopa dodano sześć ujęć S-033–S-038 i wspólny rejestr siedmiu przedmiotów. Nawigację przeniesiono poza zdjęcia. Kod i testy 1f31ce4. Pełne UI-03 czeka na odbiór.
+
+- 2026-12-16: niezależny neutralny spike engine-p0-foundation, kod 5aaa835, kontrakt cbb0c81, test engine-smoke #58 PASS. Bez zmiany UI lub publicznego wdrożenia. Model fikcyjnych procedur jest przykładem, nie gotowym systemem prawnym.
+- 2026-12-16: engine v2 na PR #3, kod/testy ba3bc50, ENGINE_V2.md aed5f90. 9 fikcyjnych procedur i kontrola, żywy świat, replay, SQLite, klient API i PNG, wyszukiwarka i rozszerzony raport. CI #103 engine PASS. AI wstrzymane na decyzję Michała. Bez wdrożenia i ingerencji w UI.
+- 2026-12-16: integration-v2 łączy oprawę i silnik; fotograficzne menu, 7 narzędzi API, rozgrywka solo/grupa i wznowienie; poprawka hashchange zaproszenia. Bez wdrożenia.

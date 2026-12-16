@@ -12,6 +12,9 @@ Wspólne pliki dla `lab/index.html` oraz `frontend/lab-preview.html` znajdują s
 3. `office.js` dekoduje ujęcie po wskazaniu, ustawieniu fokusu lub wyborze przedmiotu. Błąd pozostawia dostęp do aktualnej sceny. Podczas zbliżenia wspólny punkt obu zdjęć przemieszcza się przez 840 ms. Dla przedmiotów leżących na biurku skala kadru źródłowego jest jednolita. Dla laptopa i tablicy obie osie są dopasowane oddzielnie. To przejście dwóch ujęć 2D. Redukcja ruchu je pomija.
 4. `office.css` przycina otoczenie, zachowuje proporcje fotografii i ogranicza przewijanie do interaktywnej powierzchni. W pionie tekst na papierze układa się od lewego marginesu. Przy nietypowych proporcjach rozmyty fragment fotografii wypełnia pozostałe tło. Nagłówek gry jest osobnym elementem poza zdjęciem.
 
+## Integracja UI + Engine v2
+Nowy klient engine/index.html, integration.css, integration.mjs wykorzystuje rejestr scenes.js, office.js, office.css i zdjęcia UI-03. Serwer engine/local-server.cjs serwuje allowlistę zasobów i API z jednego origin. Menu bez starej animacji wektorowej. Wszystkie narzędzia dostępne równorzędnie; formy bez nadpisywania edycji przez polling. Start opt-in npm run start:integrated; poprzedni lab bez zmian. [ENGINE_V2.md](ENGINE_V2.md) jest aktualnym kontraktem. Brak produkcyjnego hostingu i LLM.
+
 ## Historyczna architektura prototypu
 Status: techniczny prototyp w branchu roboczym; nie wdrożony publicznie. Nie zawiera głównej fabuły.
 

@@ -34,7 +34,7 @@ Fotorealistyczny, nieliniowy symulator aktywnego śledztwa w fikcyjnym świecie 
 - Realna geografia i kultura Trójmiasta, fikcyjne postacie i przestępstwa, weryfikowane źródła i prawa. Nie kierować gracza do prawdziwych osób ani nie wymagać fizycznego researchu. Kamery realne tylko jako opcjonalny kontekst, nigdy kluczowy dowód.
  
 ## Obecny następny krok
-Etap 1. Po pozytywnej ocenie kierunku laptopa Michał dopuścił pełne UI-03. Kolejna bramka to odbiór spójności siedmiu fotograficznych zbliżeń, powierzchni interaktywnych, powrotu do biura i czytelności na komputerze oraz telefonie. Wstrzymać UI-04 i scalanie do main. Równolegle tylko projekt kontraktu API i modelu uprawnień, bez przepisywania na UE5. Aktualne statusy w BACKLOG.md.
+Po poleceniu Michała połączyć UI-03 i Engine v2 na branchu integration-v2, poprawić ekran startowy (UI-05), sprawdzić regresję i odebrać spójną wersję. AI odłożone, pełna sprawa dopiero po neutralnym SLICE-01. Nie scalać main ani nie zmieniać hostingu przed odbiorem.
  
 ## Decyzja techniczna (rekomendacja, nie zgoda na migrację)
 Nie uzależniać .exe od UE5. Pozostać przy web/Node i wydzielić API oraz silnik. Electron/Tauri jako próba pakowania na Windows; UE5 ocenić na osobnym neutralnym prototypie tylko gdy 3D daje przewagę w rozgrywce. UE5 wymaga lokalnego edytora, toolchainu, assetów, kompilacji i testów; nie deklarować, że zostało uruchomione. Źródła: https://www.electronjs.org/docs/latest/tutorial/tutorial-packaging ; https://v2.tauri.app/distribute/windows-installer/ ; https://dev.epicgames.com/documentation/en-us/unreal-engine/packaging-your-project . Nie zmieniać hostingu ani licencji bez decyzji.
