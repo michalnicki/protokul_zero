@@ -1,6 +1,6 @@
 'use strict';
 // Pure server-side domain model. Never bundle with the client. Neutral fixtures only.
-const procedure=require('./procedure.cjs'), world=require('./world.cjs'), contract=require('./contract.cjs');
+const procedure=require('./procedure.cjs'), world=require('./world.cjs'), contract=require('./contract.cjs'), mapCore=require('./map-core.cjs');
 const clone = x => structuredClone(x);
 const own = (o,k) => Object.hasOwn(o,k);
 const fail = (code) => { throw Object.assign(new Error(code),{code}); };
@@ -106,7 +106,7 @@ function command(state,p,actor,c){
   check(!state.finished,'case_closed');
   const s=clone(state);
   if(p.procedureVersion===2&&c.type.startsWith('legal.'))fail('unknown_command');
-  if((p.procedureVersion===2&&procedure.apply(s,p,actor,c))||world.apply(s,p,actor,c)){
+  if((p.procedureVersion===2&&procedure.apply(s,p,actor,c))||world.apply(s,p,actor,c)||mapCore.apply(s,p,actor,c)){
     s.processed.push({actor,id:c.id,payload:contract.stable(c)});append(s,{type:'command',actor,command:c});s.revision++;return s;
   }
   switch(c.type){
@@ -186,7 +186,7 @@ function project(s,p,actor){
   // Never send package, future events, raw processed commands, or private player records.
   return {schemaVersion:1,case:{id:p.id,version:p.version,title:p.title},revision:s.revision,minute:s.minute,paused:s.paused,host:s.hostId===actor,
     players:filter(s.players,()=>true),notes:filter(s.notes,n=>n.visibility==='team'||n.owner===actor),captures:filter(s.captures,n=>n.visibility==='team'||n.owner===actor),
-    pins:filter(s.pins,()=>true),timeline:clone(s.timeline),evidence:s.revealed.map(k=>({id:k,title:p.evidence[k].title,text:p.evidence[k].text})),
+    pins:filter(s.pins,()=>true),mapPins:mapCore.project(s,actor),timeline:clone(s.timeline),evidence:s.revealed.map(k=>({id:k,title:p.evidence[k].title,text:p.evidence[k].text})),
     posts:filter(s.posts,x=>!x.deleted),world:world.project(s,p),procedure:p.procedureVersion===2?procedure.project(s):null,npcs:Object.values(p.npcs).map(n=>({id:n.id,name:n.name,status:s.npcStatus[n.id]||'available'})),
     conversations:clone(s.conversations),requests:filter(s.requests,()=>true),sanctions:clone(s.sanctions),reviews:s.reviews.map(r=>({request:r.request,actor:r.actor,resolved:r.resolved})),report:s.report?clone(s.report):null,finished:s.finished};
 }
