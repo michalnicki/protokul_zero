@@ -5,11 +5,11 @@ const core=require('./core.cjs'),city=require('./city.cjs'),{createRouter}=requi
 const token=()=>crypto.randomBytes(32).toString('hex');
 const hash=t=>crypto.createHash('sha256').update(t).digest('hex');
 const err=(code)=>{throw Object.assign(new Error(code),{code});};
-function start({dir,packageData,mediaDir,host='127.0.0.1',port=0,autoClock=true,minuteMs=60000,leaseMs=30000,storage='json',roadRouting=process.env.PZ_ROAD_ROUTING==='1',routeFetcher}){
+function start({dir,packageData,mediaDir,host='127.0.0.1',port=0,autoClock=true,minuteMs=60000,leaseMs=30000,storage='json',roadRouting=process.env.PZ_ROAD_ROUTING!=='0',routeFetcher}){
   if(!dir||!packageData||!['127.0.0.1','::1'].includes(host))throw Error('Local development only');
   if(!Number.isSafeInteger(minuteMs)||minuteMs<100||!Number.isSafeInteger(leaseMs)||leaseMs<100)throw Error('Invalid clock settings');
   let catalog;try{catalog=require('./public-pois.json');}catch(e){if(e.code!=='MODULE_NOT_FOUND')throw e;}
-  if(catalog)packageData=require('./ambient.cjs').expand(packageData,catalog);
+  if(packageData?.world?.city&&packageData.briefing)packageData=require('./ambient.cjs').expand(packageData,catalog||{rows:[]});
   const pkg=core.validatePackage(packageData), rooms=new Map(), presence=new Map(),router=createRouter({enabled:roadRouting,fetcher:routeFetcher});
   fs.mkdirSync(dir,{recursive:true,mode:0o700});
   function validateSave(r,id){

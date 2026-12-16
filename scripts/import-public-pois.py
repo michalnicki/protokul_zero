@@ -12,7 +12,38 @@ for url in ['https://overpass.private.coffee/api/interpreter','https://overpass-
   break
  except Exception as e:
   print('Source unavailable',type(e).__name__,getattr(e,'code',''));raw=None;time.sleep(2)
-if not raw: raise SystemExit('No verified public POI data')
+if not raw:
+ # Regional OSM extract, public geographic data only; no contributor metadata.
+ import tempfile, osmium
+ with tempfile.TemporaryDirectory() as tmp:
+  dest=pathlib.Path(tmp)/'pomorskie.pbf'
+  url='https://download.geofabrik.de/europe/poland/pomorskie-latest.osm.pbf'
+  req=urllib.request.Request(url,headers={'User-Agent':'ProtokolZero public city catalog/0.4'})
+  with urllib.request.urlopen(req,timeout=120) as r, dest.open('wb') as out:
+   size=0
+   while True:
+    chunk=r.read(1024*1024)
+    if not chunk:break
+    size+=len(chunk)
+    if size>350_000_000:raise ValueError('Extract too large')
+    out.write(chunk)
+  allowed={'amenity':'cafe restaurant fast_food library cinema theatre community_centre marketplace ferry_terminal bus_station pub bar ice_cream arts_centre'.split(),'leisure':'park sports_centre stadium garden marina playground'.split(),'tourism':'museum attraction viewpoint hotel gallery information'.split(),'railway':['station','halt'],'shop':'supermarket mall bakery books convenience florist'.split()}
+  rows=[]
+  class Handler(osmium.SimpleHandler):
+   def add(self,e,kind,lat,lng):
+    if not 54.255<=lat<=54.665 or not 18.30<=lng<=18.84:return
+    tags=dict(e.tags)
+    if not tags.get('name') or not any(tags.get(k) in v for k,v in allowed.items()):return
+    rows.append({'type':kind,'id':e.id,'lat':lat,'lon':lng,'tags':{k:v for k,v in tags.items() if k in ['name','amenity','leisure','tourism','railway','shop','addr:city','addr:street','addr:housenumber']}})
+   def node(self,n):
+    if n.location.valid():self.add(n,'node',n.location.lat,n.location.lon)
+   def way(self,w):
+    if not w.tags.get('name') or not any(w.tags.get(k) in v for k,v in allowed.items()):return
+    pts=[n.location for n in w.nodes if n.location.valid()]
+    if pts:self.add(w,'way',sum(x.lat for x in pts)/len(pts),sum(x.lon for x in pts)/len(pts))
+  Handler().apply_file(str(dest),locations=True)
+  raw={'elements':rows}
+if not raw.get('elements'):raise SystemExit('No verified public POI data')
 districts=json.loads(pathlib.Path('engine/districts.json').read_text(encoding='utf-8'))['features']
 def inside(x,y,ring):
  out=False

@@ -7,15 +7,15 @@ const first=['Alicja','Anna','Barbara','Beata','Daria','Dorota','Ewa','Gabriela'
 const last=['Baran','Bąk','Biel','Borek','Brzoza','Cieślak','Domański','Gajda','Górka','Jabłoński','Kalinowski','Kania','Kłos','Kopeć','Kowal','Krawiec','Kruk','Kubiak','Lis','Maj','Mazur','Michalak','Młynarz','Nowak','Olejnik','Pawlak','Piątek','Pietrzak','Polak','Rogala','Sikora','Sowa','Stachura','Stępień','Szafran','Urban','Wrona','Wróbel','Wysocki','Zając','Zawada'];
 const interests=['spacery nad morzem','gotowanie','fotografia analogowa','bieganie','książki','muzyka na żywo','ogrodnictwo','rower','kino','historia miasta','gry planszowe','żeglarstwo','pieczenie','architektura','siatkówka','podróże pociągiem'];
 const voices=[
- ['Nie mam dziś za wiele czasu. Za kwadrans muszę odebrać dziecko.','W weekend zwykle uciekam nad wodę. W tygodniu ledwo znajduję chwilę dla siebie.','Nie zauważyłam niczego szczególnego. Ludzie przychodzą i wychodzą, jak każdego dnia.'],
- ['Jeśli chodzi o okolicę, mieszkam tu od dawna. Z roku na rok jest coraz więcej ludzi.','Wolę boczne uliczki od zatłoczonych miejsc. Szczególnie w sezonie.','Nie chcę opowiadać plotek. Nie widziałem niczego, co mógłbym rzetelnie potwierdzić.'],
+ ['Nie mam dziś za wiele czasu. Za kwadrans muszę odebrać dziecko.','W weekend zwykle uciekam nad wodę. W tygodniu ledwo znajduję chwilę dla siebie.','Nic szczególnego nie zwróciło mojej uwagi. Ludzie przychodzą i wychodzą, jak każdego dnia.'],
+ ['Jeśli chodzi o okolicę, mieszkam tu od dawna. Z roku na rok jest coraz więcej ludzi.','Wolę boczne uliczki od zatłoczonych miejsc. Szczególnie w sezonie.','Nie chcę opowiadać plotek. Nie mam żadnych obserwacji, które można rzetelnie potwierdzić.'],
  ['Przepraszam, właśnie kończę rozmowę. Mogę chwilę porozmawiać.','Lubię rano wyjść na spacer, kiedy nie ma jeszcze tłumów.','Nic nietypowego nie rzuciło mi się w oczy. Raczej patrzę, gdzie idę.'],
  ['Dzień dobry. Proszę powiedzieć, w czym rzecz.','Po pracy próbuję odłożyć telefon. Zazwyczaj się nie udaje.','Nie kojarzę tej sytuacji. Byłoby nieuczciwe, gdybym coś dopowiadał.'],
- ['O, dzień dobry. Akurat czekam na znajomych.','Ostatnio znów wróciłem do starych fotografii miasta. Dużo się pozmieniało.','Mogę powiedzieć tylko za siebie. Nie jestem pewien, co działo się wcześniej.'],
- ['Witam. Mamy chwilę, zanim będę musiała ruszać dalej.','Najbardziej lubię tu zwykłe dni, bez pośpiechu i imprez.','Nie mam żadnych konkretnych informacji. Przepraszam.'],
+ ['O, dzień dobry. Akurat czekam na znajomych.','Ostatnio znów oglądam stare fotografie miasta. Dużo się pozmieniało.','Mogę powiedzieć tylko za siebie. Nie jestem pewien, co działo się wcześniej.'],
+ ['Witam. Mamy chwilę, zanim ruszę dalej.','Najbardziej lubię tu zwykłe dni, bez pośpiechu i imprez.','Nie mam żadnych konkretnych informacji. Przepraszam.'],
  ['Proszę bardzo, ale chyba pomyliliście mnie z kimś innym.','Często jestem w tej części miasta, czasem widuję tych samych ludzi.','Nie pamiętam nic szczególnego. Nie chcę zgadywać.'],
- ['Cześć. Za moment mam autobus, więc raczej krótko.','Komunikacja to temat rzeka. Wieczorem zwykle łatwiej się przemieszczać.','Byłem tutaj tylko przejazdem. Nie mogę pomóc w tej kwestii.'],
- ['Dzień dobry. Wyszłam na chwilę, potrzebuję świeżego powietrza.','Ostatnio mam tyle spraw na głowie, że nawet nie zaglądam do wiadomości.','Nie widziałam niczego ważnego. Najczęściej jestem w drodze.'],
+ ['Cześć. Za moment mam autobus, więc raczej krótko.','Komunikacja to temat rzeka. Wieczorem zwykle łatwiej się przemieszczać.','Jestem tutaj tylko przejazdem. Nie mogę pomóc w tej kwestii.'],
+ ['Dzień dobry. Potrzebuję chwili świeżego powietrza.','Ostatnio mam tyle spraw na głowie, że nawet nie zaglądam do wiadomości.','Nic ważnego nie zwróciło mojej uwagi. Najczęściej jestem w drodze.'],
  ['Chętnie pomogę, jeżeli będę wiedzieć cokolwiek konkretnego.','W tej dzielnicy można spotkać różne osoby, ale nie znam wszystkich.','Nie znam odpowiedzi. Wolę powiedzieć to wprost.']
 ];
 const scenes=[
