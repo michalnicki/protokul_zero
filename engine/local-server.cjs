@@ -47,6 +47,12 @@ function start({dir,packageData,host='127.0.0.1',port=0,autoClock=true,minuteMs=
   const server=http.createServer(async(req,res)=>{
     try{
       const u=new URL(req.url,'http://localhost'), method=req.method;
+      if(method==='GET'&&u.pathname.startsWith('/assets/')&&require('../backend/office-assets.cjs')(u.pathname,res))return;
+      if(method==='GET'&&['/','/integration.css','/integration.mjs'].includes(u.pathname)){
+        const files={'/':['index.html','text/html'],'/integration.css':['integration.css','text/css'],'/integration.mjs':['integration.mjs','text/javascript']};
+        const [file,type]=files[u.pathname];res.writeHead(200,{'Content-Type':type+'; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer'});return res.end(fs.readFileSync(path.join(__dirname,file)));
+      }
+      if(method==='GET'&&u.pathname==='/api/v1/case')return send(res,200,{id:pkg.id,title:pkg.title,version:pkg.version});
       if(u.pathname==='/engine-client.mjs'&&method==='GET'){
         res.writeHead(200,{'Content-Type':'text/javascript; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});return res.end(fs.readFileSync(path.join(__dirname,'client.mjs')));
       }
