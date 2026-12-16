@@ -1,5 +1,6 @@
 'use strict';
 // A single shared clock, with a separate physical position for every investigator.
+const {estimate,validRoad}=require('./travel.cjs');
 const check=(v,code='invalid_input')=>{if(!v)throw Object.assign(Error(code),{code});};
 const id=x=>typeof x==='string'&&/^[a-z0-9_-]{1,60}$/i.test(x);
 const fmt=new Intl.DateTimeFormat('en-GB',{hour:'2-digit',minute:'2-digit',timeZone:'Europe/Warsaw'});
@@ -30,11 +31,7 @@ function known(s,a){
 }
 function available(a,h){return h>=a.open&&h<a.close;}
 function current(s,p,actor){const c=p.world.city;return c.places.find(a=>a.id===(s.city.at[actor]||c.base));}
-function travel(a,b){
- if(a.id===b.id)return 0;
- const km=Math.hypot((a.lat-b.lat)*111,(a.lng-b.lng)*65);
- return Math.max(2,Math.ceil(2+km*2.35));
-}
+function travel(a,b,s,p,road){return estimate(a,b,p.world.epoch,s.minute,road);}
 function contact(s,p,actor,npc){
  const c=p.world.city,who=c.people[npc],here=current(s,p,actor),h=hour(s,p);
  const held=s.npcStatus[npc]==='unavailable'&&Object.values(s.procedure?.measures||{}).some(m=>m.active&&m.target===npc&&['detain','remand'].includes(m.kind));
@@ -50,7 +47,7 @@ function before(s,p,actor,c){
  if(['npc.ask','npc.confront'].includes(c.type)){
   check(Object.hasOwn(p.npcs,c.npc)&&contact(s,p,actor,c.npc).allowed,'unavailable');
  }
- const where={'procedure.submit':['prosecution','court'],'procedure.reconsider':['prosecution','court'],
+ const where={'pin.add':['base'],'pin.move':['base'],'hypothesis.create':['base'],'hypothesis.update':['base'],'procedure.submit':['prosecution','court'],'procedure.reconsider':['prosecution','court'],
  'procedure.execute':['prosecution','court'],'procedure.override':['prosecution','court'],
  'evidence.follow_up':['archive'],'evidence.compare':['lab'],'report.submit':['base']}[c.type];
  if(where)check(where.includes(here.space)&&available(here,h),'unavailable');
@@ -80,7 +77,8 @@ function apply(s,p,actor,c,advance){
  case 'city.travel':{
   const dest=city.places.find(a=>a.id===c.place);
   check(dest&&known(s,dest),'not_found');
-  const duration=travel(here,dest);
+  check(c.road===undefined||validRoad(c.road),'invalid_input');
+  const duration=travel(here,dest,s,p,c.road).minutes;
   if(duration)advance(duration);
   if(!s.finished&&!s.players[actor].removed){
    s.city.at[actor]=dest.id;
@@ -136,7 +134,7 @@ function project(s,p,actor){
  const c=p.world.city,here=current(s,p,actor),h=hour(s,p);
  const places=c.places.filter(a=>known(s,a)).map(a=>({
   id:a.id,name:a.name,address:a.address,city:a.city,lat:a.lat,lng:a.lng,space:a.space,
-  tag:a.tag,open:a.open,close:a.close,available:available(a,h),travel:travel(here,a),outside:a.outside
+  tag:a.tag,open:a.open,close:a.close,available:available(a,h),travel:travel(here,a,s,p).minutes,trip:travel(here,a,s,p),outside:a.outside
  }));
  const hereNow=available(here,h);
  return {places,here:here.id,hour:h,description:here.description,inside:here.inside,collections:c.collections,
@@ -147,4 +145,4 @@ function project(s,p,actor){
   clips:c.clips.filter(x=>places.some(a=>a.id===x.place)).map(({id,place,name,date,frames})=>({id,place,name,date,
     frames:here.space==='monitor'&&hereNow?frames.map(({time,photo})=>({time,photo})):[]}))};
 }
-module.exports={validate,init,before,apply,after,project};
+module.exports={validate,init,before,apply,after,project,current,known,travel};

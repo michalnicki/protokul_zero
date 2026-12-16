@@ -54,6 +54,7 @@ jobs:
       - run: node tests/engine-storage-smoke.cjs
       - run: node tests/engine-clock-smoke.cjs
       - run: node tests/map-core-smoke.cjs
+      - run: node tests/travel-smoke.cjs
       - run: node tests/tunnel-ready.cjs
       - run: node tests/authored-world.cjs
 

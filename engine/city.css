@@ -140,3 +140,22 @@
  .in-city .world-map #geo-map{height:54vh}.banner{height:160px}.banner:before{inset:-20% -1%}
  .in-city .world-map{padding:8px}.in-city .world-map .map-toolbar select{max-width:148px}
 }
+
+/* Live World HUD: readable in daylight and in every location. */
+.in-city .city-bar{position:sticky;top:0;z-index:1100;gap:14px;min-height:78px}
+.hud-location{min-width:0;max-width:28vw}.hud-location strong{overflow-wrap:anywhere}
+.hud-clock{display:grid;place-items:center;min-width:106px;flex-shrink:0;border-left:1px solid #536571;border-right:1px solid #536571;padding:0 12px}
+.hud-clock time{font:650 clamp(25px,2.4vw,36px)/1.1 system-ui;font-variant-numeric:tabular-nums;color:#f7f3e7;letter-spacing:-.04em}
+.hud-clock small{font-size:10px;letter-spacing:.13em}
+#incoming:not([hidden]){display:block;position:fixed;top:90px;right:18px;z-index:1500;max-width:min(360px,calc(100vw - 36px));padding:0;background:#f1f5f7;color:#233c4d;border:1px solid #b1c2cc;border-radius:12px;box-shadow:0 9px 36px #07131d55}
+#incoming button{display:grid;gap:5px;text-align:left;background:transparent;color:inherit;width:100%;padding:14px;border:0}
+#incoming span{overflow-wrap:anywhere}
+.in-city .visit{grid-template-columns:minmax(0,1fr) clamp(245px,22vw,330px)}
+.visit .perspective{min-height:clamp(280px,58vh,800px);aspect-ratio:auto}
+.in-city .view-web :is(.record,.directory,.profile,.reply){min-width:0;overflow-wrap:anywhere;word-break:normal}
+.in-city .view-web .directory{display:flex;flex-wrap:wrap;gap:5px 12px;align-items:center}
+.in-city .view-web .byline{min-width:0;max-width:100%;white-space:normal;text-align:left;overflow-wrap:anywhere}
+.in-city .view-web .avatar{flex:0 0 44px}
+#travel-details{padding:10px 0;display:grid;gap:4px}#travel-details b{font-size:18px;color:#eaf6ff}
+.in-city .view-docs .file-band{align-items:flex-start}.file-band>div{min-width:0;overflow-wrap:anywhere}
+@media(max-width:760px){.in-city .city-bar{display:grid;grid-template-columns:1fr auto;min-height:0;gap:6px}.city-bar nav{grid-column:1/-1}.hud-location{max-width:none}.hud-clock{min-width:72px;padding:0 6px}.hud-clock time{font-size:26px}.hud-clock small{font-size:8px}.in-city .visit{grid-template-columns:100%}.visit .perspective{min-height:240px;aspect-ratio:16/9}#incoming:not([hidden]){top:110px}}

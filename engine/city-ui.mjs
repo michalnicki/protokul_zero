@@ -10,7 +10,8 @@ const action=(type,key,label)=>'<button type="button" data-city="'+type+'" data-
 const jump=(id,label)=>'<button type="button" data-go="'+id+'">'+esc(label)+'</button>';
 const fold=t=>t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ł/g,'l');
 const spaces={base:['Pokój zespołu','desk'],monitor:['Stanowisko operatora','monitor'],archive:['Czytelnia','archive'],lab:['Stół porównawczy','lab'],court:['Sala posiedzeń','law'],prosecution:['Gabinet dyżurnego','law'],custody:['Sala widzeń','camera']};
-const time=h=>String(h).padStart(2,'0')+'.00';
+const time=h=>String(Math.floor(h)).padStart(2,'0')+':'+String(Math.round((h%1)*60)).padStart(2,'0');
+const gameClock=(epoch,minute)=>new Intl.DateTimeFormat('pl-PL',{timeZone:'Europe/Warsaw',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(epoch+minute*60000);
 let sound,hum,enabled=false;
 function play(place,alert=false){
  if(!enabled)return;
@@ -40,13 +41,13 @@ export function createCity({app,s,engine,act,go,render,tab,tools,stamp,legal,com
  const placeName=id=>city().places.find(a=>a.id===id)?.name||'';
  const endpoint=op=>engine.route('city/'+op);
  const api=op=>engine.request('GET',endpoint(op));
- let active='',clipId='',frame=0,person='',timer,roomId='',loaded={},traveling=false,previous='',lastNotice='',key='',unread=0;
+ let active='',clipId='',frame=0,person='',timer,roomId='',loaded={},traveling=false,previous='',lastNotice='',key='',unread=0,noticeUntil=0,routeQuote=null,quoteSeq=0;
  function clear(){
   for(const [name,url] of Object.entries(loaded)){
    if(url)URL.revokeObjectURL(url);
    app.style.removeProperty('--'+name);
   }
-  loaded={};roomId='';person=clipId=lastNotice=previous=key=active='';frame=unread=0;
+  loaded={};roomId='';person=clipId=lastNotice=previous=key=active='';frame=unread=noticeUntil=0;routeQuote=null;quoteSeq++;
   clearInterval(timer);hum?.stop();hum=null;
  }
  async function load(name){
@@ -68,18 +69,19 @@ export function createCity({app,s,engine,act,go,render,tab,tools,stamp,legal,com
  ].sort((a,b)=>b[0]-a[0]);
  function notify(){
   const rows=notices(),next=JSON.stringify(rows[0]||[]);
-  if(previous&&next!==previous){unread++;lastNotice=rows[0]?.[1]||'';play(null,true);}
+  if(previous&&next!==previous){unread++;lastNotice=rows[0]?.[1]||'';noticeUntil=Date.now()+7000;play(null,true);}
   previous=next;
   const b=document.querySelector('[data-city="messages"]');if(b)b.textContent='Telefon'+(unread?' • '+unread:'');
-  const box=document.querySelector('#incoming');if(box&&unread&&box.textContent!==lastNotice){box.textContent=lastNotice;box.hidden=false;setTimeout(()=>box.hidden=true,5500);}
+  const box=document.querySelector('#incoming');if(box){box.hidden=!(unread&&Date.now()<noticeUntil);if(!box.hidden){box.querySelector('span').textContent=lastNotice;const until=noticeUntil;setTimeout(()=>{if(noticeUntil===until&&box.isConnected)box.hidden=true;},Math.max(0,until-Date.now()));}}
+  const clock=document.querySelector('#game-time');if(clock)clock.textContent=gameClock(s().world.epoch,s().minute);
  }
  function header(){
   const loc=current();
-  return '<header class="city-bar"><div><strong>'+esc(loc.name)+'</strong><span id="session-info">'+esc(stamp(s().minute))+'</span></div><nav>'+
-   jump('map','Mapa')+jump('site','Na miejscu')+jump('docs','Akta')+jump('web','Fala')+jump('board','Notatki')+jump('pins','Tablica')+
+  return '<header class="city-bar"><div class="hud-location"><strong>'+esc(loc.name)+'</strong><span id="session-info">'+esc(stamp(s().minute))+'</span></div><div class="hud-clock"><time id="game-time">'+esc(gameClock(s().world.epoch,s().minute))+'</time><small>CZAS ŚWIATA</small></div><nav>'+
+   jump('map','Mapa')+jump('site','Na miejscu')+jump('docs','Akta')+jump('web','Fala')+jump('board','Notatki')+(loc.space==='base'&&loc.available?jump('pins','Tablica'):'')+
    action('messages','','Telefon')+action('sound','',enabled?'Dźwięk ✓':'Dźwięk')+
    (s().host&&!s().finished?'<button id="clock">'+(s().paused?'Wznów czas':'Pauza')+'</button>':'')+
-   '<button id="refresh-view">Odśwież</button><button id="leave">Menu</button></nav></header><aside id="incoming" hidden></aside>';
+   '<button id="refresh-view">Odśwież</button><button id="leave">Menu</button></nav></header><aside id="incoming" role="status" aria-live="polite" hidden><button data-city="messages" data-id=""><b>Telefon · nowa wiadomość</b><span></span></button></aside>';
  }
  const wait=()=>'<div class="wait">'+[1,5,30,60,...(s().host?[240]:[])].map(m=>action('wait',m,'+'+m+' min')).join('')+'</div>';
  function map(){
@@ -91,17 +93,17 @@ export function createCity({app,s,engine,act,go,render,tab,tools,stamp,legal,com
    '<details><summary>Adres spoza katalogu</summary><p>Zapytanie o ulicę i numer trafi do GUGiK. Nie wpisuj danych sprawy.</p><select id="town"><option>Gdańsk</option><option>Sopot</option><option>Gdynia</option></select><input id="street" placeholder="Ulica i numer">'+action('geocode','','Szukaj w GUGiK')+'<div id="geo-results"></div></details>'+
    '<div id="public-view"></div><div id="destination"></div><div id="waypoints"></div></aside><div class="world-map">'+tools.map()+'</div></section>';
  }
- let liveMap,refreshPlaces;
+ let liveMap,refreshPlaces,requestRoute;
  function mountMap(map){
   liveMap=map;
   const L=globalThis.L,group=L.layerGroup().addTo(map),route=L.layerGroup().addTo(map),traffic=L.layerGroup().addTo(map);
   const input=document.querySelector('#city-find'),layer=document.querySelector('#layer');
   const choose=(id,focus=true)=>{
-   const a=city().places.find(x=>x.id===id);if(!a)return;active=id;route.clearLayers();
+   const a=city().places.find(x=>x.id===id);if(!a)return;const changed=active!==id||routeQuote?.from!==city().here;active=id;route.clearLayers();if(changed){routeQuote=null;quoteSeq++;}
    if(focus)map.flyTo([a.lat,a.lng],Math.max(map.getZoom(),15),{duration:.42});
-   if(a.travel)L.polyline([[current().lat,current().lng],[a.lat,a.lng]],{color:'#105c88',dashArray:'3 9',weight:4,interactive:false}).addTo(route);
+   if(a.travel){const points=routeQuote?.geometry||[[current().lat,current().lng],[a.lat,a.lng]];L.polyline(points,{color:'#105c88',dashArray:routeQuote?.geometry?null:'3 9',weight:4,interactive:false}).addTo(route);}
    document.querySelector('#destination').innerHTML=photo(a.outside,'preview')+'<small>'+esc(a.city)+' · '+(a.available?'czynne':'zamknięte')+' · '+time(a.open)+'–'+time(a.close)+'</small><h3>'+esc(a.name)+'</h3><div>'+esc(a.address)+'</div>'+
-    (a.travel?action('travel',id,'Jedź · '+a.travel+' min'):jump('site','Rozejrzyj się'))+
+    (a.travel?'<div id="travel-details"><b>'+((routeQuote?.minutes)||a.travel)+' min · '+((routeQuote?.km)??a.trip?.km??'—')+' km</b><small>'+esc(routeQuote?.source==='osrm'?'OSRM · © OpenStreetMap · ruch symulowany':'Szacunek · ruch symulowany')+' · przyjazd '+esc(gameClock(s().world.epoch,s().minute+((routeQuote?.minutes)||a.travel)))+'</small></div>'+action('travel',id,'Jedź · '+((routeQuote?.minutes)||a.travel)+' min')+action('route',id,'Wyznacz trasę drogową'):jump('site','Rozejrzyj się'))+
     (city().clips.some(x=>x.place===a.id)?'<small>Kamera • '+(current().space==='monitor'?action('clip',a.id,'Pokaż zapis'):'archiwum w centrali')+'</small>':'');
   };
   function draw(){
@@ -142,6 +144,7 @@ export function createCity({app,s,engine,act,go,render,tab,tools,stamp,legal,com
    }catch{panel.textContent='Katalog operatora niedostępny.';}
   };
   document.querySelector('#waypoints').onclick=e=>{const b=e.target.closest('button');if(b)choose(b.dataset.id);};
+  requestRoute=async id=>{const seq=++quoteSeq,from=city().here;const el=document.querySelector('#travel-details');if(el)el.textContent='Wyznaczanie trasy…';try{const q=await api('route?place='+encodeURIComponent(id));if(seq!==quoteSeq||from!==city().here||id!==active)return;routeQuote=q;choose(id,false);}catch{if(seq===quoteSeq&&id===active)choose(id,false);}};
   refreshPlaces=()=>{draw();choose(city().places.some(a=>a.id===active)?active:city().here,false);};
   refreshPlaces();
  }
@@ -152,9 +155,9 @@ export function createCity({app,s,engine,act,go,render,tab,tools,stamp,legal,com
   const hotspots=room&&a.available?a.items.map(i=>'<button class="hot" data-city="inspect" data-id="'+esc(i.id)+'" style="left:'+Number(i.x)+'%;top:'+Number(i.y)+'%">'+esc(i.label)+'</button>').join(''):'';
   return '<section class="visit '+(h<6||h>=20?'night':h<8||h>=17?'dusk':'day')+'"><div class="perspective">'+photo(room?a.inside:a.outside,'panorama')+hotspots+
   (!room&&a.available?'<button class="hot door" data-go="room">Wejdź</button>':'')+'</div><aside><small>'+esc(a.city+' • '+a.address)+'</small><h1>'+esc(a.name)+'</h1><p>'+esc(a.description)+'</p><p>'+time(a.open)+'–'+time(a.close)+' · '+(a.available?'czynne':'zamknięte')+'</p>'+
-  (room&&a.available?(target?jump(...target.slice().reverse()):'')+(a.space==='base'?jump('camera','Pokój przesłuchań')+jump('report','Raport końcowy'):'')+
+  (room&&a.available?(target?jump(...target.slice().reverse()):'')+(a.space==='base'?jump('camera','Pokój przesłuchań')+jump('pins','Tablica śledcza')+jump('report','Raport końcowy'):'')+
   people.map(n=>action('talk',n.id,n.name)).join('')+(last?record(last.label,last.text):'')+jump('site','Wyjdź'):
-  a.available?jump('room','Wejdź do środka'):'')+wait()+'<small>Godziny w świecie gry · rekonstrukcja</small></aside></section>';
+  a.available?jump('room','Wejdź do środka'):'')+wait()+'<small>Godziny otwarcia</small></aside></section>';
  }
  function interview(){
   const list=s().npcs.filter(x=>city().people[x.id].allowed);
@@ -201,7 +204,7 @@ export function createCity({app,s,engine,act,go,render,tab,tools,stamp,legal,com
     return '<article data-category="'+esc(e.kind)+'"><div class="file-band">'+(f?photo(f.photo,'thumb'):e.hasAttachment?'<img data-thumb="'+esc(e.id)+'" alt="">':'')+
     '<div><small>'+esc(e.kind)+'</small><h3>'+esc(e.title)+'</h3>'+esc([e.source,e.date].filter(Boolean).join(' · '))+'</div></div><p>'+esc(e.text)+'</p>'+
     '<small>'+esc(a?'Pozyskano '+stamp(a.at)+' · '+(placeName(a.place)||'dyżurka'):'')+'</small>'+
-    '<div class="row">'+(e.hasAttachment?btn('evidence.open',e.id,'Powiększ'):'')+btn('pin.evidence',e.id,'Przypnij')+action('annotate',e.id,'Notatka')+'</div>'+
+    '<div class="row">'+(e.hasAttachment?btn('evidence.open',e.id,'Powiększ'):'')+(current().space==='base'&&current().available?btn('pin.evidence',e.id,'Przypnij'):'')+action('annotate',e.id,'Notatka')+'</div>'+
     s().notes.filter(n=>n.text.startsWith('['+e.title+'] ')).map(n=>'<p class="annotation">'+esc(n.text.slice(e.title.length+3))+'</p>').join('')+'</article>';
    }).join('')+'</div><h3>Stopklatki</h3><div class="evidence-grid">'+city().frames.map(f=>'<article>'+photo(f.photo,'frame')+esc(f.name+' · '+f.time)+'</article>').join('')+'</div>';
  }
@@ -267,7 +270,8 @@ export function createCity({app,s,engine,act,go,render,tab,tools,stamp,legal,com
  function teardown(){thumbnails?.disconnect();clearInterval(timer);refreshPlaces=null;}
  function can(t){
   const a=current();
-  if(['map','site','room','board','pins','docs','web','messages'].includes(t))return true;
+  if(t==='pins'||t==='desk')return a.space==='base'&&a.available;
+  if(['map','site','room','board','docs','web','messages'].includes(t))return true;
   if(s().finished&&t==='report')return true;
   if(t==='camera')return a.space==='base'||a.space==='custody'||Object.values(city().people).some(x=>x.local&&x.allowed);
   return a.available&&(spaces[a.space]?.[1]===t||a.space==='base'&&t==='report');
@@ -275,8 +279,9 @@ export function createCity({app,s,engine,act,go,render,tab,tools,stamp,legal,com
  async function click(b){
   const {city:type,id}=b.dataset;
   if(type==='choose')return;
+  if(type==='route')return requestRoute?.(id);
   if(type==='sound'){enabled=!enabled;if(enabled)play(current());else hum?.stop();b.textContent=enabled?'Dźwięk ✓':'Dźwięk';return;}
-  if(type==='messages'){unread=0;return go('messages');}
+  if(type==='messages'){unread=0;noticeUntil=0;const box=document.querySelector('#incoming');if(box)box.hidden=true;return go('messages');}
   if(type==='wait')return act('city.wait',{minutes:Number(id)});
   if(type==='travel'){
    if(traveling)return;traveling=true;

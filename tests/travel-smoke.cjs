@@ -1,0 +1,13 @@
+'use strict';
+const assert=require('node:assert/strict'),{traffic,estimate}=require('../engine/travel.cjs'),{createRouter}=require('../engine/routing.cjs');
+const epoch=Date.parse('2026-03-10T00:00:00+01:00'),weekend=Date.parse('2026-03-14T00:00:00+01:00');
+const a={id:'a',lat:54.38,lng:18.60},b={id:'b',lat:54.35,lng:18.65},road={seconds:720,meters:7000};
+assert(estimate(a,b,epoch,900,road).minutes>estimate(a,b,epoch,1320,road).minutes);
+assert(traffic(epoch,900)>traffic(weekend,900));
+assert.equal(estimate(a,b,epoch,1320,road).source,'osrm');
+assert.equal(estimate(a,b,epoch,1320).source,'estimate');assert.equal(estimate(a,a,epoch,900).minutes,0);
+(async()=>{let calls=0;const router=createRouter({enabled:true,fetcher:async()=>{calls++;return {ok:true,json:async()=>({code:'Ok',routes:[{duration:720,distance:7000,geometry:{coordinates:[[18.60,54.38],[18.65,54.35]]}}]})};}});
+ assert.deepEqual(await router.quote(a,b),{...road,geometry:[[54.38,18.60],[54.35,18.65]]});
+ assert.equal((await router.quote(a,b)).seconds,720);assert.equal(calls,1);
+ assert.equal(await createRouter().quote(a,b),null);console.log('PASS travel: time of day, weekdays, road route cache and opt-in');
+})().catch(e=>{console.error(e);process.exitCode=1;});
