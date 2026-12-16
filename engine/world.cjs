@@ -20,6 +20,9 @@ function validate(p,npcs,evidence,posts){
  check(w.authored===undefined||typeof w.authored==='boolean','bad_package');
  check(w.epoch===undefined||Number.isSafeInteger(w.epoch)&&Math.abs(w.epoch)<8e15,'bad_package');
  const people=new Set([...seen,...Object.keys(npcs)]);
+ check(w.reactions===undefined||Array.isArray(w.reactions)&&w.reactions.every(r=>
+  own(evidence,r.after)&&own(posts,r.post)&&posts[r.post].at===0&&posts[r.post].published===undefined
+  &&!posts[r.post].comments?.length&&!p.events.some(e=>e.target===r.post&&e.type==='post.publish')),'bad_package');
  for(const profile of [...w.profiles,...Object.values(npcs).map(x=>x.social).filter(Boolean)]){
   check((profile.bio===undefined||text(profile.bio,400))&&(profile.area===undefined||text(profile.area,100)),'bad_package');
  }
@@ -55,6 +58,13 @@ function bootstrap(s,p){
 }
 function advance(s,p){
  const w=init(s,p);if(!w)return;
+ // A reaction belongs to the first active minute after the discovery, even after a restart.
+ for(const r of p.world.reactions||[]){
+  if(own(s.posts,r.post)||!s.revealed.includes(r.after))continue;
+  const {id,author,text}=p.posts[r.post];
+  s.posts[id]={id,author,text,at:s.minute,version:1,deleted:false};
+  s.eventLog.push({type:'post.publish',target:id,minute:s.minute});
+ }
  for(const r of p.world.routines.filter(x=>x.at===s.minute))if(s.npcStatus[r.npc]!=='unavailable')w.locations[r.npc]=r.location;
  if(!p.world.authored&&s.minute>0&&s.minute%5===0)generate(s,p,w.generated++);
  // Simulated pressure changes cooperation only when the scenario defines a conflict.
@@ -100,7 +110,8 @@ function apply(s,p,actor,c){
 }
 function project(s,p,actor){
  const w=s.world;if(!w||!p.world)return null;
- return {profiles:[...p.world.profiles,...Object.values(p.npcs).map(x=>({id:x.id,name:x.name,bio:x.social?.bio||x.role,area:x.social?.area,topics:[]}))].map(({id,name,bio,area,topics})=>({id,name,bio,area,topics:[...topics]})).filter(x=>!Object.hasOwn(p.npcs,x.id)||p.world.authored),
+ const cast=p.world.authored?Object.values(p.npcs).map(x=>({id:x.id,name:x.name,bio:x.social?.bio||x.role,area:x.social?.area,topics:[]})):[];
+ return {profiles:[...p.world.profiles,...cast].map(({id,name,bio,area,topics})=>({id,name,bio,area,topics:[...topics]})),
   epoch:p.world.epoch,links:(p.world.links||[]).map(({from,to,label})=>({from,to,label})),
   observations:w.observations.filter(x=>x.actor===actor).map(x=>structuredClone(x)),
   hypotheses:Object.values(w.hypotheses).map(x=>structuredClone(x)),locations:structuredClone(w.locations),cooperation:structuredClone(w.trust),followUps:p.world.recovery.filter(x=>s.revealed.includes(x.source)&&!w.recovered.includes(x.id)).map(x=>({id:x.id,source:x.source,label:x.label}))};

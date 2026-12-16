@@ -37,6 +37,19 @@ const {chromium}=require('playwright'),{start}=require('../engine/local-server.c
   }
   await open(A,'docs');await click(A,'[data-action="pin.evidence"][data-key="doc_a"]');await A.waitForFunction(()=>document.querySelector('#status')?.textContent==='Zapisano.');await back(A);
   await open(B,'pins');await visible(B,'.record');assert((await B.locator('.record').first().innerText()).includes('Dokument A'));await back(B);
+  await open(A,'pins');
+  await click(A,'.lanes [data-action="pin.move"][data-key$="|1"]');
+  await visible(A,'.lanes section:nth-child(2) .record');
+  await A.fill('[data-form="hypothesis.create"] [name=title]','Test');
+  await A.fill('[data-form="hypothesis.create"] textarea','Robocza');
+  await click(A,'[data-form="hypothesis.create"] .primary');
+  const idea=A.locator('details').filter({has:A.locator('[data-form="hypothesis.update"]')});
+  await idea.locator('summary').click();
+  await idea.locator('select').selectOption('supported');
+  await idea.locator('[value="doc_a"]').check();
+  await idea.locator('.primary').click();
+  await A.waitForFunction(()=>document.querySelector('.lanes + h3 + details summary')?.textContent.includes('Potwierdzona'));
+  await back(A);
   await open(A,'board');await A.locator('#note').fill('Prywatna notatka QA');
   A.once('dialog',d=>d.dismiss());await A.keyboard.press('Escape');assert.equal(await A.locator('#note').inputValue(),'Prywatna notatka QA');
   await click(A,'[data-form="note.create"] button');await visible(A,'[data-action="note.share"]');

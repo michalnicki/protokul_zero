@@ -3,6 +3,8 @@ const assert=require('node:assert/strict');
 const core=require('../engine/core.cjs');
 const raw=structuredClone(require('../engine/neutral-case-v2.cjs'));
 raw.world.authored=true;
+raw.posts.push({id:'feedback',author:'person_2',text:'Response',at:0});
+raw.world.reactions=[{after:'doc_b',post:'feedback'}];
 raw.world.links=[{from:'a',to:'person_0',label:'Klub testowy'}];
 raw.world.comparisons=[
  {source:'doc_a',kind:'capture',target:'post_training',version:1,unlock:'doc_b'},
@@ -37,6 +39,8 @@ const compare=(target,actor)=>act('evidence.compare',{kind:'capture',source:'doc
 assert.throws(()=>compare('copy','guest'),{code:'not_found'});
 compare('edited');assert(!s.revealed.includes('doc_b'));
 compare('copy');assert(s.revealed.includes('doc_b'));
+assert(!s.posts.feedback);
+s=core.tick(s,p,2);assert.equal(view().posts[0].id,'feedback');assert.equal(s.posts.feedback.at,s.minute-1);
 assert.equal(view('guest').world.observations.length,0);
 assert.throws(()=>act('evidence.compare',{kind:'evidence',source:'doc_a',target:'doc_result'}),{code:'invalid_evidence'});
 act('evidence.compare',{kind:'evidence',source:'doc_b',target:'doc_a'});

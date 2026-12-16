@@ -36,7 +36,18 @@ const {chromium}=require('playwright'),{start}=require('../engine/local-server.c
  await A.locator('#map-edit').click();await A.locator('#map-form [name=status]').selectOption('verified');await A.locator('#map-form [type=submit]').click();await A.locator('#map-editor .map-detail').waitFor();await A.waitForFunction(()=>document.querySelector('#map-editor').textContent.includes('Potwierdzone'));
  await B.waitForFunction(()=>document.querySelector('#map-editor').textContent.includes('Potwierdzone'));
  await A.locator('#map-filter').selectOption('witness');assert.equal(await A.locator('[data-map-select]').count(),0);await A.locator('#map-filter').selectOption('');
+ await A.locator('#map-add').click();await A.locator('#geo-map').click({position:{x:240,y:220}});
+ await A.locator('#map-form [name=title]').fill('Punkt B');
+ await A.locator('#map-form [name=description]').fill('Test');
+ await A.locator('#map-form [name=evidence]').selectOption('doc_a');
+ await A.locator('#map-form [type=submit]').click();
+ await A.locator('.map-shared-link').waitFor({state:'attached'});
+ await B.locator('.map-shared-link').waitFor({state:'attached'});
  const shot=process.env.PZ_QA_SCREENSHOTS;if(shot){fs.mkdirSync(shot,{recursive:true});await A.screenshot({path:path.join(shot,'map-desktop.png'),fullPage:true});await B.screenshot({path:path.join(shot,'map-mobile.png'),fullPage:true});}
+ A.once('dialog',d=>d.accept());await A.locator('#map-delete').click();
+ await A.locator('.map-shared-link').waitFor({state:'detached'});
+ await B.locator('.map-shared-link').waitFor({state:'detached'});
+ await A.locator('[data-map-select]').click();
  A.once('dialog',d=>d.accept());await A.locator('#map-delete').click();await A.locator('[data-map-select]').waitFor({state:'detached'});await B.locator('[data-map-select]').waitFor({state:'detached',timeout:15000});
  assert.deepEqual(errors,[]);console.log('PASS map browser: two devices, real districts, zoom control, pin photo upload and shared update, filter');
  }finally{if(browser)await browser.close();await new Promise(ok=>app.server.close(ok));fs.rmSync(dir,{recursive:true,force:true});}

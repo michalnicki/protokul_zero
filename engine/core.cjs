@@ -37,6 +37,11 @@ function validatePackage(p){
   check(p.rubric && Array.isArray(p.rubric.requiredEvidence) && p.rubric.requiredEvidence.every(k=>own(evidence,k)) && id(p.rubric.responsible) && own(npcs,p.rubric.responsible),'bad_package');
   if(p.rubric.sections!==undefined){check(p.rubric.sections&&typeof p.rubric.sections==='object'&&!Array.isArray(p.rubric.sections),'bad_package');for(const [k,v] of Object.entries(p.rubric.sections)){check(['motivation','chronology','alternatives'].includes(k)&&Array.isArray(v)&&v.length>0&&v.every(group=>Array.isArray(group)&&group.length>0&&group.every(e=>own(evidence,e))),'bad_package');}}
   if(p.briefing!==undefined)check(str(p.briefing,4000),'bad_package');
+  for(const [section,q] of Object.entries(p.rubric.questions||{})){
+    check(own(p.rubric.sections||{},section)&&str(q?.prompt,300)&&Array.isArray(q.choices)&&q.choices.length>=2
+      &&q.choices.every(x=>id(x.id)&&str(x.label,450))&&new Set(q.choices.map(x=>x.id)).size===q.choices.length
+      &&q.choices.some(x=>x.id===q.answer),'bad_package');
+  }
   for(const n of Object.values(npcs)){
     check(n.role===undefined||str(n.role,120),'bad_package');
     for(const r of [...n.replies,...(n.confrontations||[])]){check(r.topic===undefined||str(r.topic,100),'bad_package');check(r.unlock===undefined||own(evidence,r.unlock),'bad_package');}
@@ -196,7 +201,10 @@ function command(state,p,actor,c){
       const sections={};
       for(const [key,groups] of Object.entries(p.rubric.sections||{})){
         const part=c[key];check(part&&str(part.text,4000)&&Array.isArray(part.evidence)&&part.evidence.every(k=>supplied.includes(k)),'invalid_report');
-        sections[key]={text:part.text,evidence:[...new Set(part.evidence)],supported:groups.every(group=>group.some(k=>part.evidence.includes(k)))};
+        const q=p.rubric.questions?.[key];
+        if(q)check(q.choices.some(x=>x.id===part.choice),'invalid_report');
+        sections[key]={text:part.text,evidence:[...new Set(part.evidence)],...(q?{choice:part.choice}:{}),
+          supported:(!q||q.answer===part.choice)&&groups.every(group=>group.some(k=>part.evidence.includes(k)))};
       }
       const sufficient=p.rubric.requiredEvidence.every(k=>supplied.includes(k))&&Object.values(sections).every(x=>x.supported);
       s.report={actor,responsible:c.responsible,reason:c.reason,evidence:supplied,sections,outcome:correct&&sufficient?'supported':correct?'insufficient':'unsupported',procedure:{violations:Object.values(s.procedure?.actions||{}).filter(x=>!x.lawful).length,sanctions:s.sanctions.length}};
@@ -214,6 +222,8 @@ function project(s,p,actor){
     pins:filter(s.pins,()=>true),mapPins:mapCore.project(s,actor),timeline:clone(s.timeline),evidence:s.revealed.map(k=>({id:k,title:p.evidence[k].title,text:p.evidence[k].text,source:p.evidence[k].source,date:p.evidence[k].date,kind:p.evidence[k].kind,hasAttachment:!!p.evidence[k].attachment})),
     posts:Object.values(s.posts).filter(x=>!x.deleted).map(x=>visiblePost(s,p,x)).sort((a,b)=>(b.published??b.at)-(a.published??a.at)),
     world:world.project(s,p,actor),procedure:p.procedureVersion===2?procedure.project(s):null,npcs:Object.values(p.npcs).map(n=>({id:n.id,name:n.name,role:n.role,topics:[...new Set(topics(s,n).map(r=>r.topic).filter(Boolean))],status:s.npcStatus[n.id]||'available'})),
+    questions:Object.fromEntries(Object.entries(p.rubric.questions||{}).map(([section,q])=>[section,
+      {prompt:q.prompt,choices:q.choices.map(({id,label})=>({id,label}))}])),
     conversations:clone(s.conversations),requests:filter(s.requests,()=>true),sanctions:clone(s.sanctions),reviews:s.reviews.map(r=>({request:r.request,actor:r.actor,resolved:r.resolved})),report:s.report?clone(s.report):null,finished:s.finished};
 }
 function systemPause(s){if(s.paused)return s;const n=clone(s);n.paused=true;append(n,{type:'systemPause'});n.revision++;return n;}
