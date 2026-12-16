@@ -24,7 +24,7 @@ function start({dir,packageData,host='127.0.0.1',port=0,autoClock=true,minuteMs=
   }
   const saved=store?store.list():fs.readdirSync(dir).filter(x=>/^[a-f0-9]{64}\.json$/.test(x)).map(name=>{const r=JSON.parse(fs.readFileSync(path.join(dir,name),'utf8'));validateSave(r,name.slice(0,-5));return r;});
   for(const r of saved){
-    if(!r.state.paused){r.state.paused=true;r.state.revision++;persist(r);}else rooms.set(r.id,r);
+    if(!r.state.paused)persist({...r,state:core.systemPause(r.state)});else rooms.set(r.id,r);
   }
   function authenticate(req,r){
     const m=/^Bearer ([a-f0-9]{64})$/.exec(req.headers.authorization||'');if(!m)err('forbidden');
@@ -102,7 +102,7 @@ function start({dir,packageData,host='127.0.0.1',port=0,autoClock=true,minuteMs=
       try{
         const p=presence.get(r.id),active=p&&[...p.entries()].some(([actor,t])=>!r.state.players[actor]?.removed&&Date.now()-t<leaseMs);
         if(active)advance(r.id,1);
-        else {const state=structuredClone(r.state);state.paused=true;state.revision++;persist({...r,state});}
+        else persist({...r,state:core.systemPause(r.state)});
       }catch(e){console.error('Engine clock storage failure');}
     }
   },minuteMs);
