@@ -20,5 +20,5 @@ module.exports={
  profiles:Array.from({length:50},(_,i)=>({id:'person_'+i,name:'Profil testowy '+(i+1),topics:['fotografią','spacerami','muzyką','pracą','gotowaniem','książkami']})),
  relations:[{from:'b',to:'a',kind:'conflict'}],routines:[{npc:'a',at:1,location:'Miejsce A'}],
  recovery:[{id:'follow_a',source:'doc_a',unlock:'doc_b'}]},
- rubric:{responsible:'b',requiredEvidence:['doc_a','doc_result']}
+ rubric:{responsible:'b',requiredEvidence:['doc_a','doc_result'],sections:{motivation:[['doc_a']],chronology:[['doc_b','doc_result']],alternatives:[['doc_result']]}}
 };
