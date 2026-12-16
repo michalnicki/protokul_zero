@@ -1,4 +1,6 @@
 # Engine v1 — neutralny kontrakt i granice prototypu
+
+**Uwaga:** rozszerzenia v2 i aktualne ograniczenia są w [ENGINE_V2.md](ENGINE_V2.md). Ten dokument pozostaje historią wcześniejszej wersji.
 16.12.2026 · ENG-02, spike ENG-04/05, WORLD, SOC, TOOL, NPC i LAW. Branch engine-p0-foundation. Nie jest pełną grą ani produkcyjnym API. Nie zawiera fabuły właściwej sprawy. Bez zmiany UI lub hostingu.
  
 ## Architektura
