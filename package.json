@@ -5,7 +5,8 @@
   "scripts": {
     "start": "node backend/server.cjs",
     "preview": "python3 -m http.server 8000 --directory frontend",
-    "test": "node tests/legacy-smoke.cjs && node tests/lab-smoke.cjs"
+    "test": "node tests/legacy-smoke.cjs && node tests/lab-smoke.cjs",
+    "start:integrated": "node engine/local-server.cjs"
   },
   "devDependencies": {
     "playwright": "1.58.2"

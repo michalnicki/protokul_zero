@@ -1,0 +1,202 @@
+/* One viewport for the photographic scenes. Navigation stays in its own row. */
+#app:has(.closeup) {
+  display:grid;grid-template-rows:auto minmax(0,1fr);height:100dvh;
+  background:#161411;overflow:hidden;
+}
+#app:has(.closeup) .top {
+  min-height:52px;padding:4px clamp(8px,2vw,32px);gap:8px;
+  background:#191916;border-color:#554832;
+}
+#app:has(.closeup) .top > div:first-child {
+  display:flex;align-items:center;gap:16px;
+}
+#app:has(.closeup) .top strong,#app:has(.closeup) #rev {display:none}
+#app:has(.closeup) .top button {
+  min-height:42px;padding:6px 12px;font-size:14px;
+  background:transparent;border-color:transparent;
+}
+#app:has(.closeup) .top .physical-back {border-color:#9c8460;color:#ffe4ad}
+#app:has(.closeup) .top .physical-back::before {content:'←';margin-right:8px}
+#app:has(.closeup) .top button:hover {background:#433826}
+@media(max-width:780px){
+  #app:has(.closeup) .top > div:first-child {display:none}
+  #app:has(.closeup) .top {justify-content:center;padding:3px}
+  #app:has(.closeup) .top .row {gap:2px}
+  #app:has(.closeup) .top button {font-size:13px;padding:5px 8px}
+}
+.office-flight {
+  position:fixed;z-index:20;pointer-events:none;
+  box-shadow:0 0 0 150vmax #100f0e;
+}
+.closeup {
+  position:relative;isolation:isolate;overflow:hidden;
+  container-type:size;display:grid;place-items:center;
+  grid-template: minmax(0,1fr) / minmax(0,1fr);
+}
+/* Continue the photographed surroundings on unusually tall or wide screens. */
+.closeup::before {
+  content:"";position:absolute;inset:-36px;background:var(--photo) center/cover;
+  filter:blur(22px) brightness(.53);z-index:-1;
+}
+.scene-photo {
+  position:relative;
+  width:min(var(--limit-x),var(--limit-y),max(100cqw,177.68cqh));
+}
+.scene-photo > img {display:block;width:100%;height:auto}
+.surface {
+  position:absolute;overflow:auto;overscroll-behavior:contain;
+  container-type:inline-size;scrollbar-width:thin;overflow-wrap:anywhere;
+  outline:none;
+}
+.surface-content {padding:2cqw 3cqw}
+.surface .status {color:inherit;min-height:0;margin-top:8px}
+.surface .status:empty {display:none}
+.surface .status.error {color:#8e2c14}
+.surface h2 {font-size:clamp(23px,4.7cqw,52px);margin:6px 0 12px;line-height:1.05}
+.paper-display {
+  --ink:#2d231c;--muted:#53412e;--gold:#79412d;
+  color:var(--ink);color-scheme:light;scrollbar-color:#614d3880 transparent;
+  font:clamp(16px,1.22vw,21px)/1.44 Georgia,serif;
+}
+.paper-display .meta,.paper-display .file-status,.paper-display .doc-list button small {
+  color:#63331e;font:600 clamp(11px,1.4cqw,15px)/1.3 monospace;letter-spacing:.07em;
+}
+.paper-display :is(input,textarea,button):focus-visible {outline:2px solid #783e25;outline-offset:1px}
+.paper-display :is(button,input,textarea) {
+  color:#232725;background:transparent;border:0;border-bottom:1px solid #624d3b;
+  border-radius:0;font:inherit;padding:8px;
+}
+.paper-display button {font:600 clamp(14px,1.65cqw,19px)/1.25 system-ui}
+.paper-display button:is(:hover,:focus-visible) {background:#83432124}
+.paper-display button:is(.primary,.selected) {
+  background:#3a3126;color:#fff4de;padding:10px 18px;justify-self:start;
+}
+.paper-display button:is(.primary,.selected):hover {background:#5e4129}
+.paper-display .paper,.paper-display .panel,.paper-display .complete,
+.paper-display .map-paper,.paper-display .pinboard,.paper-display .pin-card {
+  background:transparent;border:0;box-shadow:none;padding:0;margin:12px 0;
+  color:inherit;transform:none;
+}
+.paper-display .pin-card:before {display:none}
+.paper-display .pinboard {gap:4px 24px;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr))}
+.paper-display .pin-card {
+  padding:12px 0;border-top:1px solid #704f35;margin:0;
+  font:16px/1.45 Georgia,serif;
+}
+.paper-display .pin-card small {color:#4a3523}
+.paper-display .pin-card b {font-family:monospace;color:#74301e;font-size:18px}
+.paper-display .doc-list {display:block;border-top:2px solid #624d3b}
+.paper-display .doc-list button {
+  display:grid;grid-template-columns:27% 1fr 20%;align-items:center;
+  min-height:52px;width:100%;padding:12px 2px;gap:8px;text-align:left;
+}
+.paper-display .doc-list button strong {font:600 clamp(16px,2.1cqw,24px)/1.25 Georgia,serif}
+.paper-display .doc-list .file-status {text-align:right}
+.paper-display .paper {border-top:2px solid #4f4539;padding-top:16px}
+.paper-display .doc-table {width:100%;table-layout:fixed}
+.paper-display .paper-footer {color:#59402a}
+.paper-display textarea {
+  display:block;margin:8px 0;min-height:clamp(128px,32cqw,48dvh);
+  color:#1e3442;font:italic clamp(18px,2.3cqw,28px)/1.55 Georgia,serif;
+  resize:vertical;background:#fffcf01c;
+}
+.closeup-board .form label,.closeup-report .row {font:600 15px system-ui}
+.closeup-report input[name=answer] {border:1px solid #69503c;background:#fff3dc38}
+.closeup-report .panel {display:grid;grid-template-columns:repeat(auto-fit,minmax(104px,1fr));gap:4px}
+.closeup-report .panel:empty {display:none}
+.closeup-report .row {cursor:pointer;min-height:42px}
+.closeup-report input[type=checkbox] {accent-color:#5d321d}
+.closeup-map .map-paper svg {mix-blend-mode:multiply;max-height:42dvh}
+.closeup-map .map-paper a {color:#143c3c}
+.closeup-map .map-paper h3 {margin-top:16px}
+.closeup-map .map-paper button {min-width:72px}
+@container (min-width:580px) {
+  .closeup-map .map-paper {display:grid;grid-template-columns:44% 1fr;gap:0 4%;align-items:start}
+  .closeup-map .map-paper svg {grid-row:1/5}
+}
+@container (max-width:560px) {
+  .paper-display .doc-list button {grid-template-columns:1fr auto;gap:3px}
+  .paper-display .doc-list button strong {grid-column:1/-1}
+  .paper-display .doc-list .file-status {grid-row:1;grid-column:2}
+  .paper-display .paper {font-size:16px}
+  .paper-display .meta,.paper-display .doc-list button small,.paper-display .file-status {font-size:11px}
+}
+/* The phone glass is portrait. Crop only its ends on short displays. */
+.closeup-web .scene-photo {width:min(var(--limit-x),max(1010px,177.68cqh))}
+.phone-display {
+  background:#111e29e0;color:#e4e9ec;--muted:#bdcbd3;border-radius:10% / 5%;
+  font:15px/1.45 system-ui;scrollbar-width:none;
+}
+.phone-display .surface-content {padding:12cqw 6cqw}
+.phone-display h2 {font:600 clamp(20px,7cqw,34px)/1.1 system-ui;margin:14px 0 20px}
+.phone-display input {min-width:0;background:#0a1219;border-color:#547280}
+.phone-display #search button {width:100%;color:#0d222a;background:#9bd3d9;border:0}
+.phone-display .network-profile {
+  padding:12px 0;background:none;color:inherit;border:0;border-top:1px solid #70929c;
+}
+.phone-display .network-profile h3 {font:600 18px/1.2 system-ui;margin:6px 0}
+.phone-display .network-profile small,.phone-display .post-tag {color:#a7d6de}
+.phone-display .network-profile button {width:100%;color:#d6f1f0;background:#214344;border-color:#477b7d}
+@media (max-height:620px) {
+  .phone-display {top:50%!important;transform:translateY(-50%);max-height:96cqh;border-radius:0}
+}
+.monitor-display {
+  background:rgba(13,23,28,.91);color:#e1ecec;--muted:#a9bcbf;
+  font:14px/1.35 system-ui,sans-serif;scrollbar-color:#506065 #101619;
+}
+.monitor-display .surface-content {padding:0}
+.monitor-controls button {
+  color:#c8d6d7;background:#1a2c32;border:1px solid #344a51;
+  border-radius:3px;font-size:clamp(12px,1.35cqw,18px);line-height:1.25;
+  padding:.65em .8em;min-height:36px;
+}
+.monitor-controls .primary,.monitor-controls button[aria-pressed=true] {
+  background:#99d9d0;color:#102223;border-color:transparent
+}
+.monitor-controls .primary:hover,.monitor-controls button[aria-pressed=true]:hover {background:#bbede6}
+.monitor-work {
+  display:grid;grid-template-columns:minmax(0,1fr) 23%;gap:2.6cqw;
+  padding:2.4cqw 2.6cqw 0;
+}
+.monitor-display .monitor-view h2 {font:500 clamp(18px,2.4cqw,32px)/1.2 system-ui;margin:0 0 1.5cqw;letter-spacing:-.02em}
+.monitor-view .screen {border:0}
+.monitor-view .camlabel {font:clamp(11px,1.25cqw,16px)/1.4 monospace;color:#a8c9cd}
+.monitor-controls {display:flex;flex-direction:column;gap:.8cqw;align-self:start}
+.monitor-controls .meta {margin:.8cqw 0;font-size:clamp(10px,1.06cqw,14px)}
+.monitor-controls button {text-align:left}
+.monitor-controls small {color:#b2bfc1;margin-top:1cqw;font-size:clamp(11px,1.2cqw,16px)}
+.monitor-display .status {margin:0 2.6cqw;font-size:12px}
+.monitor-display .status:empty {display:none}
+@container (max-width:740px) {
+  .monitor-work {grid-template-columns:minmax(0,1fr) 30%;padding:8px;gap:8px}
+  .monitor-controls button {font-size:12px;padding:4px;min-height:36px}
+  .monitor-controls .meta {margin:0}
+  .monitor-display .monitor-view h2 {font-size:15px}
+}
+@container (max-width:480px) {
+  .monitor-work {grid-template-columns:minmax(0,1fr);padding:6px;gap:8px}
+  .monitor-view .screen {max-width:460px;margin:auto}
+  .monitor-controls {display:grid;grid-template-columns:repeat(2,1fr);gap:6px}
+  .monitor-controls .meta,.monitor-controls small {grid-column:1/-1}
+  .monitor-controls button {min-height:44px}
+}
+/* A portrait view looks down the left margin, preserving the binding.
+   The text column reflows on the visible portion of the actual sheet. */
+@container (aspect-ratio < 1/1) {
+  .paper-scene {
+    width:177.68cqh;
+    translate:calc(var(--paper-offset) - 39cqw) 0;
+  }
+  .paper-scene .paper-display {max-width:86cqw}
+}
+.closeup-map .map-paper svg rect {fill:transparent}
+.closeup-map .map-paper svg > path {fill:#8ba5ab88}
+.closeup-map .map-paper svg g[stroke="#faf3dd"] {stroke:#5f685d;stroke-width:1}
+.closeup-map .map-paper svg text {font-size:15px}
+@media (orientation:portrait) {
+  .closeup-camera::before {
+    background-image:url(office.png);background-position:30% 60%;
+    filter:blur(14px) brightness(.76);
+  }
+  .closeup-camera .scene-photo {box-shadow:0 10px 38px #0006}
+}

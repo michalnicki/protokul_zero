@@ -1,0 +1,82 @@
+'use strict';
+// Server-owned deterministic background simulation. No external publishing or model.
+const {createHash}=require('node:crypto');
+const own=(o,k)=>Object.hasOwn(o,k);
+const fail=(code)=>{throw Object.assign(Error(code),{code});};
+const check=(v,code='invalid_input')=>{if(!v)fail(code);};
+const id=x=>typeof x==='string'&&/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$/.test(x)&&!['constructor','prototype'].includes(x);
+const text=(x,n=2000)=>typeof x==='string'&&x.trim().length>0&&x.length<=n;
+function validate(p,npcs,evidence){
+ const w=p.world;if(!w)return null;
+ check(Number.isSafeInteger(w.seed)&&w.seed>=0,'bad_package');
+ check(Array.isArray(w.profiles)&&w.profiles.length<=150,'bad_package');
+ const seen=new Set();
+ for(const x of w.profiles){
+  check(id(x.id)&&!seen.has(x.id)&&!own(npcs,x.id)&&text(x.name,100)&&Array.isArray(x.topics)&&x.topics.length>0&&x.topics.every(t=>text(t,100)),'bad_package');seen.add(x.id);
+ }
+ check(Array.isArray(w.relations)&&w.relations.every(r=>own(npcs,r.from)&&own(npcs,r.to)&&r.from!==r.to&&['friend','family','colleague','conflict'].includes(r.kind)),'bad_package');
+ check(Array.isArray(w.routines)&&w.routines.every(r=>own(npcs,r.npc)&&Number.isSafeInteger(r.at)&&r.at>=0&&text(r.location,100)),'bad_package');
+ check(Array.isArray(w.recovery)&&w.recovery.every(r=>id(r.id)&&own(evidence,r.source)&&own(evidence,r.unlock)),'bad_package');
+ return structuredClone(w);
+}
+function pick(seed,key,n){return createHash('sha256').update(seed+':'+key).digest().readUInt32BE(0)%n;}
+function init(s,p){
+ if(!p.world)return null;
+ if(!s.world)s.world={locations:{},trust:{},hypotheses:{},generated:0,recovered:[],observations:[]};
+ return s.world;
+}
+const openers=['Dzisiaj','Po pracy','Wczoraj wieczorem','W drodze do domu','W wolnej chwili','W weekend'];
+const verbs=['wracam do tematu','mam ochotę na','rozmawialiśmy o','przypomniało mi się','planuję coś związanego z','czytałem o'];
+const endings=['Może ktoś ma podobnie?','Zostawiam to tutaj.','Jeszcze do tego wrócę.','Miłego dnia wszystkim.','Bez pośpiechu.','Dajcie znać, co myślicie.'];
+function generate(s,p,sequence){
+ const profiles=p.world.profiles;if(!profiles.length)return;
+ const i=sequence,seed=p.world.seed,a=profiles[pick(seed,'profile'+i,profiles.length)];
+ const topic=a.topics[pick(seed,'topic'+i,a.topics.length)];
+ const key='bg_'+i;
+ if(!own(s.posts,key))s.posts[key]={id:key,author:a.id,text:openers[pick(seed,'o'+i,openers.length)]+' '+verbs[pick(seed,'v'+i,verbs.length)]+' '+topic+'. '+endings[pick(seed,'e'+i,endings.length)],version:1,at:s.minute,deleted:false,background:true};
+}
+function bootstrap(s,p){
+ const w=init(s,p);if(!w)return;
+ // Synthetic load fixture, not authored campaign content.
+ const initial=p.world.initialPosts??0;
+ check(Number.isSafeInteger(initial)&&initial>=0&&initial<=1500,'bad_package');
+ for(let i=0;i<initial;i++)generate(s,p,w.generated++);
+}
+function advance(s,p){
+ const w=init(s,p);if(!w)return;
+ for(const r of p.world.routines.filter(x=>x.at===s.minute))if(s.npcStatus[r.npc]!=='unavailable')w.locations[r.npc]=r.location;
+ if(s.minute>0&&s.minute%5===0)generate(s,p,w.generated++);
+ // Simulated pressure changes cooperation only when the scenario defines a conflict.
+ // No random changes to facts or critical evidence.
+ const measures=s.procedure?.measures||{};
+ for(const r of p.world.relations){
+  if(r.kind!=='conflict')continue;
+  const protectedTarget=Object.values(measures).some(m=>m.active&&m.kind==='protect'&&m.target===r.to);
+  const sourceIsolated=s.npcStatus[r.from]==='unavailable';
+  w.trust[r.to]=protectedTarget||sourceIsolated?'reassured':'cautious';
+ }
+}
+function apply(s,p,actor,c){
+ const w=init(s,p);if(!w)return false;
+ switch(c.type){
+ case 'hypothesis.create':
+  check(id(c.key)&&!own(w.hypotheses,c.key),'duplicate_id');check(text(c.title,150)&&text(c.text)&&Array.isArray(c.evidence)&&c.evidence.every(x=>s.revealed.includes(x)),'invalid_input');
+  w.hypotheses[c.key]={id:c.key,author:actor,title:c.title,text:c.text,evidence:[...new Set(c.evidence)],status:'open',version:1};return true;
+ case 'hypothesis.update':{
+  check(id(c.key)&&own(w.hypotheses,c.key),'not_found');const h=w.hypotheses[c.key];check(c.version===h.version,'version_conflict');check(['open','supported','rejected'].includes(c.status)&&text(c.text)&&Array.isArray(c.evidence)&&c.evidence.every(x=>s.revealed.includes(x)));
+  h.status=c.status;h.text=c.text;h.evidence=[...new Set(c.evidence)];h.version++;return true;}
+ case 'evidence.follow_up':{
+  const r=p.world.recovery.find(x=>x.id===c.key);check(r&&s.revealed.includes(r.source),'not_found');
+  if(!s.revealed.includes(r.unlock))s.revealed.push(r.unlock);if(!w.recovered.includes(r.id))w.recovered.push(r.id);return true;}
+ case 'npc.confront':{
+  check(own(p.npcs,c.npc)&&s.npcStatus[c.npc]!=='unavailable','unavailable');check(s.revealed.includes(c.evidence),'invalid_evidence');
+  const reply=(p.npcs[c.npc].confrontations||[]).find(x=>x.evidence===c.evidence);
+  s.conversations.push({npc:c.npc,actor,minute:s.minute,question:'Konfrontacja z materiałem '+c.evidence,answer:reply?p.facts[reply.fact].text:'Nie mam nic do dodania w sprawie tego materiału.'});return true;}
+ default:return false;
+ }
+}
+function project(s,p){
+ const w=s.world;if(!w||!p.world)return null;
+ return {profiles:p.world.profiles.map(x=>({id:x.id,name:x.name})),hypotheses:Object.values(w.hypotheses).map(x=>structuredClone(x)),locations:structuredClone(w.locations),cooperation:structuredClone(w.trust),followUps:p.world.recovery.filter(x=>s.revealed.includes(x.source)&&!w.recovered.includes(x.id)).map(x=>({id:x.id,source:x.source}))};
+}
+module.exports={validate,bootstrap,advance,apply,project};

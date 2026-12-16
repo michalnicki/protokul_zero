@@ -1,0 +1,44 @@
+/* Main menu: photographic composition, not the old motion-comic intro. */
+.title-screen{position:relative;min-height:100dvh;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.8fr);align-items:end;isolation:isolate;overflow:hidden;padding:clamp(28px,6vw,104px);background:#121718}
+.title-screen::before{content:"";position:absolute;inset:0;z-index:-2;background:url('/assets/office.png') 62% 52%/cover no-repeat;filter:brightness(.85)}
+.title-screen::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,#090e11fa 0%,#090e11e6 25%,#090e1166 58%,#090e1110 100%),linear-gradient(0deg,#090e11f0 0%,transparent 55%)}
+.title-content{max-width:620px;align-self:center}
+.title-kicker{display:flex;align-items:center;gap:12px;color:#d9b879;font:600 11px/1.5 system-ui;letter-spacing:.23em;text-transform:uppercase;margin-bottom:clamp(30px,8vh,94px)}
+.title-kicker::before{content:"";width:28px;height:2px;background:#d9b879}
+.title-screen h1{font-family:Georgia,serif;font-weight:400;font-size:clamp(56px,8.7vw,148px);letter-spacing:-.07em;line-height:.81;margin:0 0 24px;color:#f0e9dd}
+.title-screen h1 span{display:block;color:#d9b879}
+.title-sub{max-width:420px;color:#c5c6bf;font-size:clamp(14px,1.3vw,19px);line-height:1.55;margin-bottom:34px}
+.title-menu{display:grid;max-width:335px;gap:0}
+.title-menu button{display:flex;justify-content:space-between;text-align:left;align-items:center;border:0;border-bottom:1px solid #d5c9b53c;background:transparent;padding:16px 3px;color:#e9e3d8;letter-spacing:.015em;border-radius:0;font-size:18px}
+.title-menu button:hover,.title-menu button:focus-visible{color:#e8c58a;background:#cdbb7910}
+.title-menu button:first-child{color:#e8c58a;font-weight:650}
+.title-menu small{font:500 10px/1.5 monospace;letter-spacing:.12em;color:#a6a7a0}
+.title-foot{align-self:end;justify-self:end;text-align:right;font:11px/1.6 monospace;letter-spacing:.12em;color:#d0c8b7}
+.title-panel{max-width:420px;margin-top:18px;display:grid;gap:10px}
+.title-panel[hidden]{display:none}
+.title-panel label{color:#e6ded1;font-size:14px}
+.title-panel input{background:#090e11c9;border-color:#8d8069}
+.title-panel button{justify-self:start}
+.title-screen .status{color:#efc98c;margin-top:12px}
+#app:has(.office-scene){background:#100f0e;min-height:100dvh}
+#app:has(.closeup) .top > div:first-child{display:flex;flex-wrap:wrap}
+.integrated-tools{display:grid;gap:10px}
+.integrated-tools details{border-top:1px solid currentColor;padding:12px 0}
+.integrated-tools summary{cursor:pointer;font-weight:650}
+.integrated-tools label{display:block;margin:6px 0}
+.integrated-tools select{width:100%;padding:8px;font:inherit;color:inherit;background:#f4e3bf30;border:1px solid currentColor}
+.monitor-display .integrated-tools select,.phone-display .integrated-tools select{background:#17282e;color:#e2ece9}
+.integrated-tools .row>*{min-width:0}
+.integrated-tools .record{padding:10px 0;border-bottom:1px solid #9a8d7355}
+.integrated-tools .record p{white-space:pre-wrap;overflow-wrap:anywhere;margin:6px 0}
+.integrated-tools .record button{font-size:13px;min-height:36px}
+.integrated-tools .evidence-choice{display:flex;align-items:flex-start;gap:8px;font-size:14px}
+.integrated-tools input[type=checkbox]{width:18px;min-height:18px;flex:none;margin-top:4px}
+.integrated-tools .form{display:grid;gap:6px}
+.integrated-tools .form button{justify-self:start}
+.integrated-tools .small{font-size:12px;opacity:.82}
+.integrated-tools .map-sketch{width:100%;max-height:200px}
+.integrated-tools .camera-demo{width:100%;height:auto;background:#202927}
+#app:has(.closeup) .top .row{flex-wrap:wrap}
+@media(max-width:720px){.title-screen{grid-template-columns:1fr;padding:clamp(20px,7vw,50px);align-items:end}.title-screen::before{background-position:61% center}.title-screen::after{background:linear-gradient(0deg,#090e11fc 0%,#090e11dc 55%,#090e1155 100%)}.title-content{align-self:end;padding-top:clamp(70px,14vh,130px)}.title-kicker{margin-bottom:26px}.title-screen h1{font-size:clamp(56px,15vw,100px)}.title-sub{margin-bottom:16px}.title-menu button{padding:10px 3px}.title-foot{justify-self:start;text-align:left;margin-top:22px}#app:has(.closeup) .top > div:first-child{font-size:11px}.top .row button{font-size:12px;padding:4px 8px;min-height:35px}}
+@media(prefers-reduced-motion:no-preference){.title-content{animation:title-in .6s ease-out both}@keyframes title-in{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}}

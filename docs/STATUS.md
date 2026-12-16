@@ -1,6 +1,52 @@
 # Status produkcji (bez spoilerów)
 
-## Aktualny checkpoint v2 — 16.12.2026
+## Integracja UI/Engine v2 — 16.12.2026 · WORKING
+- Branch integration-v2 łączy historię PR #2 i #3; merge commit f5594ca. Stare branche i main 74eba90 zachowane. Nowy start: npm run start:integrated z PZ_ENGINE_DIR poza repo; localhost:8788. Stary npm start pozostaje niezmieniony.
+- Nowy fotograficzny ekran tytułowy: menu solo/grupa/dołącz/wznów, bez starej grafiki motion comic. Wszystkie 7 zdjęć i animacje Codexa wykorzystane w nowym kliencie; stan pochodzi z v2 API. Wnioski, rozmowy, materiały, wyszukiwarka, zrzuty, notatki, hipotezy, mapa i raport mają interfejs. Próbki neutralne, nie właściwa sprawa.
+- Pierwsze QA integracji #129 ujawniło brak reakcji na fragment zaproszenia przy nawigacji w tej samej stronie. Poprawka bab380b; nowszy QA #134 na 3e5a1f4: wszystkie 5 jobów PASS. PR #4 otwarty jako draft. Zrzuty: https://github.com/michalnicki/protokul_zero/actions/runs/49794827790/artifacts/16998561678. Obejrzano ekran desktop/mobile i 7 powierzchni. Ostatnie znane heads PR #2 i #3 miały zielone CI (#47 i #119).
+- Odbiór menu i całości oprawy, pełne testy, UI dla bardziej zaawansowanej tablicy i procedur, docelowy monitoring i neutralny slice otwarte. Brak AI, zmiany hostingu, publikacji, kosztów i prywatnej fabuły. Nie scalać main przed odbiorem.
+
+## Engine v2 — rozszerzenie P0 (16.12.2026)
+- Branch engine-p0-foundation, PR #3. Kod/testy ba3bc50, dokumentacja ENGINE_V2.md aed5f90. Bez scalenia, zmian oprawy Codexa, publicznego wdrożenia, prywatnej sprawy, licencji i kosztów.
+- Rozszerzenia: 9 fikcyjnych procedur, terminy i wygasanie, ponowny wniosek, zatrzymanie/areszt/zwolnienie, ochrona, udokumentowane wyniki czynności, skarga/kontrola/roszczenie/media, sankcje i transfer hosta; seed, 800 postów/50 profili tła, edycja, utrwalanie, rutyny i konflikt, hipotezy, alternatywne dowody, konfrontacje; SQLite i zachowanie JSON, klient API/PNG, wyszukiwarka, ścisły kontrakt, dziennik i replay, wieloczęściowy raport.
+- CI #103 engine-smoke PASS wszystkie cztery testy: https://github.com/michalnicki/protokul_zero/actions/runs/49792428398/job/153403160267. Social-smoke i lab-smoke PASS; w tym nowy test klienta Chromium i PNG. Legacy browser-smoke: in_progress w momencie odczytu. Nie mylić neutralnej funkcjonalności z gotową grą. Szczegóły ENGINE_V2.md.
+- AI celowo odłożone na decyzję Michała. Bez dostawcy/modelu/API; pozostaje deterministyczny dialog i konfrontacje. Procedury są fikcyjnym modelem gry, nie pełną implementacją prawa.
+- Otwarte: integracja realnego UI po PR #2, docelowa treść i zachowania, semantyczna ocena raportu, bogatsze odwołania, realna infrastruktura/bezpieczeństwo, fizyczne urządzenia, neutralny vertical slice i pełna sprawa. Nie oznaczać całego P0 jako ukończone.
+
+
+## Engine P0 — neutralny spike, osobny branch (16.12.2026)
+- Base main 74eba90; branch engine-p0-foundation. Kod 5aaa835, kontrakt cbb0c81. Brak zmian istniejącego UI, uruchamiania gry, publicznego preview, licencji, hostingu i prywatnego scenariusza.
+- Nowy rdzeń, lokalne API, neutralny pakiet i testy: 8 klientów HTTP, izolacja tokenów i pokoi, redakcja danych, prywatne/wspólne notatki i tekstowe kopie, wersjonowanie pinów, zegar, zdarzenia, rozmowy autorskie, uproszczone fikcyjne wnioski, odroczone odsunięcie, raport, zapis/restart. engine-smoke #58 PASS: https://github.com/michalnicki/protokul_zero/actions/runs/49789233319/job/153392210648. Nie jest pełną integracją gry, LLM ani symulacją polskiego prawa.
+- Backlog P0 oznaczono IN PROGRESS tylko tam, gdzie istnieje ograniczony kod/kontrakt. Pozostałe wymagania, produkcja sprawy, licencje, bezpieczeństwo produkcyjne i playtesty otwarte. Szczegóły ENGINE_V1.md.
+- Następne: zaakceptować UI Codexa, przegląd PR silnika, pełne schematy, migracja i integracja ENG-02/04/05, dopiero dalej WORLD. Nie scalać na ślepo dokumentacji z dwóch branchy. Nie obniżać testów.
+
+
+
+
+## UI-03 — 16.12.2026 · WORKING · siedem przedmiotów
+
+- Michał zaakceptował kierunek wizualny laptopa i zlecił pełny zakres UI-03. Do odbioru pozostaje zestaw siedmiu ujęć. UI-04 pozostaje w TODO.
+- Branch `ui-03-monitor` kontynuuje próbę c6d39aa. Implementacja i testy w 1f31ce4. Zależne zmiany z UI-02 są częścią historii tego brancha, więc przed odbiorem nie scalać żadnego PR. Próbę można uruchomić osobno przez `git worktree add --detach ../monitor-review c6d39aa` i `PORT=8790 node backend/server.cjs` w nowym katalogu. Main 74eba90 zachowany.
+- Po wybraniu „Zagraj solo” dostępne jest siedem stref. Zdjęcia S-032–S-038 obejmują laptop, teczkę, telefon, mapę, tablicę, notatnik i rewers odbitki na raport. Zewnętrzny pasek udostępnia powrót, notatnik i raport. Esc wraca do przedmiotu w biurze. Długie treści przewijają się na powierzchni przedmiotu.
+- Ten sam mechanizm działa na serwerze i w statycznym podglądzie solo. Dotychczasowe uprawnienia kooperacji, dane, schemat zapisu, monitoring szkoleniowy i mechaniki pozostają bez rozszerzeń. Nie zmieniano licencji ani hostingu.
+- Testy i ograniczenia w QA. Następny krok to ocena spójności ujęć, ruchu i czytelności na urządzeniach Michała.
+
+## Historia UI-03 — 16.12.2026 · próba monitora
+
+- Odbiór UI-02 jest częściowy. Michał pozytywnie ocenił główny kadr biura i potwierdził działanie zbliżeń. Oprawa mockupów CSS nie uzyskała akceptacji. [PR #1](https://github.com/michalnicki/protokul_zero/pull/1) pozostaje bez scalenia.
+- Osobny lokalny branch `ui-03-monitor` od `ui-02-office` (1e5c12a). Kod i testy 12fd1c6. Powrót do poprzedniego wariantu przez `git switch ui-02-office` i restart serwera. Brak zmian publicznego podglądu i zapisów.
+- Próbę otwiera kliknięcie laptopa w trybie solo. Aktywny obszar w S-031 ma przybliżony prostokąt (616, 426, 350, 200). W S-032 jest to (197, 73, 1276, 716). Wartości w pikselach oznaczają x, y, szerokość i wysokość. W `frontend/assets/office.js` obiekt `monitor` wiąże oba kadry. Przy podmianie zdjęcia należy ponownie zmierzyć matrycę i zaktualizować test. Obecne dopasowanie zakłada frontalny kadr.
+- Przejście 840 ms synchronizuje przesunięcie i skalowanie dwóch zdjęć, następnie rozświetla warstwę interaktywną. Redukcja ruchu pomija animację. Monitoring zachowuje syntetyczny materiał szkoleniowy. Na wąskim ekranie przewijanie odbywa się w obrębie matrycy.
+- Zmiana narzędzia z niezapisaną notatką wymaga potwierdzenia. Ponowne wybranie notatnika zachowuje tekst.
+- Bramka otwarta. Michał oceni ciągłość ruchu, wygląd laptopa i czytelność. Bez rozpoczęcia pozostałych sześciu scen.
+
+## Poprzedni checkpoint UI-02 — 16.12.2026 · WORKING
+- Lokalny branch `ui-02-office`, kod i testy `7ab8a39`. Powrót do bazy przez `git switch main` (74eba90) i ponowne uruchomienie serwera. Bez publikacji, migracji zapisów i zmian uprawnień.
+- Audyt wykazał dwa renderery biura, natychmiastową wymianę widoku oraz brak testów ruchu. Lab i statyczny podgląd korzystają teraz ze wspólnych plików office.js i office.css. Serwer udostępnia oba pliki pod konkretnymi ścieżkami. Przy kopiowaniu podglądu zachować katalog assets.
+- Siedem zbliżeń solo z kadru S-031, szybki powrót przyciskiem lub Esc, przywracanie fokusu i przewijania. Dotychczasowe ograniczenia kooperacji pozostają. Lokalny Chromium PASS, szczegóły w QA.
+- Następny krok to ocena płynności i czytelności UI-02 przez Michała na komputerze i telefonie. Oprawa urządzeń jest próbna. Docelowe grafiki należą do UI-03.
+
+## Poprzedni checkpoint v2 — 16.12.2026
 - Rebaseline zakresu: pełny fotorealizm, zbliżenia do mockupów, 1–8 graczy bez ról, wspólne i prywatne materiały, aktywna symulacja świata, przesłuchania, procedury oraz odpowiedzialność, docelowo 20/15/10 h. Wydanie Windows/Steam jako cel, nie zobowiązanie. DESIGN/ROADMAP/BACKLOG zastępują wcześniejszy zakres.
 - Stan kodu przed zmianą dokumentacji: main 2a050d80a5cc44992370cc99775d783cd3aa0082. QA #33 https://github.com/michalnicki/protokul_zero/actions/runs/49768412624 PASS; publikacja #5 https://github.com/michalnicki/protokul_zero/actions/runs/49768412296 PASS. QA #29 FAIL (test oczekiwał #switch-seat), kolejne #32 i #33 PASS. Nie potwierdza nowych wymagań.
 - Działa w neutralnych prototypach: jedno fotograficzne biuro solo, hotspoty, backend pokojów i zapisu/reconnect, narzędzia dowodowe, syntetyczny CCTV, social-lab 800 szablonowych wpisów, lokalne usuwanie i kopia PNG. Kooperacja nadal oparta na starym rozdziale ról; nowa architektura niezaimplementowana. Brak fizycznych testów urządzeń, docelowego wideo, pełnej sprawy, nowego silnika świata, AI przesłuchań i procedur.
