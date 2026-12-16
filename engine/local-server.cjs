@@ -8,6 +8,8 @@ const err=(code)=>{throw Object.assign(new Error(code),{code});};
 function start({dir,packageData,mediaDir,host='127.0.0.1',port=0,autoClock=true,minuteMs=60000,leaseMs=30000,storage='json',roadRouting=process.env.PZ_ROAD_ROUTING==='1',routeFetcher}){
   if(!dir||!packageData||!['127.0.0.1','::1'].includes(host))throw Error('Local development only');
   if(!Number.isSafeInteger(minuteMs)||minuteMs<100||!Number.isSafeInteger(leaseMs)||leaseMs<100)throw Error('Invalid clock settings');
+  let catalog;try{catalog=require('./public-pois.json');}catch(e){if(e.code!=='MODULE_NOT_FOUND')throw e;}
+  if(catalog)packageData=require('./ambient.cjs').expand(packageData,catalog);
   const pkg=core.validatePackage(packageData), rooms=new Map(), presence=new Map(),router=createRouter({enabled:roadRouting,fetcher:routeFetcher});
   fs.mkdirSync(dir,{recursive:true,mode:0o700});
   function validateSave(r,id){
@@ -78,7 +80,7 @@ function start({dir,packageData,mediaDir,host='127.0.0.1',port=0,autoClock=true,
           const road=await router.quote(from,dest);
           const fresh=rooms.get(r.id);
           if(city.current(fresh.state,pkg,actor).id!==from.id)err('version_conflict');
-          return send(res,200,{...city.travel(from,dest,fresh.state,pkg,road),from:from.id,place:dest.id,geometry:road?.geometry||null});
+          return send(res,200,{...city.travel(from,dest,fresh.state,pkg,road),from:from.id,place:dest.id,geometry:road?.geometry||null,seconds:road?.seconds||null});
         }
         if(['address','cameras','image'].includes(op)){
           try{return send(res,200,await require('./public-city.cjs').load(op,u));}

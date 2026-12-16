@@ -1,6 +1,6 @@
 'use strict';
 // A single shared clock, with a separate physical position for every investigator.
-const {estimate,validRoad}=require('./travel.cjs');
+const {estimate,validRoad}=require('./travel.cjs'),ambient=require('./ambient.cjs');
 const check=(v,code='invalid_input')=>{if(!v)throw Object.assign(Error(code),{code});};
 const id=x=>typeof x==='string'&&/^[a-z0-9_-]{1,60}$/i.test(x);
 const fmt=new Intl.DateTimeFormat('en-GB',{hour:'2-digit',minute:'2-digit',timeZone:'Europe/Warsaw'});
@@ -83,12 +83,18 @@ function apply(s,p,actor,c,advance){
   if(!s.finished&&!s.players[actor].removed){
    s.city.at[actor]=dest.id;
    s.city.visits.push({actor,place:dest.id,at:s.minute,duration});
+   if(city.ambientEnabled&&['public','street'].includes(dest.space)){const visit=s.city.visits.filter(v=>v.actor===actor&&v.place===dest.id).length;const scene=ambient.encounter(dest,s.minute,visit);if(scene)s.city.findings.push({actor,at:s.minute,place:dest.id,item:'ambient',label:'Sytuacja na miejscu',text:scene});}
   }
   return true;
  }
  case 'city.wait':
   check(Number.isSafeInteger(c.minutes)&&c.minutes>=1&&c.minutes<=1440);
   check(c.minutes<=60||actor===s.hostId,'forbidden');advance(c.minutes);return true;
+ case 'city.chat':{
+  const r=ambient.atPlace(here,hour(s,p),s.minute,city.ambientEnabled).find(x=>x.id===c.person);check(r,'unavailable');
+  const text=ambient.answer(r,c.topic);check(text,'invalid_input');
+  s.city.findings.push({actor,at:s.minute,place:here.id,item:'chat',label:r.name,text});return true;
+ }
  case 'city.inspect':{
   const item=here.items.find(x=>x.id===c.item);
   check(item&&available(here,hour(s,p)),'unavailable');
@@ -134,10 +140,12 @@ function project(s,p,actor){
  const c=p.world.city,here=current(s,p,actor),h=hour(s,p);
  const places=c.places.filter(a=>known(s,a)).map(a=>({
   id:a.id,name:a.name,address:a.address,city:a.city,lat:a.lat,lng:a.lng,space:a.space,
-  tag:a.tag,open:a.open,close:a.close,available:available(a,h),travel:travel(here,a,s,p).minutes,trip:travel(here,a,s,p),outside:a.outside
+  tag:a.tag,open:a.open,close:a.close,available:available(a,h),travel:travel(here,a,s,p).minutes,trip:travel(here,a,s,p),outside:a.outside,ambient:!!a.ambient
  }));
  const hereNow=available(here,h);
  return {places,here:here.id,hour:h,description:here.description,inside:here.inside,collections:c.collections,
+  residents:hereNow?ambient.atPlace(here,h,s.minute,c.ambientEnabled).map(({id,name,interest})=>({id,name,interest})):[],
+  population:c.ambientEnabled?c.places.filter(x=>['public','street'].includes(x.space)).length*2:0,
   items:hereNow?here.items.map(({id,label,x,y})=>({id,label,x,y})):[],
   visits:structuredClone(s.city.visits),findings:structuredClone(s.city.findings),frames:structuredClone(s.city.frames),
   acquired:structuredClone(s.city.acquired),positions:Object.keys(s.players).filter(k=>!s.players[k].removed).map(k=>({actor:k,place:current(s,p,k).id})),

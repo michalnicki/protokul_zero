@@ -31,6 +31,15 @@ function validatePackage(p){
     r.type==='npc.status'?own(npcs,r.target)&&['available','unavailable'].includes(r.value):
     own(posts,r.target)&&(r.type!=='post.edit'||str(r.value))));
   check(Object.values(events).every(e=>e.type!=='post.publish'||e.at>=posts[e.target].at),'bad_package');
+  for(const e of Object.values(events)){
+    if(e.when!==undefined){const w=e.when;check(w&&typeof w==='object'&&!Array.isArray(w)&&Object.keys(w).every(k=>['revealed','missing','measure','noMeasure','prior'].includes(k)),'bad_package');
+      for(const k of ['revealed','missing'])check(w[k]===undefined||Array.isArray(w[k])&&w[k].every(x=>own(evidence,x)),'bad_package');
+      for(const k of ['measure','noMeasure'])check(w[k]===undefined||w[k]&&own(npcs,w[k].target)&&own(procedure.RULES,w[k].kind),'bad_package');
+      check(w.prior===undefined||Array.isArray(w.prior)&&w.prior.every(x=>own(events,x)&&events[x].at<e.at),'bad_package');
+    }
+    check(e.notice===undefined||str(e.notice,300),'bad_package');
+    check(e.blockedNotice===undefined||str(e.blockedNotice,300),'bad_package');
+  }
   for(const n of Object.values(npcs)){
     check(Array.isArray(n.replies) && n.replies.every(r=>str(r.match,100) && own(facts,r.fact) && n.knowledge.includes(r.fact)),'bad_package');
   }
@@ -76,7 +85,12 @@ function addPlayer(s,actor,playerId){
 }
 function append(s,entry){if(Array.isArray(s.journal))s.journal.push(clone(entry));}
 function record(s,type,data={}){s.eventLog.push({minute:s.minute,type,...data});}
+function condition(s,e){
+  const w=e.when;if(!w)return true;const active=x=>Object.values(s.procedure?.measures||{}).some(m=>m.active&&m.target===x.target&&m.kind===x.kind);
+  return (w.revealed||[]).every(k=>s.revealed.includes(k))&&(w.missing||[]).every(k=>!s.revealed.includes(k))&&(!w.measure||active(w.measure))&&(!w.noMeasure||!active(w.noMeasure))&&(w.prior||[]).every(k=>s.eventLog.some(x=>x.eventId===k&&x.type!=='event.prevented'));
+}
 function applyEvent(s,p,e){
+  if(!condition(s,e)){s.executed.push(e.id);record(s,'event.prevented',{eventId:e.id,...(e.blockedNotice?{notice:e.blockedNotice}:{})});return;}
   if(e.type==='post.publish')s.posts[e.target]={id:e.target,author:p.posts[e.target].author,text:p.posts[e.target].text,version:1,at:s.minute,deleted:false};
   if(e.type==='post.delete'&&own(s.posts,e.target))s.posts[e.target].deleted=true;
   if(e.type==='post.edit'&&own(s.posts,e.target)&&!s.posts[e.target].deleted){s.posts[e.target].text=e.value;s.posts[e.target].version++;}
@@ -84,7 +98,7 @@ function applyEvent(s,p,e){
     s.revealed.push(e.target);if(s.city)s.city.acquired[e.target]={at:s.minute,via:'dispatch'};
   }
   if(e.type==='npc.status')s.npcStatus[e.target]=e.value;
-  s.executed.push(e.id);record(s,e.type,{target:e.target});
+  s.executed.push(e.id);record(s,e.type,{target:e.target,eventId:e.id,...(e.notice?{notice:e.notice}:{})});
 }
 function tick(s,p,minutes){
   check(integer(minutes)&&minutes<=60,'bad_tick');
@@ -241,7 +255,7 @@ function project(s,p,actor){
   requireMember(s,actor);
   const filter=(o,f)=>Object.values(o).filter(f).map(clone);
   // Never send package, future events, raw processed commands, or private player records.
-  return {schemaVersion:1,case:{id:p.id,version:p.version,title:p.title,briefing:p.briefing},revision:s.revision,minute:s.minute,paused:s.paused,host:s.hostId===actor,
+  return {schemaVersion:1,case:{id:p.id,version:p.version,title:p.title,briefing:p.briefing},revision:s.revision,minute:s.minute,worldNotices:s.eventLog.filter(x=>x.notice).map(x=>({minute:x.minute,text:x.notice})),paused:s.paused,host:s.hostId===actor,
     players:filter(s.players,()=>true),notes:filter(s.notes,n=>n.visibility==='team'||n.owner===actor),captures:filter(s.captures,n=>n.visibility==='team'||n.owner===actor),
     pins:filter(s.pins,()=>true),mapPins:mapCore.project(s,actor),timeline:clone(s.timeline),evidence:s.revealed.map(k=>({id:k,title:p.evidence[k].title,text:p.evidence[k].text,source:p.evidence[k].source,date:p.evidence[k].date,kind:p.evidence[k].kind,hasAttachment:!!p.evidence[k].attachment})),
     city:city.project(s,p,actor),

@@ -4,14 +4,14 @@ import json, urllib.parse, urllib.request, math, collections, pathlib, hashlib, 
 bbox='54.255,18.30,54.665,18.84'
 query='[out:json][timeout:60];(nwr["name"]["amenity"~"^(cafe|restaurant|fast_food|library|cinema|theatre|community_centre|marketplace|ferry_terminal|bus_station|pub|bar|ice_cream|arts_centre)$"]('+bbox+');nwr["name"]["leisure"~"^(park|sports_centre|stadium|garden|marina|playground)$"]('+bbox+');nwr["name"]["tourism"~"^(museum|attraction|viewpoint|hotel|gallery|information)$"]('+bbox+');nwr["name"]["railway"~"^(station|halt)$"]('+bbox+');nwr["name"]["shop"~"^(supermarket|mall|bakery|books|convenience|florist)$"]('+bbox+'););out center tags;'
 raw=None
-for url in ['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter']:
+for url in ['https://overpass.private.coffee/api/interpreter','https://overpass-api.de/api/interpreter']:
  try:
-  req=urllib.request.Request(url,data=urllib.parse.urlencode({'data':query}).encode(),headers={'User-Agent':'ProtokolZero public city catalog/0.4 (one-time data import)'})
+  req=urllib.request.Request(url+'?'+urllib.parse.urlencode({'data':query}),headers={'User-Agent':'ProtokolZero public city catalog/0.4 (one-time data import)'})
   with urllib.request.urlopen(req,timeout=85) as r: raw=json.loads(r.read(24_000_001))
   if not raw.get('elements'): raise ValueError('empty')
   break
  except Exception as e:
-  print('Source unavailable',type(e).__name__);raw=None;time.sleep(2)
+  print('Source unavailable',type(e).__name__,getattr(e,'code',''));raw=None;time.sleep(2)
 if not raw: raise SystemExit('No verified public POI data')
 districts=json.loads(pathlib.Path('engine/districts.json').read_text(encoding='utf-8'))['features']
 def inside(x,y,ring):

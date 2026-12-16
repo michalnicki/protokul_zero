@@ -63,6 +63,7 @@ export function createCity({app,s,engine,act,go,render,tab,tools,stamp,legal,com
   }catch{if(session===engine.session){delete loaded[name];const el=document.querySelector('#status');if(el)el.textContent='Nie wczytano fotografii. Odśwież widok.';}}
  }
  const notices=()=>[
+  ...(s().worldNotices||[]).map(x=>[x.minute,x.text]),
   ...s().posts.filter(x=>x.at>0).map(x=>[x.at,profileName(x.author)+' · nowa publikacja']),
   ...s().evidence.map(x=>[city().acquired[x.id]?.at||0,'Akta · '+x.title]).filter(x=>x[0]>0),
   ...(s().procedure?.notices||[]).map(x=>[x.at,'Sekretariat · '+({approved:'zgoda',denied:'odmowa'}[x.state]||'zmiana stanu czynności')])
@@ -90,7 +91,7 @@ export function createCity({app,s,engine,act,go,render,tab,tools,stamp,legal,com
    '<input id="city-find" type="search" aria-label="Adres lub miejsce" placeholder="Ulica, adres, miejsce…">'+
    '<select id="layer" aria-label="Warstwa"><option value="">Wszystkie miejsca</option><option value="@">Kamery archiwum</option><option value="live">Gdynia • TRISTAR</option>'+
    [...new Set(city().places.map(a=>a.tag))].sort().map(k=>'<option>'+esc(k)+'</option>').join('')+'</select>'+
-   '<details><summary>Adres spoza katalogu</summary><p>Zapytanie o ulicę i numer trafi do GUGiK. Nie wpisuj danych sprawy.</p><select id="town"><option>Gdańsk</option><option>Sopot</option><option>Gdynia</option></select><input id="street" placeholder="Ulica i numer">'+action('geocode','','Szukaj w GUGiK')+'<div id="geo-results"></div></details>'+
+   '<details><summary>Adres spoza katalogu</summary><p>Zapytanie o ulicę i numer trafi do GUGiK. Nie wpisuj danych sprawy.</p><select id="town"><option>Gdańsk</option><option>Sopot</option><option>Gdynia</option><option>Rumia</option><option>Reda</option><option>Kowale</option><option>Kosakowo</option><option>Pruszcz Gdański</option></select><input id="street" placeholder="Ulica i numer">'+action('geocode','','Szukaj w GUGiK')+'<div id="geo-results"></div></details>'+
    '<div id="public-view"></div><div id="destination"></div><div id="waypoints"></div></aside><div class="world-map">'+tools.map()+'</div></section>';
  }
  let liveMap,refreshPlaces,requestRoute;
@@ -99,9 +100,10 @@ export function createCity({app,s,engine,act,go,render,tab,tools,stamp,legal,com
   const L=globalThis.L,group=L.layerGroup().addTo(map),route=L.layerGroup().addTo(map),traffic=L.layerGroup().addTo(map);
   const input=document.querySelector('#city-find'),layer=document.querySelector('#layer');
   const choose=(id,focus=true)=>{
-   const a=city().places.find(x=>x.id===id);if(!a)return;const changed=active!==id||routeQuote?.from!==city().here;active=id;route.clearLayers();if(changed){routeQuote=null;quoteSeq++;}
+   const a=city().places.find(x=>x.id===id);if(!a)return;const changed=active!==id||(routeQuote&&routeQuote.from!==city().here);active=id;route.clearLayers();if(changed){routeQuote=null;quoteSeq++;}
    if(focus)map.flyTo([a.lat,a.lng],Math.max(map.getZoom(),15),{duration:.42});
    if(a.travel){const points=routeQuote?.geometry||[[current().lat,current().lng],[a.lat,a.lng]];L.polyline(points,{color:'#105c88',dashArray:routeQuote?.geometry?null:'3 9',weight:4,interactive:false}).addTo(route);}
+   if(routeQuote?.source==='osrm'&&routeQuote.seconds){routeQuote.minutes=Math.max(3,Math.ceil(3+routeQuote.seconds/60*a.trip.factor));}
    document.querySelector('#destination').innerHTML=photo(a.outside,'preview')+'<small>'+esc(a.city)+' · '+(a.available?'czynne':'zamknięte')+' · '+time(a.open)+'–'+time(a.close)+'</small><h3>'+esc(a.name)+'</h3><div>'+esc(a.address)+'</div>'+
     (a.travel?'<div id="travel-details"><b>'+((routeQuote?.minutes)||a.travel)+' min · '+((routeQuote?.km)??a.trip?.km??'—')+' km</b><small>'+esc(routeQuote?.source==='osrm'?'OSRM · © OpenStreetMap · ruch symulowany':'Szacunek · ruch symulowany')+' · przyjazd '+esc(gameClock(s().world.epoch,s().minute+((routeQuote?.minutes)||a.travel)))+'</small></div>'+action('travel',id,'Jedź · '+((routeQuote?.minutes)||a.travel)+' min')+action('route',id,'Wyznacz trasę drogową'):jump('site','Rozejrzyj się'))+
     (city().clips.some(x=>x.place===a.id)?'<small>Kamera • '+(current().space==='monitor'?action('clip',a.id,'Pokaż zapis'):'archiwum w centrali')+'</small>':'');
@@ -110,16 +112,17 @@ export function createCity({app,s,engine,act,go,render,tab,tools,stamp,legal,com
    group.clearLayers();
    const words=fold(input.value).trim().split(/\s+/);
    const spots=city().places.filter(a=>(!layer.value||layer.value===a.tag||layer.value==='@'&&city().clips.some(x=>x.place===a.id))&&words.every(w=>fold([a.name,a.city,a.address,a.tag].join(' ')).includes(w)));
-   document.querySelector('#waypoints').innerHTML=spots.map(a=>action('choose',a.id,a.city+'  /  '+a.name)).join('')||'<p>Brak w katalogu miejsc.</p>';
+   document.querySelector('#waypoints').innerHTML='<small>'+spots.length+' miejsc'+(spots.length>70?' · zawęź wyszukiwanie, aby zobaczyć więcej':'')+'</small>'+(spots.slice(0,70).map(a=>action('choose',a.id,a.city+'  /  '+a.name)).join('')||'<p>Brak w katalogu miejsc.</p>');
    for(const a of spots.some(x=>x.id===city().here)?spots:[...spots,current()]){
     const mine=a.id===city().here,players=city().positions.filter(x=>x.place===a.id).length;
+    if(a.ambient&&!mine&&!players&&map.getZoom()<14){L.circleMarker([a.lat,a.lng],{radius:4,color:'#fff',weight:1,fillColor:'#265c69',fillOpacity:.9}).addTo(group).bindTooltip(esc(a.name)).on('click',()=>choose(a.id));continue;}
     const mark=mine?'●':layer.value==='@'?'◉':players?String(players):a.tag[0];
     const icon=L.divIcon({className:'place-pin'+(mine?' mine':players?' team':''),html:'<span>'+esc(mark)+'</span>',iconSize:[28,28],iconAnchor:[14,24]});
     L.marker([a.lat,a.lng],{icon,title:a.name,zIndexOffset:mine?550:20,riseOnHover:true}).addTo(group)
      .bindTooltip(esc(a.name)+(players?' · zespół '+players:''),{direction:'top',offset:[0,-22]}).on('click',()=>choose(a.id));
    }
   }
-  input.oninput=draw;
+  input.oninput=draw;map.on('zoomend',draw);
   const panel=document.querySelector('#public-view');
   layer.onchange=async()=>{
    draw();traffic.clearLayers();panel.replaceChildren();
@@ -151,12 +154,13 @@ export function createCity({app,s,engine,act,go,render,tab,tools,stamp,legal,com
  function stage(room){
   const a=current(),target=spaces[a.space],h=city().hour;
   const people=s().npcs.filter(n=>city().people[n.id].local&&city().people[n.id].allowed);
+  const residents=city().residents||[];
   const last=[...city().findings].reverse().find(x=>x.place===a.id);
   const hotspots=room&&a.available?a.items.map(i=>'<button class="hot" data-city="inspect" data-id="'+esc(i.id)+'" style="left:'+Number(i.x)+'%;top:'+Number(i.y)+'%">'+esc(i.label)+'</button>').join(''):'';
   return '<section class="visit '+(h<6||h>=20?'night':h<8||h>=17?'dusk':'day')+'"><div class="perspective">'+photo(room?a.inside:a.outside,'panorama')+hotspots+
   (!room&&a.available?'<button class="hot door" data-go="room">Wejdź</button>':'')+'</div><aside><small>'+esc(a.city+' • '+a.address)+'</small><h1>'+esc(a.name)+'</h1><p>'+esc(a.description)+'</p><p>'+time(a.open)+'–'+time(a.close)+' · '+(a.available?'czynne':'zamknięte')+'</p>'+
   (room&&a.available?(target?jump(...target.slice().reverse()):'')+(a.space==='base'?jump('camera','Pokój przesłuchań')+jump('pins','Tablica śledcza')+jump('report','Raport końcowy'):'')+
-  people.map(n=>action('talk',n.id,n.name)).join('')+(last?record(last.label,last.text):'')+jump('site','Wyjdź'):
+  people.map(n=>action('talk',n.id,n.name)).join('')+residents.map(r=>'<details class="local-resident"><summary>'+esc(r.name)+'</summary><small>'+esc(r.interest)+'</small>'+action('chat',r.id+'|intro','Przywitaj się')+action('chat',r.id+'|area','Zapytaj o okolicę')+action('chat',r.id+'|observe','Zapytaj o obserwacje')+'</details>').join('')+(last?record(last.label,last.text):'')+jump('site','Wyjdź'):
   a.available?jump('room','Wejdź do środka'):'')+wait()+'<small>Godziny otwarcia</small></aside></section>';
  }
  function interview(){
@@ -288,6 +292,7 @@ export function createCity({app,s,engine,act,go,render,tab,tools,stamp,legal,com
    try{if(await act('city.travel',{place:id},false)){active=id;await go('site');}}finally{traveling=false;}return;
   }
   if(type==='inspect')return act('city.inspect',{item:id});
+  if(type==='chat'){const [person,topic]=id.split('|');return act('city.chat',{person,topic});}
   if(type==='talk'){person=id;if(tab()==='camera')render();else await go('camera');return;}
   if(type==='annotate'){const text=prompt('Prywatna notatka do materiału');if(text?.trim())await act('note.create',{key:crypto.randomUUID(),text:'['+evidenceName(id)+'] '+text,visibility:'private'});return;}
   if(type==='clip'){

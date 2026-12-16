@@ -159,3 +159,5 @@
 #travel-details{padding:10px 0;display:grid;gap:4px}#travel-details b{font-size:18px;color:#eaf6ff}
 .in-city .view-docs .file-band{align-items:flex-start}.file-band>div{min-width:0;overflow-wrap:anywhere}
 @media(max-width:760px){.in-city .city-bar{display:grid;grid-template-columns:1fr auto;min-height:0;gap:6px}.city-bar nav{grid-column:1/-1}.hud-location{max-width:none}.hud-clock{min-width:72px;padding:0 6px}.hud-clock time{font-size:26px}.hud-clock small{font-size:8px}.in-city .visit{grid-template-columns:100%}.visit .perspective{min-height:240px;aspect-ratio:16/9}#incoming:not([hidden]){top:110px}}
+
+.local-resident{border:1px solid #58737e;padding:10px;border-radius:8px}.local-resident summary{font-weight:600;cursor:pointer}.local-resident button{display:block;width:100%;margin-top:5px}#waypoints>small{display:block;padding:6px;color:#c6d6dd}

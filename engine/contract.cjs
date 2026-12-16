@@ -3,7 +3,7 @@
 const F=Object.freeze({
  'clock.pause':[], 'clock.resume':[],
  'city.travel':['place','road'],'city.wait':['minutes'],'city.inspect':['item'],'city.frame':['clip','frame'],
- 'city.query':['source','collection'],
+ 'city.query':['source','collection'],'city.chat':['person','topic'],
  'note.create':['key','text','visibility'],'note.edit':['key','version','text'],'note.share':['key','version'],
  'capture.post':['key','source'],'capture.share':['key'],
  'pin.add':['key','kind','source'],'pin.move':['key','version','x','y'],
