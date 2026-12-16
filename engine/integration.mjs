@@ -53,14 +53,22 @@ function pins(){return '<h2>Tablica śledcza</h2>'+s().pins.map(p=>{const c=s().
 function board(){const chosen=s().notes.find(n=>n.id===selectedNote);noteEditVersion=chosen?.version??null;return '<h2>Notatnik</h2>'+form(chosen?'note.edit':'note.create','<label>Notatka<textarea id="note" name="text" maxlength="4000" required>'+esc(chosen?.text||'')+'</textarea></label>'+(chosen?'':'<label>Widoczność<select name="visibility"><option value="private">Prywatna</option><option value="team">Wspólna</option></select></label>'),chosen?'Zapisz zmiany':'Zapisz notatkę')+(chosen?'<button id="new-note">Nowa notatka</button>':'')+s().notes.map(n=>record(n.visibility==='private'?'Prywatna':'Wspólna',n.text,btn('note.select',n.id,'Edytuj')+(n.visibility==='private'&&n.owner===engine.session.playerId?btn('note.share',n.id,'Udostępnij'):''))).join('');}
 function report(){if(s().report)return '<h2>Raport złożony</h2><p>'+esc(({supported:'Wniosek poparty materiałem',insufficient:'Niewystarczający materiał',unsupported:'Wniosek niepotwierdzony',team_removed:'Zespół odsunięty'}[s().report.outcome]||s().report.outcome))+'</p>';return '<h2>Raport końcowy</h2>'+form('report.submit','<label>Osoba odpowiedzialna'+npcSelect()+'</label><label>Uzasadnienie<textarea name="reason" required></textarea></label><h3>Materiały</h3>'+checks('evidence')+[['motivation','Motyw'],['chronology','Chronologia'],['alternatives','Alternatywne hipotezy']].map(([k,n])=>'<h3>'+n+'</h3><textarea name="'+k+'" required></textarea>'+checks(k+'Evidence')).join(''),'Złóż raport');}
 const tools={docs,camera,web,map,pins,board,report};
-function render(){
+function render(preserve=false){
  if(!s()){title();return;}
+ const previous=preserve?document.querySelector('.surface'):null;
+ const scroll=previous?.scrollTop||0,opened=previous?[...previous.querySelectorAll('details')].map(d=>d.open):[];
  saveView();dirty=false;
  app.innerHTML=header()+(tab==='desk'?desk():sceneHTML(tab,'<div class="integrated-tools">'+tools[tab]()+'</div>'));
+ if(preserve){const surface=document.querySelector('.surface');if(surface){[...surface.querySelectorAll('details')].forEach((d,i)=>{if(i<opened.length)d.open=opened[i];});surface.scrollTop=scroll;}}
  if(tab==='camera')drawCamera(0);
  if(notice)status(notice);
 }
-function go(tool,trigger){if(!s()||(!tools[tool]&&tool!=='desk'))return;notice='';if(tool===tab)return;if(dirty&&!document.querySelector('#note')&&!confirm('Porzucić niezapisane zmiany?'))return;nav.transition(tool,trigger,()=>{tab=tool;render();});}
+let navigating=false;
+async function go(tool,trigger){if(navigating||!s()||(!tools[tool]&&tool!=='desk'))return;notice='';if(tool===tab)return;if(dirty&&!document.querySelector('#note')&&!confirm('Porzucić niezapisane zmiany?'))return;
+ navigating=true;
+ try{try{await engine.refresh();if(tool==='web'&&searchResult)searchResult=await engine.search(searchText,{offset:searchOffset,limit:20});}catch{notice='Offline — ostatni dostępny stan.';}
+ await nav.transition(tool,trigger,()=>{tab=tool;render();});}finally{navigating=false;}
+}
 function drawCamera(t){const c=document.querySelector('#cam-demo');if(!c)return;const x=c.getContext('2d');x.fillStyle='#414945';x.fillRect(0,0,640,360);x.fillStyle='#252e2b';x.fillRect(0,0,640,80);x.fillRect(25,90,160,200);x.fillRect(460,95,160,190);x.fillStyle='#777d71';x.fillRect(205,240,240,65);x.fillStyle='#a8b8b2';x.font='18px monospace';x.fillText('REKONSTRUKCJA SZKOLENIOWA',15,30);x.fillText('T+'+t.toFixed(1),15,345);}
 async function start(mode){
  if(busy)return;busy=true;status('Uruchamianie sesji…');
@@ -76,8 +84,8 @@ async function join(raw){
  try{await engine.join(room,invite);groupMode=true;persist();history.replaceState(null,'',location.pathname);tab='desk';notice='';render();}catch(e){status('Dołączenie nie powiodło się: '+e.message,true);}
 }
 const errors={version_conflict:'Materiał zmienił się na innym urządzeniu. Odśwież i spróbuj ponownie.',not_authorized:'Brak wymaganej zgody lub uprawnienia.',review_pending:'Najpierw zakończ otwartą kontrolę.',restricted:'Uprawnienia są czasowo ograniczone.',not_found:'Materiał nie jest już dostępny.',invalid_report:'Raport jest niekompletny.',case_closed:'Sprawa została zakończona.'};
-async function act(type,fields={},rerender=true){try{await engine.command(type,fields);notice='Zapisano.';if(rerender)render();else{const e=document.querySelector('#session-info');if(e)e.textContent=sessionInfo();}return true;}catch(e){status(errors[e.code]||('Nie udało się wykonać: '+e.message),true);return false;}}
-async function search(offset=0){try{searchResult=await engine.search(searchText,{offset,limit:20});searchOffset=offset;render();}catch(e){status('Wyszukiwanie nie powiodło się.',true);}}
+async function act(type,fields={},rerender=true){try{await engine.command(type,fields);notice='Zapisano.';if(rerender)render(true);else{const e=document.querySelector('#session-info');if(e)e.textContent=sessionInfo();}return true;}catch(e){status(errors[e.code]||('Nie udało się wykonać: '+e.message),true);return false;}}
+async function search(offset=0){try{searchResult=await engine.search(searchText,{offset,limit:20});searchOffset=offset;render(true);}catch(e){status('Wyszukiwanie nie powiodło się.',true);}}
 function value(fd,k){return String(fd.get(k)||'');}
 app.addEventListener('input',e=>{if(s()&&e.target.closest('form')&&!e.target.closest('#join-form'))dirty=true;});
 app.addEventListener('submit',async e=>{
@@ -109,7 +117,7 @@ app.addEventListener('click',async e=>{
  switch(b.id){
  case 'office-guides':guides=!guides;document.querySelector('#office-scene').classList.toggle('guides',guides);b.textContent=guides?'Ukryj oznaczenia':'Pokaż oznaczenia';b.setAttribute('aria-pressed',String(guides));return;
  case 'clock':await act(s().paused?'clock.resume':'clock.pause',{},false);b.textContent=s().paused?'Wznów czas':'Pauza';return;
- case 'refresh-view':if(dirty&&!confirm('Odświeżyć i porzucić niezapisane zmiany?'))return;try{await engine.refresh();if(tab==='web'&&searchResult)await search(searchOffset);else render();}catch(e){status('Brak połączenia.',true);}return;
+ case 'refresh-view':if(dirty&&!confirm('Odświeżyć i porzucić niezapisane zmiany?'))return;try{await engine.refresh();if(tab==='web'&&searchResult)await search(searchOffset);else render(true);}catch(e){status('Brak połączenia.',true);}return;
  case 'leave':if(dirty&&!confirm('Porzucić niezapisane zmiany?'))return;persist();engine.clear();tab='desk';notice='';title();return;
  case 'copy-invite':try{await navigator.clipboard.writeText(link());status('Skopiowano zaproszenie.');}catch{document.querySelector('#invite-url').select();status('Skopiuj zaznaczony link.');}return;
  case 'search-prev':await search(Math.max(0,searchOffset-20));return;
