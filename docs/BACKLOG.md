@@ -17,39 +17,39 @@ Aktualizacja 16.12.2026. Kolejność: ROADMAP.md. P0 = konieczne dla gry; P1 = j
 | ID | P | Zadanie | Zależność | Status | Kryterium odbioru / dowód |
 |---|---|---|---|---|---|
 | ENG-01 | P0 | Dotychczasowy backend neutralnego labu: pokoje, tokeny, zapis, reconnect | ORG-04 | VERIFIED | QA #33; Chromium/local, NIE fizyczne urządzenia |
-| ENG-02 | P0 | Kontrakt API niezależny od klienta, wersjonowanie pakietów | ENG-01 | IN PROGRESS | Kontrakt ENGINE_V1.md, wersjonowane pakiety i projekcja; engine-smoke #58 PASS; pełne schematy, loader i integracja otwarte |
+| ENG-02 | P0 | Kontrakt API niezależny od klienta, wersjonowanie pakietów | ENG-01 | IN PROGRESS | ENGINE_V2, walidacja pakietu i poleceń, loader prywatnego JSON, klient API, idempotencja; CI #103 engine PASS; integracja UI i pełny schemat zasobów nadal otwarte |
 | ENG-03 | P0 | Solo bez przełączania stanowisk (obecny prototyp) | ENG-01 | VERIFIED | QA #33; nie oznacza pełnej sprawy |
-| ENG-04 | P0 | Kooperacja 1–8 bez narzuconych ról, wspólny dostęp | ENG-02 | IN PROGRESS | Neutralny serwer v1: 8 klientów HTTP, izolacja, limit i reconnect po restarcie PASS #58; integracja UI, migracja starych zapisów i fizyczne urządzenia otwarte |
-| ENG-05 | P0 | Wspólna tablica/notatnik, prywatne notatki/zrzuty, publikowanie kopii | ENG-04 | IN PROGRESS | Prywatne/wspólne notatki, tekstowe kopie i piny, konflikty wersji PASS #58; PNG i UI otwarte |
-| ENG-06 | P0 | Trwała baza i bezpieczny produkcyjny backend | ENG-02..05 | IN PROGRESS | Lokalny zapis atomowy, haszowane tokeny, restart PASS #58; produkcyjna baza, hosting, HTTPS i audyt nadal TODO |
+| ENG-04 | P0 | Kooperacja 1–8 bez narzuconych ról, wspólny dostęp | ENG-02 | IN PROGRESS | Równorzędny serwer v1/v2, 8 klientów HTTP, tokeny, reconnect, zapis/restart; CI #103 engine PASS; integracja biura i fizyczne urządzenia otwarte |
+| ENG-05 | P0 | Wspólna tablica/notatnik, prywatne notatki/zrzuty, publikowanie kopii | ENG-04 | IN PROGRESS | Notatki prywatne/wspólne, piny, hipotezy, wersjonowane kopie tekstowe, klient PNG; CI #103 engine PASS; wynik nowego testu Chromium i integracja UI do potwierdzenia |
+| ENG-06 | P0 | Trwała baza i bezpieczny produkcyjny backend | ENG-02..05 | IN PROGRESS | SQLite WAL/FULL, zachowanie/import JSON, prywatny loader i restart; CI #103 engine PASS; hosting, HTTPS, backup produkcyjny i audyt otwarte |
 | ENG-07 | P1 | Obecność, aktywność partnera, opcjonalne zadania/komentarze | ENG-05 | TODO | Bez wymuszonej roli; test wieloosobowy |
  
 ## Żywy świat
 | ID | P | Zadanie | Zależność | Status | Kryterium odbioru / dowód |
 |---|---|---|---|---|---|
-| WORLD-01 | P0 | Autorytatywny zegar, pauza, kolejka zdarzeń, seed i replay | ENG-04 | IN PROGRESS | Zegar/pauza, kolejka i deterministyczna kolejność PASS #58; seed, pełny replay i automatyczny lease do dalszych testów |
-| WORLD-02 | P0 | NPC: wiedza, relacje, rutyny, reakcje | WORLD-01 | IN PROGRESS | Podstawowy status NPC, ograniczona wiedza, reakcja na czynność procesową PASS #58; relacje, rutyny i cele otwarte |
+| WORLD-01 | P0 | Autorytatywny zegar, pauza, kolejka zdarzeń, seed i replay | ENG-04 | IN PROGRESS | Seed, harmonogram, pełny replay nowej sesji, timer i lease PASS #103; integracja i balans czasu otwarte |
+| WORLD-02 | P0 | NPC: wiedza, relacje, rutyny, reakcje | WORLD-01 | IN PROGRESS | Rutyny, relacja konfliktowa, dostępność NPC, ochrona i izolacja zmieniają współpracę; neutralny test #103 PASS; bogate cele i zachowania w pełnej sprawie otwarte |
 | SOC-01 | P0 | Neutralny demonstrator 800 wpisów + 8 profili | ORG-04 | VERIFIED | Social-smoke QA #25/#33; szablony i lokalny zegar, nie finalna treść |
-| SOC-02 | P0 | Integracja generatora, publikacji, moderacji i usuwania z serwerem | WORLD-01..02 | IN PROGRESS | Neutralne zdarzenia publikacji/usunięcia PASS #58; integracja 800 postów, generator i edycja otwarte |
+| SOC-02 | P0 | Integracja generatora, publikacji, moderacji i usuwania z serwerem | WORLD-01..02 | IN PROGRESS | Autorytatywne publikowanie, edycje, usuwanie, 800 neutralnych postów i 50 profili; #103 PASS; różnorodne docelowe treści otwarte |
 | SOC-03 | P0 | Lokalny prototyp kopii i PNG po usunięciu | SOC-01 | VERIFIED | Social-smoke; lokalna kopia, nie pełne współdzielenie |
-| SOC-04 | P0 | Serwerowe archiwum, prywatne/wspólne dowody i alternatywne ścieżki | SOC-02, ENG-05 | IN PROGRESS | Tekstowa kopia z czasem, źródłem i wersją; prywatność, udostępnienie i restart PASS #58; PNG i alternatywne ścieżki otwarte |
-| SOC-05 | P0 | Docelowo 500–1000+ różnorodnych wpisów, bogate profile | CASE-01, SOC-04 | TODO | Chronologia, różnorodność, wyszukiwanie, test obciążenia; nie liczyć duplikatów |
+| SOC-04 | P0 | Serwerowe archiwum, prywatne/wspólne dowody i alternatywne ścieżki | SOC-02, ENG-05 | IN PROGRESS | Kopie wersjonowane, alternatywne odblokowanie, serwerowy zapis, prywatność; #103 PASS; PNG klient zaimplementowany, test Chromium do potwierdzenia |
+| SOC-05 | P0 | Docelowo 500–1000+ różnorodnych wpisów, bogate profile | CASE-01, SOC-04 | TODO | 800 szablonowych postów w neutralnej próbce nie jest finalną zawartością; produkcja po CASE-01 |
  
 ## Narzędzia, przesłuchania, procedury
 | ID | P | Zadanie | Zależność | Status | Kryterium odbioru / dowód |
 |---|---|---|---|---|---|
 | TOOL-01 | P0 | Neutralne dokumenty, wyszukiwarka, mapa, tablica, CCTV | ORG-04 | VERIFIED | QA #33; kontrolowany prototyp, nie docelowe dowody |
-| TOOL-02 | P0 | Integracja narzędzi z silnikiem, chronologia i hipotezy | ENG-05, WORLD-02 | IN PROGRESS | Piny i chronologia na neutralnym API PASS #58; klient i pozostałe narzędzia nie zintegrowane |
+| TOOL-02 | P0 | Integracja narzędzi z silnikiem, chronologia i hipotezy | ENG-05, WORLD-02 | IN PROGRESS | API wyszukiwania z paginacją, hipotezy, chronologia, piny i konfrontacje; #103 PASS; podłączenie właściwego UI do nowego API otwarte |
 | TOOL-03 | P1 | Laboratorium i raporty badań | TOOL-02 | TODO | Asynchroniczne zdarzenia w czasie gry, stan i historia |
-| NPC-01 | P0 | Przesłuchania tekstowe z ograniczoną wiedzą i stanem NPC | WORLD-02 | IN PROGRESS | Deterministyczne odpowiedzi autorskie ograniczone wiedzą i historia rozmów PASS #58; swobodna rozmowa/konfrontacje i LLM otwarte |
-| NPC-02 | P0 | Walidacja odpowiedzi AI, brak spoilerów, fallback, koszty | NPC-01 | IN PROGRESS | Walidacja przypisania odpowiedzi do wiedzy NPC, redakcja stanu i fallback PASS #58; brak providera LLM, audytu prompt injection i budżetu |
+| NPC-01 | P0 | Przesłuchania tekstowe z ograniczoną wiedzą i stanem NPC | WORLD-02 | IN PROGRESS | Autorskie dialogi i konfrontacje z dozwolonych faktów, historia; #103 PASS; model AI odłożony decyzją Michała |
+| NPC-02 | P0 | Walidacja odpowiedzi AI, brak spoilerów, fallback, koszty | NPC-01 | BLOCKED | Wybór modelu/API odłożony przez Michała. Dotychczasowy fallback i redakcja danych pozostają; nie uruchamiać LLM ani płatności |
 | NPC-03 | P2 | Głos i wideo przesłuchań | NPC-02, ART-02 | TODO | Spójność głosu/twarzy; dostępność i licencja |
-| LAW-01 | P0 | Jurysdykcja gry i research procedur | ORG-03 | IN PROGRESS | Wstępna baza oficjalnych źródeł i propozycja fikcyjnej jurysdykcji w ENGINE_V1.md; pełna weryfikacja nowelizacji i odbiór otwarte |
-| LAW-02 | P0 | Wnioski i niezależne decyzje sądu/prokuratury | LAW-01, TOOL-02 | IN PROGRESS | Uproszczone neutralne wnioski, zgoda/odmowa, podmiot materiału i uzasadnienie PASS #58; niezależne instytucje i pełne reguły otwarte |
-| LAW-03 | P0 | Czynności: zatrzymanie/areszt, przeszukanie, ochrona świadka, obserwacja, badania | LAW-02, WORLD-02 | IN PROGRESS | Trzy rodzaje wniosków, wykonanie zatrzymania zmienia stan NPC PASS #58; pozostałe skutki i pełne procedury otwarte |
-| LAW-04 | P0 | Skargi, pozwy, obrona, media, kontrola, przełożeni | LAW-03 | IN PROGRESS | Neutralna odroczona kontrola przy świadomym naruszeniu PASS #58; skargi, pozwy, media i wyjaśnienia do wykonania |
-| LAW-05 | P0 | Sankcje, odsunięcie, przegrana i alternatywne finały | LAW-04 | IN PROGRESS | Sankcja indywidualna, przeniesienie funkcji hosta, odtworzenie dostępności NPC PASS #58; pozostałe finały i proporcjonalność otwarte |
-| LAW-06 | P0 | Raport końcowy i ocena dowodów/procedury | TOOL-02, LAW-05 | IN PROGRESS | Neutralna rubryka dowodowa i zakończenie przy niewystarczającym materiale PASS #58; motyw, chronologia i procesowa ocena raportu otwarte |
+| LAW-01 | P0 | Jurysdykcja gry i research procedur | ORG-03 | WORKING | Fikcyjna jurysdykcja, research ELI/gov.pl 16.12.2026 w ENGINE_V2; nie jest pełnym audytem aktualnego polskiego prawa |
+| LAW-02 | P0 | Wnioski i niezależne decyzje sądu/prokuratury | LAW-01, TOOL-02 | IN PROGRESS | 9 rodzajów wniosków, organy, opóźnienie, ważność, ponowna ocena po nowym dowodzie; #103 PASS neutralny; reguły i UI do odbioru |
+| LAW-03 | P0 | Czynności: zatrzymanie/areszt, przeszukanie, ochrona świadka, obserwacja, badania | LAW-02, WORLD-02 | IN PROGRESS | Zatrzymanie/areszt, wygaśnięcie i zwolnienie, ochrona, działania i pozyskanie dowodów; #103 PASS; część skutków zależy od pakietu sprawy |
+| LAW-04 | P0 | Skargi, pozwy, obrona, media, kontrola, przełożeni | LAW-03 | IN PROGRESS | Skarga obrony, kontrola, wyjaśnienia, roszczenie, media i odwołanie jako stan/zdarzenia; #103 PASS; osobne interfejsy i bogatsze rozstrzygnięcia otwarte |
+| LAW-05 | P0 | Sankcje, odsunięcie, przegrana i alternatywne finały | LAW-04 | IN PROGRESS | Odmowa bez kary, ograniczenie, powtórne naruszenie/odsunięcie, przekazanie hosta i porażka zespołu; #103 PASS w neutralnych testach; balans i pozostałe ścieżki otwarte |
+| LAW-06 | P0 | Raport końcowy i ocena dowodów/procedury | TOOL-02, LAW-05 | IN PROGRESS | Wieloczęściowy raport z alternatywnymi grupami dowodów i śladem procedur; #103 PASS; bez semantycznej oceny wolnego tekstu, pełne epilogi otwarte |
  
 ## Vertical slice, sprawa 001, multimedia
 | ID | P | Zadanie | Zależność | Status | Kryterium odbioru / dowód |
@@ -74,4 +74,4 @@ Aktualizacja 16.12.2026. Kolejność: ROADMAP.md. P0 = konieczne dla gry; P1 = j
 | REL-03 | P1 | Windows .exe, test dystrybucji i Steam beta | REL-01..02 | TODO | Rzeczywisty build i instalacja, zgoda na publikację |
 | REL-04 | P2 | Edytor spraw, generator/walidator i następne kampanie | REL-03 | TODO | Druga niezależna sprawa bez zmian rdzenia; model komercyjny osobno |
  
-Najbliższe: odbiór UI-03/04 na branchu Codexa, niezależna weryfikacja engine-p0-foundation, następnie integracja ENG-02/04/05. Uzgodniony równoległy neutralny spike P0 nie zastępuje bramek i nie jest pełną implementacją. Statusy dotyczą zakresu na tym branchu; nie nadpisywać statusów UI z PR Codexa. Nie implementować nowych spraw przed SLICE-01. Nie ujawniać fabuły.
+Najbliższe: zakończyć QA rozszerzeń silnika, połączyć z odebranym UI Codexa przez klient API na osobnym branchu integracyjnym; zbudować neutralny vertical slice. AI odłożone decyzją Michała. Nie rozpoczynać produkcji głównej sprawy przed bramką SLICE. Statusy dotyczą zakresu na tym branchu; uzgodnić dokumentację przy scalaniu.
