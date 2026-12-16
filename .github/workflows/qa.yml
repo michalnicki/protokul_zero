@@ -50,3 +50,4 @@ jobs:
           node-version: '22'
       - run: node tests/engine-smoke.cjs
       - run: node tests/engine-v2-smoke.cjs
+      - run: node tests/engine-storage-smoke.cjs
