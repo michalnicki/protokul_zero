@@ -20,7 +20,7 @@ Aktualizacja 16.12.2026. Kolejność: ROADMAP.md. P0 = konieczne dla gry; P1 = j
 | ENG-02 | P0 | Kontrakt API niezależny od klienta, wersjonowanie pakietów | ENG-01 | IN PROGRESS | ENGINE_V2, walidacja pakietu i poleceń, loader prywatnego JSON, klient API, idempotencja; CI #103 engine PASS; integracja UI i pełny schemat zasobów nadal otwarte |
 | ENG-03 | P0 | Solo bez przełączania stanowisk (obecny prototyp) | ENG-01 | VERIFIED | QA #33; nie oznacza pełnej sprawy |
 | ENG-04 | P0 | Kooperacja 1–8 bez narzuconych ról, wspólny dostęp | ENG-02 | IN PROGRESS | Równorzędny serwer v1/v2, 8 klientów HTTP, tokeny, reconnect, zapis/restart; CI #103 engine PASS; integracja biura i fizyczne urządzenia otwarte |
-| ENG-05 | P0 | Wspólna tablica/notatnik, prywatne notatki/zrzuty, publikowanie kopii | ENG-04 | IN PROGRESS | Notatki prywatne/wspólne, piny, hipotezy, wersjonowane kopie tekstowe, klient PNG; CI #103 engine PASS; wynik nowego testu Chromium i integracja UI do potwierdzenia |
+| ENG-05 | P0 | Wspólna tablica/notatnik, prywatne notatki/zrzuty, publikowanie kopii | ENG-04 | IN PROGRESS | Notatki prywatne/wspólne, piny, hipotezy, wersjonowane kopie tekstowe, klient PNG; CI #103 engine PASS; nowy test dwóch kontekstów Chromium i PNG PASS #103; integracja UI otwarta |
 | ENG-06 | P0 | Trwała baza i bezpieczny produkcyjny backend | ENG-02..05 | IN PROGRESS | SQLite WAL/FULL, zachowanie/import JSON, prywatny loader i restart; CI #103 engine PASS; hosting, HTTPS, backup produkcyjny i audyt otwarte |
 | ENG-07 | P1 | Obecność, aktywność partnera, opcjonalne zadania/komentarze | ENG-05 | TODO | Bez wymuszonej roli; test wieloosobowy |
  
@@ -32,7 +32,7 @@ Aktualizacja 16.12.2026. Kolejność: ROADMAP.md. P0 = konieczne dla gry; P1 = j
 | SOC-01 | P0 | Neutralny demonstrator 800 wpisów + 8 profili | ORG-04 | VERIFIED | Social-smoke QA #25/#33; szablony i lokalny zegar, nie finalna treść |
 | SOC-02 | P0 | Integracja generatora, publikacji, moderacji i usuwania z serwerem | WORLD-01..02 | IN PROGRESS | Autorytatywne publikowanie, edycje, usuwanie, 800 neutralnych postów i 50 profili; #103 PASS; różnorodne docelowe treści otwarte |
 | SOC-03 | P0 | Lokalny prototyp kopii i PNG po usunięciu | SOC-01 | VERIFIED | Social-smoke; lokalna kopia, nie pełne współdzielenie |
-| SOC-04 | P0 | Serwerowe archiwum, prywatne/wspólne dowody i alternatywne ścieżki | SOC-02, ENG-05 | IN PROGRESS | Kopie wersjonowane, alternatywne odblokowanie, serwerowy zapis, prywatność; #103 PASS; PNG klient zaimplementowany, test Chromium do potwierdzenia |
+| SOC-04 | P0 | Serwerowe archiwum, prywatne/wspólne dowody i alternatywne ścieżki | SOC-02, ENG-05 | IN PROGRESS | Kopie wersjonowane, alternatywne odblokowanie, serwerowy zapis, prywatność; #103 PASS; PNG klient i test Chromium PASS #103; integracja właściwego biura otwarta |
 | SOC-05 | P0 | Docelowo 500–1000+ różnorodnych wpisów, bogate profile | CASE-01, SOC-04 | TODO | 800 szablonowych postów w neutralnej próbce nie jest finalną zawartością; produkcja po CASE-01 |
  
 ## Narzędzia, przesłuchania, procedury
