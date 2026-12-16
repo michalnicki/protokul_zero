@@ -16,7 +16,8 @@ const fail=(code)=>{throw Object.assign(Error(code),{code});};
 const check=(v,code='invalid_input')=>{if(!v)fail(code);};
 const id=x=>typeof x==='string'&&/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$/.test(x)&&!['constructor','prototype'].includes(x);
 const text=(x,n=2000)=>typeof x==='string'&&x.trim().length>0&&x.length<=n;
-function init(s){s.procedure??={requests:{},actions:{},reviews:{},claims:{},notices:[],measures:{},excluded:[],warnings:{}};return s.procedure;}
+const empty=()=>({requests:{},actions:{},reviews:{},claims:{},notices:[],measures:{},excluded:[],warnings:{},acquisitions:[]});
+function init(s){s.procedure??=empty();s.procedure.acquisitions??=[];return s.procedure;}
 function notice(s,l,type,details={}){l.notices.push({at:s.minute,type,...details});}
 function evidenceList(s,p,values){
  check(Array.isArray(values)&&values.length<=50&&values.every(x=>typeof x==='string'&&s.revealed.includes(x)&&own(p.evidence,x)),'invalid_evidence');
@@ -31,6 +32,7 @@ function evaluate(s,p,r,l){
 function active(s,l,actor){check(!s.players[actor].removed,'forbidden');check(!(l.warnings[actor]?.restrictedUntil>s.minute),'restricted');}
 function apply(s,p,actor,c){
  const l=init(s);
+ if(c.type.startsWith('procedure.'))check(id(c.key));
  switch(c.type){
  case 'procedure.submit':{
   active(s,l,actor);check(id(c.key)&&!own(l.requests,c.key),'duplicate_id');
@@ -52,7 +54,11 @@ function apply(s,p,actor,c){
   const rule=RULES[r.kind];
   const coercive=['detain','remand'].includes(r.kind);
   // Prevent conflicting isolation measures; other measures may coexist.
-  if(coercive)check(!Object.values(l.measures).some(m=>m.target===r.target&&m.active&&['detain','remand'].includes(m.kind)),'measure_conflict');
+  if(coercive){
+   const current=Object.values(l.measures).filter(m=>m.target===r.target&&m.active&&['detain','remand'].includes(m.kind));
+   if(!override&&r.kind==='remand'&&current.every(m=>m.kind==='detain'))for(const m of current)endMeasure(s,l,m);
+   else check(!current.length,'measure_conflict');
+  }
   l.actions[actionId]={id:actionId,request:r.id,actor,kind:r.kind,target:r.target,at:s.minute,lawful:!override,evidence:[...r.evidence],reason:override?c.reason:r.reason};
   r.state='executed';
   if(rule.duration)l.measures[actionId]={id:actionId,target:r.target,kind:r.kind,active:true,until:s.minute+rule.duration};
@@ -60,11 +66,12 @@ function apply(s,p,actor,c){
   if(!override){
    // Evidence results are authored in the private package, never inferred from true guilt.
    const results=(p.procedureResults||[]).filter(x=>x.kind===r.kind&&x.target===r.target);
-   for(const x of results)if(!s.revealed.includes(x.evidence))s.revealed.push(x.evidence);
+   for(const x of results){if(!s.revealed.includes(x.evidence))s.revealed.push(x.evidence);l.acquisitions.push({evidence:x.evidence,action:actionId,at:s.minute,actor,source:'authorized_action'});}
   }else{
    l.reviews[actionId]={id:actionId,actor,target:r.target,state:'awaiting_response',due:s.minute+4,reason:'Czynność mimo odmowy',response:null,appealed:false};
    notice(s,l,'defence_complaint',{action:actionId});
    notice(s,l,'supervisor_review',{action:actionId});
+   // An improper action never reveals privileged results or invalidates unrelated material.
    l.claims[actionId]={id:actionId,target:r.target,state:'pending',due:s.minute+6};
   }
   notice(s,l,'action_executed',{action:actionId,kind:r.kind});return true;}
@@ -124,6 +131,6 @@ function remove(s,l,actor){
  if(!remaining.length){s.finished=true;s.paused=true;s.report={outcome:'team_removed'};}else if(s.hostId===actor)s.hostId=remaining[0].id;
  notice(s,l,'investigator_removed',{actor});
 }
-function project(s){const l=init(s);return structuredClone(l);}
+function project(s){return structuredClone(s.procedure||empty());}
 function pending(s){const l=s.procedure;return l&&Object.values(l.reviews).some(r=>r.state!=='final');}
 module.exports={RULES,apply,advance,project,pending};
