@@ -57,3 +57,7 @@ def rounded(x):
  return x
 pathlib.Path('engine/districts.json').write_text(json.dumps(rounded(output),ensure_ascii=False,separators=(',',':'))+'\n',encoding='utf-8')
 print('District count',len(features))
+
+# Emit deterministic chunks to allow verified import into the working branch.
+encoded=pathlib.Path('engine/districts.json').read_text(encoding='utf-8').strip()
+for i in range(0,len(encoded),800): print('DISTRICT_DATA '+encoded[i:i+800])
