@@ -1,0 +1,141 @@
+'use strict';
+// Pure server-side domain model. Never bundle with the client. Neutral fixtures only.
+const clone = x => structuredClone(x);
+const own = (o,k) => Object.hasOwn(o,k);
+const fail = (code) => { throw Object.assign(new Error(code),{code}); };
+const check = (v,code='invalid_input') => { if(!v) fail(code); };
+const id = x => typeof x==='string' && /^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$/.test(x) && !['constructor','prototype'].includes(x);
+const str = (x,n=4000) => typeof x==='string' && x.trim().length>0 && x.length<=n;
+const integer = x => Number.isSafeInteger(x) && x>=0;
+const dict = () => Object.create(null);
+function index(rows,validate){
+  check(Array.isArray(rows),'bad_package');
+  const o=dict();
+  for(const r of rows){check(r && id(r.id) && !own(o,r.id) && validate(r),'bad_package');o[r.id]=clone(r);}
+  return o;
+}
+function validatePackage(p){
+  check(p && p.schemaVersion===1 && id(p.id) && integer(p.version) && p.version>0 && str(p.title,150),'bad_package');
+  const facts=index(p.facts,r=>str(r.text));
+  const npcs=index(p.npcs,r=>str(r.name,100) && Array.isArray(r.knowledge) && r.knowledge.every(k=>own(facts,k)));
+  const posts=index(p.posts,r=>own(npcs,r.author) && str(r.text) && integer(r.at));
+  const evidence=index(p.evidence,r=>str(r.title,150) && str(r.text) && Array.isArray(r.tags) && r.tags.every(t=>id(t)));
+  const events=index(p.events,r=>integer(r.at)&&['post.publish','post.delete','evidence.reveal','npc.status'].includes(r.type)&&(
+    r.type==='evidence.reveal'?own(evidence,r.target):
+    r.type==='npc.status'?own(npcs,r.target)&&['available','unavailable'].includes(r.value):
+    own(posts,r.target)));
+  check(Object.values(events).every(e=>e.type!=='post.publish'||e.at>=posts[e.target].at),'bad_package');
+  for(const n of Object.values(npcs)){
+    check(Array.isArray(n.replies) && n.replies.every(r=>str(r.match,100) && own(facts,r.fact) && n.knowledge.includes(r.fact)),'bad_package');
+  }
+  check(Array.isArray(p.initialEvidence)&&p.initialEvidence.every(k=>own(evidence,k)),'bad_package');
+  check(p.rubric && Array.isArray(p.rubric.requiredEvidence) && p.rubric.requiredEvidence.every(k=>own(evidence,k)) && id(p.rubric.responsible) && own(npcs,p.rubric.responsible),'bad_package');
+  return {id:p.id,version:p.version,title:p.title,facts,npcs,posts,evidence,events,initialEvidence:clone(p.initialEvidence),rubric:clone(p.rubric)};
+}
+function createState(pkg,hostId){
+  check(id(hostId));
+  return {schemaVersion:1,caseId:pkg.id,caseVersion:pkg.version,revision:0,minute:0,paused:true,hostId,
+    players:{[hostId]:{id:hostId,removed:false}},notes:dict(),captures:dict(),pins:dict(),timeline:[],
+    revealed:[...new Set(pkg.initialEvidence)],posts:dict(),npcStatus:dict(),conversations:[],requests:dict(),
+    sanctions:[],report:null,finished:false,processed:[],eventLog:[],executed:[]};
+}
+function requireMember(s,actor){check(id(actor)&&own(s.players,actor)&&!s.players[actor].removed,'forbidden');}
+function addPlayer(s,actor,playerId){
+  requireMember(s,actor);check(actor===s.hostId,'forbidden');check(id(playerId)&&!own(s.players,playerId),'invalid_player');
+  check(Object.keys(s.players).length<8,'room_full');
+  const n=clone(s);n.players[playerId]={id:playerId,removed:false};n.revision++;return n;
+}
+function record(s,type,data={}){s.eventLog.push({minute:s.minute,type,...data});}
+function applyEvent(s,p,e){
+  if(e.type==='post.publish')s.posts[e.target]={id:e.target,author:p.posts[e.target].author,text:p.posts[e.target].text,version:1,at:s.minute,deleted:false};
+  if(e.type==='post.delete'&&own(s.posts,e.target))s.posts[e.target].deleted=true;
+  if(e.type==='evidence.reveal'&&!s.revealed.includes(e.target))s.revealed.push(e.target);
+  if(e.type==='npc.status')s.npcStatus[e.target]=e.value;
+  s.executed.push(e.id);record(s,e.type,{target:e.target});
+}
+function tick(s,p,minutes){
+  check(integer(minutes)&&minutes<=60,'bad_tick');
+  if(s.paused||s.finished||!minutes)return s;
+  const n=clone(s),end=n.minute+minutes;
+  const due=Object.values(p.events).filter(e=>e.at<=end&&!n.executed.includes(e.id)).sort((a,b)=>a.at-b.at||(a.id<b.id?-1:a.id>b.id?1:0));
+  for(const e of due){n.minute=Math.max(n.minute,e.at);applyEvent(n,p,e);}
+  n.minute=end;n.revision++;return n;
+}
+function availableEvidence(s,k){return typeof k==='string'&&s.revealed.includes(k);}
+function visibleNote(s,actor,k){return own(s.notes,k)&&(s.notes[k].visibility==='team'||s.notes[k].owner===actor);}
+function visibleCapture(s,actor,k){return own(s.captures,k)&&(s.captures[k].visibility==='team'||s.captures[k].owner===actor);}
+function addOwned(map,key,value){check(id(key)&&!own(map,key),'duplicate_id');map[key]=value;}
+function command(state,p,actor,c){
+  requireMember(state,actor);check(c&&id(c.id)&&str(c.type,60),'invalid_command');
+  const prev=state.processed.find(x=>x.actor===actor&&x.id===c.id);
+  if(prev){check(prev.payload===JSON.stringify(c),'idempotency_conflict');return state;}
+  check(!state.finished,'case_closed');
+  const s=clone(state);
+  switch(c.type){
+    case 'clock.pause':case 'clock.resume':
+      check(actor===s.hostId,'forbidden');s.paused=c.type==='clock.pause';record(s,c.type);break;
+    case 'note.create':
+      check(str(c.text)&&['team','private'].includes(c.visibility));
+      addOwned(s.notes,c.key,{id:c.key,owner:actor,visibility:c.visibility,text:c.text,version:1});break;
+    case 'note.edit':{
+      check(visibleNote(s,actor,c.key),'not_found');
+      const n=s.notes[c.key];check(c.version===n.version,'version_conflict');check(str(c.text));
+      n.text=c.text;n.version++;break;}
+    case 'note.share':{
+      check(visibleNote(s,actor,c.key)&&s.notes[c.key].owner===actor,'forbidden');
+      const n=s.notes[c.key];check(c.version===n.version,'version_conflict');n.visibility='team';n.version++;break;}
+    case 'capture.post':{
+      check(own(s.posts,c.source)&&!s.posts[c.source].deleted,'not_found');
+      const x=s.posts[c.source];addOwned(s.captures,c.key,{id:c.key,owner:actor,visibility:'private',source:x.id,version:x.version,text:x.text,author:x.author,at:s.minute});break;}
+    case 'capture.share':
+      check(visibleCapture(s,actor,c.key)&&s.captures[c.key].owner===actor,'forbidden');s.captures[c.key].visibility='team';break;
+    case 'pin.add':
+      check(['evidence','capture'].includes(c.kind));
+      check(c.kind==='evidence'?availableEvidence(s,c.source):visibleCapture(s,actor,c.source)&&s.captures[c.source].visibility==='team','not_found');
+      addOwned(s.pins,c.key,{id:c.key,kind:c.kind,source:c.source,author:actor,x:0,y:0,version:1});break;
+    case 'pin.move':{
+      check(own(s.pins,c.key),'not_found');const pin=s.pins[c.key];check(c.version===pin.version,'version_conflict');
+      check([c.x,c.y].every(v=>Number.isFinite(v)&&Math.abs(v)<=100000));pin.x=c.x;pin.y=c.y;pin.version++;break;}
+    case 'timeline.add':
+      check(availableEvidence(s,c.source)&&integer(c.at)&&str(c.text,500));
+      check(id(c.key)&&!s.timeline.some(t=>t.id===c.key),'duplicate_id');
+      s.timeline.push({id:c.key,source:c.source,at:c.at,text:c.text,author:actor});break;
+    case 'npc.ask':{
+      check(own(p.npcs,c.npc)&&s.npcStatus[c.npc]!=='unavailable','unavailable');
+      check(str(c.question,1000));const n=p.npcs[c.npc], q=c.question.toLowerCase();
+      const reply=n.replies.find(r=>q.includes(r.match.toLowerCase()));
+      // Authored response only. No raw fact IDs, hidden knowledge, or model output.
+      s.conversations.push({npc:c.npc,actor,minute:s.minute,question:c.question,answer:reply?p.facts[reply.fact].text:'Nie potrafię odpowiedzieć na to pytanie.'});break;}
+    case 'legal.request':{
+      // Fictional prototype, not a model of real jurisdiction or a final rule.
+      check(['protect','detain','search'].includes(c.kind)&&own(p.npcs,c.target)&&str(c.reason,2000));
+      check(Array.isArray(c.evidence)&&c.evidence.length<=20&&c.evidence.every(k=>availableEvidence(s,k)),'invalid_evidence');
+      const supports=[...new Set(c.evidence)].filter(k=>p.evidence[k].tags.includes('basis_'+c.kind));
+      const approved=supports.length>=1;
+      addOwned(s.requests,c.key,{id:c.key,actor,kind:c.kind,target:c.target,reason:c.reason,evidence:[...new Set(c.evidence)],decision:approved?'approved':'denied',explanation:approved?'Podstawa udokumentowana w materiałach ćwiczenia.':'Brak udokumentowanej podstawy w materiałach ćwiczenia.',executed:false});
+      record(s,'legal.decision',{request:c.key,decision:approved?'approved':'denied'});break;}
+    case 'legal.execute':{
+      check(own(s.requests,c.key),'not_found');const r=s.requests[c.key];
+      check(r.decision==='approved'&&!r.executed,'not_authorized');r.executed=true;
+      if(r.kind==='detain')s.npcStatus[r.target]='unavailable';
+      record(s,'legal.executed',{request:c.key,kind:r.kind,target:r.target});break;}
+    case 'report.submit':{
+      check(id(c.responsible)&&own(p.npcs,c.responsible)&&str(c.reason)&&Array.isArray(c.evidence)&&c.evidence.length<=200&&c.evidence.every(k=>availableEvidence(s,k)),'invalid_report');
+      const supplied=[...new Set(c.evidence)];const correct=c.responsible===p.rubric.responsible, sufficient=p.rubric.requiredEvidence.every(k=>supplied.includes(k));
+      s.report={actor,responsible:c.responsible,reason:c.reason,evidence:supplied,outcome:correct&&sufficient?'supported':correct?'insufficient':'unsupported'};
+      s.finished=true;s.paused=true;record(s,'report.submitted');break;}
+    default:fail('unknown_command');
+  }
+  s.processed.push({actor,id:c.id,payload:JSON.stringify(c)});s.revision++;return s;
+}
+function project(s,p,actor){
+  requireMember(s,actor);
+  const filter=(o,f)=>Object.values(o).filter(f).map(clone);
+  // Never send package, future events, raw processed commands, or private player records.
+  return {schemaVersion:1,case:{id:p.id,version:p.version,title:p.title},revision:s.revision,minute:s.minute,paused:s.paused,host:s.hostId===actor,
+    players:filter(s.players,()=>true),notes:filter(s.notes,n=>n.visibility==='team'||n.owner===actor),captures:filter(s.captures,n=>n.visibility==='team'||n.owner===actor),
+    pins:filter(s.pins,()=>true),timeline:clone(s.timeline),evidence:s.revealed.map(k=>({id:k,title:p.evidence[k].title,text:p.evidence[k].text})),
+    posts:filter(s.posts,x=>!x.deleted),npcs:Object.values(p.npcs).map(n=>({id:n.id,name:n.name,status:s.npcStatus[n.id]||'available'})),
+    conversations:clone(s.conversations),requests:filter(s.requests,()=>true),report:s.report?clone(s.report):null,finished:s.finished};
+}
+module.exports={validatePackage,createState,addPlayer,tick,command,project};
