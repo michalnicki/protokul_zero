@@ -1,4 +1,9 @@
 # PROTOKUL ZERO — jedyny operacyjny backlog v2
+
+## Nadrzędna decyzja produkcyjna Michała — 16.12.2026
+Ta decyzja zastępuje wcześniejsze cele czasu rozgrywki (20/15/10 h, 60–90 min) oraz obowiązek zatwierdzania małych etapów przed dalszą produkcją. Czas wynika z jakości i złożoności śledztwa; nawet 60 h u niedoświadczonego gracza jest akceptowalne. Nie sztucznie wydłużać. 80% wysiłku na zawartość, immersję i rozgrywkę, maksymalnie 20% na technikę. Pracować autonomicznie w dużych blokach do uzyskania grywalnego rezultatu, bez pytań o drobne decyzje, bez nadmiernej dokumentacji. Zachować bezpieczeństwo, możliwość rollbacku i końcowy test całości. Cel: kompletna, wymagająca, nieliniowa sprawa, którą tester może rozwiązać od początku do końca.
+Priorytety: autorski, zróżnicowany świat społecznościowy (setki znacząco różniących się wpisów, bogate profile, komentarze, relacje, naturalne daty, dynamiczne zmiany i zapis stanu; nie mnożyć identycznych szablonów); liczne wiarygodne dowody i fotografie, dokumenty, monitoring, rozmowy i fałszywe tropy; logiczne alternatywne ścieżki dedukcji i konsekwencje; immersyjny interfejs. Zlikwidować powtarzalność obecnego feedu i limit widoku najstarszych 20 postów. Naprawić błąd DNS gotowości tunelu, bez uzależniania produkcji od hostingu. AI nadal odłożone, rozbudować dialogi autorskie. Nie publikować fabuły, klucza ani prywatnych danych w repo, logach lub odpowiedziach. Pracować na istniejącym prywatnym pakiecie server-data poza repo; zachować oryginał. Bez zakupów, zewnętrznego hostingu i publikacji bez osobnej zgody. Końcowy rezultat: faktycznie uruchamialna paczka i sprawdzona kompletna pętla gry; nie obiecywać terminu ani deklarować testu bez dowodu.
+
 Aktualizacja 16.12.2026. Kolejność: ROADMAP.md. P0 = konieczne dla gry; P1 = jakość wydania; P2 = opcjonalne/po wydaniu. Statusy: TODO, IN PROGRESS, BLOCKED, WORKING, VERIFIED, ACCEPTED. VERIFIED wymaga konkretnego dowodu; ACCEPTED wymaga odbioru zakresu/bramki. Status dotyczy dokładnie opisanego zakresu, nie przyszłych funkcji. Aktualizować w każdej sesji, wraz z commitem i QA. Historyczne ID w Git na 2a050d80; nie kasować dorobku.
  
 ## Teraz — rebaseline i interfejs
@@ -59,7 +64,7 @@ Aktualizacja 16.12.2026. Kolejność: ROADMAP.md. P0 = konieczne dla gry; P1 = j
 |---|---|---|---|---|---|
 | RES-01 | P0 | Baza researchu Trójmiasta i źródła | ORG-01 | VERIFIED | SOURCES.md, historyczny audyt; prawa konkretnych assetów osobno |
 | CASE-00 | P0 | Dotychczasowa krótsza prywatna sprawa i macierz | RES-01 | WORKING | Audyt papierowy starego zakresu; wymaga redesignu, NIE 20 h |
-| SLICE-01 | P0 | Neutralny pełny wycinek 45–60 min, solo i grupa | UI-04, ENG-05, SOC-04, NPC-02, LAW-06 | TODO | Ślepy test, zmierzony czas, akceptacja bez spoilerów |
+| SLICE-01 | P0 | Grywalna prywatna Alpha 0.1, cel 60–90 min, solo i grupa | UI-04, ENG-05, SOC-04, LAW-06 | WORKING | Prywatny pakiet: 6 NPC, 38 odpowiedzi, 27 dokumentów, dwie ścieżki poprawne i dwa niepowodzenia PASS; lokalny launcher/API PASS; Windows i ślepy test czasu otwarte, kooperacja między komputerami wymaga wdrożenia |
 | CASE-01 | P0 | Prywatny redesign 10–20 h, chronologia, NPC, sieć dowodów | SLICE-01, CASE-00 | TODO | Audyt spójności i alternatyw, brak podziału ról, warunki zakończeń |
 | CASE-02 | P0 | Produkcja pełnej sprawy, dokumentów, raportów, powiązań | CASE-01 | TODO | Komplet dowodów i testy, zero placeholderów |
 | ART-01 | P1 | Syntetyczny klip CCTV z interakcjami | TOOL-01 | VERIFIED | Neutralne QA; NIE fotorealistyczne wideo |

@@ -1,5 +1,19 @@
 # Status produkcji (bez spoilerów)
 
+## Nadrzędna decyzja produkcyjna Michała — 16.12.2026
+Ta decyzja zastępuje wcześniejsze cele czasu rozgrywki (20/15/10 h, 60–90 min) oraz obowiązek zatwierdzania małych etapów przed dalszą produkcją. Czas wynika z jakości i złożoności śledztwa; nawet 60 h u niedoświadczonego gracza jest akceptowalne. Nie sztucznie wydłużać. 80% wysiłku na zawartość, immersję i rozgrywkę, maksymalnie 20% na technikę. Pracować autonomicznie w dużych blokach do uzyskania grywalnego rezultatu, bez pytań o drobne decyzje, bez nadmiernej dokumentacji. Zachować bezpieczeństwo, możliwość rollbacku i końcowy test całości. Cel: kompletna, wymagająca, nieliniowa sprawa, którą tester może rozwiązać od początku do końca.
+Priorytety: autorski, zróżnicowany świat społecznościowy (setki znacząco różniących się wpisów, bogate profile, komentarze, relacje, naturalne daty, dynamiczne zmiany i zapis stanu; nie mnożyć identycznych szablonów); liczne wiarygodne dowody i fotografie, dokumenty, monitoring, rozmowy i fałszywe tropy; logiczne alternatywne ścieżki dedukcji i konsekwencje; immersyjny interfejs. Zlikwidować powtarzalność obecnego feedu i limit widoku najstarszych 20 postów. Naprawić błąd DNS gotowości tunelu, bez uzależniania produkcji od hostingu. AI nadal odłożone, rozbudować dialogi autorskie. Nie publikować fabuły, klucza ani prywatnych danych w repo, logach lub odpowiedziach. Pracować na istniejącym prywatnym pakiecie server-data poza repo; zachować oryginał. Bez zakupów, zewnętrznego hostingu i publikacji bez osobnej zgody. Końcowy rezultat: faktycznie uruchamialna paczka i sprawdzona kompletna pętla gry; nie obiecywać terminu ani deklarować testu bez dowodu.
+
+
+## Alpha 0.1 — prywatna paczka testowa, checkpoint 16.12.2026
+- Kod 2a8ea6d, branch playable-alpha. Prywatna zawartość przygotowana poza GitHubem i połączona lokalnie z neutralnym artefaktem build #2 (49810661498, PASS). 27 kart dokumentów JPEG, autoryzowany dostęp tylko po ujawnieniu, bez klucza w projekcji. 6 NPC, 38 odpowiedzi/konfrontacji, 33 autorskie posty, 11 dalszych czynności. Bez LLM, bez produkcyjnego hostingu.
+- Dwie poprawne ścieżki i dwa błędne/niepełne rozstrzygnięcia przeszły test prywatnego silnika; replay, dynamiczne wpisy i prywatność PASS. Launcher, SQLite i HTTP na dostępnym Linuxie PASS; załączniki ujawnione dostępne z tokenem, niezabezpieczone/nieujawnione niedostępne. ZIP Windows x64 z Node 22.16.0, START.cmd i instrukcją, około 40 MiB; Windows fizycznie nie testowany, lokalny Chromium zablokowany polityką środowiska. Neutralne testy CI #152 5/5 PASS; #153 odczyt 4 PASS, starszy browser-smoke w toku. Paczka do prywatnego ślepego testu solo; cel 60–90 min niezmierzony, brak połączenia między osobnymi PC bez hostingu. Nie publikować prywatnej paczki, nie kopiować rozwiązań do repo. Odbiór przez testera i realistyczne zdjęcia/wideo otwarte.
+
+
+## Playable Alpha 0.1 — 16.12.2026
+- Michał zatwierdził priorytet kompletnej, niezależnej sprawy demonstracyjnej (cel 60–90 min, nie gwarancja), bez LLM. Branch playable-alpha od bed5382 (QA #149 PASS 5/5). Prywatny pakiet poza repo, nie publikować odpowiedzi ani danych. Lokalna paczka dla testera, bez zmiany hostingu. Dopracowano odprawę, metadane dowodów, tematy autorskich rozmów i pozyskiwanie materiałów przez rozmowy. Odbiór i ślepy test nadal otwarte.
+
+
 ## Mapa operacyjna i oprawa chłodna — 16.12.2026
 - Branch map-premium od integration-v2 ba0a0a5; kod 6d09eef, testy 54eb735. Bez zmian main, hostingu, AI ani właściwej fabuły.
 - Leaflet 1.9.4 lokalnie, rzeczywiste uproszczone granice 57 dzielnic Gdańska i Gdyni (import #2 PASS), zewnętrzny podkład OpenStreetMap dla prototypu, zoom/pan, warstwy, filtr, pełny obszar pracy. Granice Sopotu niezweryfikowane, brak osobnej warstwy. W razie braku kafli lokalne granice i pinezki działają. Warunki dostawcy podkładu do ponownego audytu przed wydaniem; nie pobierać kafli masowo ani offline.

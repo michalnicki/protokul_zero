@@ -29,3 +29,7 @@
 - 2026-12-16: integration-v2 łączy oprawę i silnik; fotograficzne menu, 7 narzędzi API, rozgrywka solo/grupa i wznowienie; poprawka hashchange zaproszenia. Bez wdrożenia.
 
 - 2026-12-16: map-premium — Leaflet, lokalne granice Gdańska i Gdyni, współdzielone/prywatne punkty i miniatury, chłodny grading i typografia. QA #146. Bez wdrożenia.
+
+- 2026-12-16: playable-alpha, odprawa, metadane, autorskie tematy rozmów, pozyskanie materiałów, ocena raportu; neutralny workflow paczki, bez fabuły w Git.
+
+- 2026-12-16: Alpha 0.1 — autoryzowany viewer dokumentów, trwałe wznowienie solo, prywatny pakiet i lokalny launcher Windows; dane fabularne nie w Git. Testy prywatnego silnika PASS, odbiór testera otwarty.

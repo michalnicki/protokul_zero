@@ -1,4 +1,9 @@
 # PROTOKUL ZERO — obowiązujące założenia projektowe v2
+
+## Nadrzędna decyzja produkcyjna Michała — 16.12.2026
+Ta decyzja zastępuje wcześniejsze cele czasu rozgrywki (20/15/10 h, 60–90 min) oraz obowiązek zatwierdzania małych etapów przed dalszą produkcją. Czas wynika z jakości i złożoności śledztwa; nawet 60 h u niedoświadczonego gracza jest akceptowalne. Nie sztucznie wydłużać. 80% wysiłku na zawartość, immersję i rozgrywkę, maksymalnie 20% na technikę. Pracować autonomicznie w dużych blokach do uzyskania grywalnego rezultatu, bez pytań o drobne decyzje, bez nadmiernej dokumentacji. Zachować bezpieczeństwo, możliwość rollbacku i końcowy test całości. Cel: kompletna, wymagająca, nieliniowa sprawa, którą tester może rozwiązać od początku do końca.
+Priorytety: autorski, zróżnicowany świat społecznościowy (setki znacząco różniących się wpisów, bogate profile, komentarze, relacje, naturalne daty, dynamiczne zmiany i zapis stanu; nie mnożyć identycznych szablonów); liczne wiarygodne dowody i fotografie, dokumenty, monitoring, rozmowy i fałszywe tropy; logiczne alternatywne ścieżki dedukcji i konsekwencje; immersyjny interfejs. Zlikwidować powtarzalność obecnego feedu i limit widoku najstarszych 20 postów. Naprawić błąd DNS gotowości tunelu, bez uzależniania produkcji od hostingu. AI nadal odłożone, rozbudować dialogi autorskie. Nie publikować fabuły, klucza ani prywatnych danych w repo, logach lub odpowiedziach. Pracować na istniejącym prywatnym pakiecie server-data poza repo; zachować oryginał. Bez zakupów, zewnętrznego hostingu i publikacji bez osobnej zgody. Końcowy rezultat: faktycznie uruchamialna paczka i sprawdzona kompletna pętla gry; nie obiecywać terminu ani deklarować testu bez dowodu.
+
 16.12.2026. Późniejsze uzgodnienia zastępują wcześniejsze. Wyłącznie bez spoilerów. ROADMAP.md i BACKLOG.md są źródłem kolejności i statusów.
  
 ## Tożsamość
@@ -36,3 +41,6 @@ Serwerowy engine niezależny od klienta, wersjonowane schematy spraw, API, trwa�
  
 ## Historia
 Poprzedni DESIGN (w tym szczegółowe zasady źródeł, researchu i CCTV) zachowany w Git na 2a050d80a5cc44992370cc99775d783cd3aa0082; zachować jego niesprzeczne wymagania i rejestr SOURCES. Podział ról, 3–5 h, kreska/motion comic nie obowiązują.
+
+## Decyzja Alpha 0.1
+Pierwsza niezależna kompletna sprawa o orientacyjnym celu 60–90 min. Dialogi autorskie, AI nie jest bramką tej wersji. Prywatna paczka dla kolegi do ślepego testu; główna kampania pozostaje oddzielna. Bez publikowania fabuły i rozwiązań.

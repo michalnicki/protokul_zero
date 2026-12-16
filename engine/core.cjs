@@ -32,12 +32,18 @@ function validatePackage(p){
   check(Array.isArray(p.initialEvidence)&&p.initialEvidence.every(k=>own(evidence,k)),'bad_package');
   check(p.rubric && Array.isArray(p.rubric.requiredEvidence) && p.rubric.requiredEvidence.every(k=>own(evidence,k)) && id(p.rubric.responsible) && own(npcs,p.rubric.responsible),'bad_package');
   if(p.rubric.sections!==undefined){check(p.rubric.sections&&typeof p.rubric.sections==='object'&&!Array.isArray(p.rubric.sections),'bad_package');for(const [k,v] of Object.entries(p.rubric.sections)){check(['motivation','chronology','alternatives'].includes(k)&&Array.isArray(v)&&v.length>0&&v.every(group=>Array.isArray(group)&&group.length>0&&group.every(e=>own(evidence,e))),'bad_package');}}
+  if(p.briefing!==undefined)check(str(p.briefing,4000),'bad_package');
+  for(const n of Object.values(npcs)){
+    check(n.role===undefined||str(n.role,120),'bad_package');
+    for(const r of [...n.replies,...(n.confrontations||[])]){check(r.topic===undefined||str(r.topic,100),'bad_package');check(r.unlock===undefined||own(evidence,r.unlock),'bad_package');}
+  }
+  for(const e of Object.values(evidence)){check(e.source===undefined||str(e.source,200),'bad_package');check(e.date===undefined||str(e.date,100),'bad_package');check(e.kind===undefined||str(e.kind,60),'bad_package');if(e.attachment!==undefined){check(typeof e.attachment==='string'&&e.attachment.length<=700000&&/^[A-Za-z0-9+/]+={0,2}$/.test(e.attachment),'bad_package');const b=Buffer.from(e.attachment,'base64');check(b.length>=4&&b[0]===255&&b[1]===216&&b.at(-2)===255&&b.at(-1)===217,'bad_package');}}
   const worldData=world.validate(p,npcs,evidence);
   for(const n of Object.values(npcs))check((n.confrontations||[]).every(r=>own(evidence,r.evidence)&&n.knowledge.includes(r.fact)),'bad_package');
   const procedureResults=p.procedureResults||[];
   check(Array.isArray(procedureResults)&&procedureResults.every(r=>own(procedure.RULES,r.kind)&&own(npcs,r.target)&&own(evidence,r.evidence)),'bad_package');
   check(p.procedureVersion===undefined||p.procedureVersion===2,'bad_package');
-  return {id:p.id,version:p.version,title:p.title,facts,npcs,posts,evidence,events,initialEvidence:clone(p.initialEvidence),rubric:clone(p.rubric),world:worldData,procedureVersion:p.procedureVersion||1,procedureResults:clone(procedureResults)};
+  return {id:p.id,version:p.version,title:p.title,briefing:p.briefing||null,facts,npcs,posts,evidence,events,initialEvidence:clone(p.initialEvidence),rubric:clone(p.rubric),world:worldData,procedureVersion:p.procedureVersion||1,procedureResults:clone(procedureResults)};
 }
 function createState(pkg,hostId){
   check(id(hostId));
@@ -45,7 +51,7 @@ function createState(pkg,hostId){
     players:{[hostId]:{id:hostId,removed:false}},notes:dict(),captures:dict(),pins:dict(),timeline:[],
     revealed:[...new Set(pkg.initialEvidence)],posts:dict(),npcStatus:dict(),conversations:[],requests:dict(),
     sanctions:[],reviews:[],report:null,finished:false,processed:[],eventLog:[],executed:[],journal:[],originHost:hostId};
-  world.bootstrap(state,pkg);return state;
+  world.bootstrap(state,pkg);if(pkg.briefing){for(const e of Object.values(pkg.events).filter(e=>e.at===0).sort((a,b)=>a.id.localeCompare(b.id)))applyEvent(state,pkg,e);}return state;
 }
 function requireMember(s,actor){check(id(actor)&&own(s.players,actor)&&!s.players[actor].removed,'forbidden');}
 function addPlayer(s,actor,playerId){
@@ -141,7 +147,8 @@ function command(state,p,actor,c){
     case 'npc.ask':{
       check(own(p.npcs,c.npc)&&s.npcStatus[c.npc]!=='unavailable','unavailable');
       check(str(c.question,1000));const n=p.npcs[c.npc], q=c.question.toLowerCase();
-      const reply=n.replies.find(r=>q.includes(r.match.toLowerCase()));
+      const reply=n.replies.find(r=>q===r.topic?.toLowerCase())||n.replies.find(r=>q.includes(r.match.toLowerCase()));
+      if(reply?.unlock&&!s.revealed.includes(reply.unlock))s.revealed.push(reply.unlock);
       // Authored response only. No raw fact IDs, hidden knowledge, or model output.
       s.conversations.push({npc:c.npc,actor,minute:s.minute,question:c.question,answer:reply?p.facts[reply.fact].text:'Nie potrafię odpowiedzieć na to pytanie.'});break;}
     case 'legal.request':{
@@ -184,10 +191,10 @@ function project(s,p,actor){
   requireMember(s,actor);
   const filter=(o,f)=>Object.values(o).filter(f).map(clone);
   // Never send package, future events, raw processed commands, or private player records.
-  return {schemaVersion:1,case:{id:p.id,version:p.version,title:p.title},revision:s.revision,minute:s.minute,paused:s.paused,host:s.hostId===actor,
+  return {schemaVersion:1,case:{id:p.id,version:p.version,title:p.title,briefing:p.briefing},revision:s.revision,minute:s.minute,paused:s.paused,host:s.hostId===actor,
     players:filter(s.players,()=>true),notes:filter(s.notes,n=>n.visibility==='team'||n.owner===actor),captures:filter(s.captures,n=>n.visibility==='team'||n.owner===actor),
-    pins:filter(s.pins,()=>true),mapPins:mapCore.project(s,actor),timeline:clone(s.timeline),evidence:s.revealed.map(k=>({id:k,title:p.evidence[k].title,text:p.evidence[k].text})),
-    posts:filter(s.posts,x=>!x.deleted),world:world.project(s,p),procedure:p.procedureVersion===2?procedure.project(s):null,npcs:Object.values(p.npcs).map(n=>({id:n.id,name:n.name,status:s.npcStatus[n.id]||'available'})),
+    pins:filter(s.pins,()=>true),mapPins:mapCore.project(s,actor),timeline:clone(s.timeline),evidence:s.revealed.map(k=>({id:k,title:p.evidence[k].title,text:p.evidence[k].text,source:p.evidence[k].source,date:p.evidence[k].date,kind:p.evidence[k].kind,hasAttachment:!!p.evidence[k].attachment})),
+    posts:filter(s.posts,x=>!x.deleted),world:world.project(s,p),procedure:p.procedureVersion===2?procedure.project(s):null,npcs:Object.values(p.npcs).map(n=>({id:n.id,name:n.name,role:n.role,topics:[...new Set(n.replies.map(r=>r.topic).filter(Boolean))],status:s.npcStatus[n.id]||'available'})),
     conversations:clone(s.conversations),requests:filter(s.requests,()=>true),sanctions:clone(s.sanctions),reviews:s.reviews.map(r=>({request:r.request,actor:r.actor,resolved:r.resolved})),report:s.report?clone(s.report):null,finished:s.finished};
 }
 function systemPause(s){if(s.paused)return s;const n=clone(s);n.paused=true;append(n,{type:'systemPause'});n.revision++;return n;}

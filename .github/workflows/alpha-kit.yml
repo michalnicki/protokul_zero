@@ -1,0 +1,36 @@
+name: Build private-alpha engine kit (no case data)
+on:
+  push:
+    branches: [playable-alpha]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - run: npm install --omit=dev
+      - name: Assemble neutral engine bundle
+        run: |
+          mkdir -p kit/game/frontend kit/game/backend
+          cp -r engine kit/game/
+          cp -r frontend/assets kit/game/frontend/
+          cp backend/office-assets.cjs kit/game/backend/
+          cp package.json kit/game/
+          cp -r node_modules kit/game/
+          curl -fsSL --retry 2 https://nodejs.org/dist/v22.16.0/node-v22.16.0-win-x64.zip -o /tmp/node.zip
+          unzip -q /tmp/node.zip -d /tmp/runtime
+          mkdir kit/runtime
+          cp /tmp/runtime/node-v22.16.0-win-x64/node.exe /tmp/runtime/node-v22.16.0-win-x64/LICENSE kit/runtime/
+          node --check kit/game/engine/integration.mjs
+          node --check kit/game/engine/core.cjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: neutral-alpha-kit
+          path: kit/
+          retention-days: 7

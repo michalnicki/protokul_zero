@@ -92,3 +92,7 @@ Michał zaakceptował kierunek laptopa. Odbiór całości pozostaje otwarty. Pon
 ## Mapa i nowa oprawa — 16.12.2026
 - Import dzielnic #2 PASS: https://github.com/michalnicki/protokul_zero/actions/runs/49801855425; 57 geometrii, Gdańsk/Gdynia. Granice uproszczone, nie stan prawny.
 - QA #146: https://github.com/michalnicki/protokul_zero/actions/runs/49802357266; dodano test core prywatności/referencji/wersji/replay i browser dwóch kontekstów, zdjęć, edycji/filtrów. W teście browser kafle OSM blokowane celowo; nie potwierdza ich faktycznej dostępności ani ostatecznego wyglądu. Wyniki w toku przy tym wpisie.
+
+- QA #149 (bed5382) PASS 5/5: https://github.com/michalnicki/protokul_zero/actions/runs/49804838569. Test mapy używał lokalnych granic i blokował kafle. Alpha wymaga osobnego testu prywatnego pakietu oraz ślepej rozgrywki.
+
+- Alpha: QA #152 wszystkie 5 jobów PASS: https://github.com/michalnicki/protokul_zero/actions/runs/49809692993; build #2 PASS https://github.com/michalnicki/protokul_zero/actions/runs/49810661498; prywatny test lokalny (poza repo): dwie wygrywające ścieżki, dwa niepowodzenia, replay, dynamiczne posty, prywatny HTTP, dokument JPEG z autoryzacją i launcher/SQLite PASS na Linuxie. Chromium lokalny blokada administratora, Windows i ślepa rozgrywka niepotwierdzone. #153 aktualny odczyt 4/5 PASS, jeden job w toku: https://github.com/michalnicki/protokul_zero/actions/runs/49810660961.
