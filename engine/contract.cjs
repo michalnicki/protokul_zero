@@ -9,6 +9,7 @@ const F=Object.freeze({
  'npc.ask':['npc','question'],'npc.confront':['npc','evidence'],
  'hypothesis.create':['key','title','text','evidence'],'hypothesis.update':['key','version','status','text','evidence'],
  'evidence.follow_up':['key'],
+ 'evidence.compare':['source','kind','target'],
  'legal.request':['key','kind','target','reason','evidence'],'legal.execute':['key'],'legal.violate_training':['key','confirm'],
  'procedure.submit':['key','kind','target','reason','evidence'],'procedure.reconsider':['key','reason','evidence'],
  'procedure.execute':['key'],'procedure.override':['key','reason','confirm'],'procedure.release':['key'],

@@ -6,7 +6,7 @@ const fail=(code)=>{throw Object.assign(Error(code),{code});};
 const check=(v,code='invalid_input')=>{if(!v)fail(code);};
 const id=x=>typeof x==='string'&&/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$/.test(x)&&!['constructor','prototype'].includes(x);
 const text=(x,n=2000)=>typeof x==='string'&&x.trim().length>0&&x.length<=n;
-function validate(p,npcs,evidence){
+function validate(p,npcs,evidence,posts){
  const w=p.world;if(!w)return null;
  check(Number.isSafeInteger(w.seed)&&w.seed>=0,'bad_package');
  check(Array.isArray(w.profiles)&&w.profiles.length<=150,'bad_package');
@@ -17,6 +17,16 @@ function validate(p,npcs,evidence){
  check(Array.isArray(w.relations)&&w.relations.every(r=>own(npcs,r.from)&&own(npcs,r.to)&&r.from!==r.to&&['friend','family','colleague','conflict'].includes(r.kind)),'bad_package');
  check(Array.isArray(w.routines)&&w.routines.every(r=>own(npcs,r.npc)&&Number.isSafeInteger(r.at)&&r.at>=0&&text(r.location,100)),'bad_package');
  check(Array.isArray(w.recovery)&&w.recovery.every(r=>id(r.id)&&own(evidence,r.source)&&own(evidence,r.unlock)&&(r.label===undefined||text(r.label,150))),'bad_package');
+ check(w.authored===undefined||typeof w.authored==='boolean','bad_package');
+ check(w.epoch===undefined||Number.isSafeInteger(w.epoch)&&Math.abs(w.epoch)<8e15,'bad_package');
+ const people=new Set([...seen,...Object.keys(npcs)]);
+ for(const profile of [...w.profiles,...Object.values(npcs).map(x=>x.social).filter(Boolean)]){
+  check((profile.bio===undefined||text(profile.bio,400))&&(profile.area===undefined||text(profile.area,100)),'bad_package');
+ }
+ check(w.links===undefined||Array.isArray(w.links)&&w.links.every(x=>people.has(x.from)&&people.has(x.to)&&x.from!==x.to&&text(x.label,100)),'bad_package');
+ check(w.comparisons===undefined||Array.isArray(w.comparisons)&&w.comparisons.every(x=>
+  own(evidence,x.source)&&own(evidence,x.unlock)&&(x.kind==='evidence'?own(evidence,x.target)&&x.target!==x.source:
+   x.kind==='capture'&&own(posts,x.target)&&(x.version===undefined||Number.isSafeInteger(x.version)&&x.version>0))),'bad_package');
  return structuredClone(w);
 }
 function pick(seed,key,n){return createHash('sha256').update(seed+':'+key).digest().readUInt32BE(0)%n;}
@@ -38,6 +48,7 @@ function generate(s,p,sequence){
 function bootstrap(s,p){
  const w=init(s,p);if(!w)return;
  // Synthetic load fixture, not authored campaign content.
+ if(p.world.authored)return;
  const initial=p.world.initialPosts??0;
  check(Number.isSafeInteger(initial)&&initial>=0&&initial<=1500,'bad_package');
  for(let i=0;i<initial;i++)generate(s,p,w.generated++);
@@ -45,7 +56,7 @@ function bootstrap(s,p){
 function advance(s,p){
  const w=init(s,p);if(!w)return;
  for(const r of p.world.routines.filter(x=>x.at===s.minute))if(s.npcStatus[r.npc]!=='unavailable')w.locations[r.npc]=r.location;
- if(s.minute>0&&s.minute%5===0)generate(s,p,w.generated++);
+ if(!p.world.authored&&s.minute>0&&s.minute%5===0)generate(s,p,w.generated++);
  // Simulated pressure changes cooperation only when the scenario defines a conflict.
  // No random changes to facts or critical evidence.
  const measures=s.procedure?.measures||{};
@@ -59,6 +70,17 @@ function advance(s,p){
 function apply(s,p,actor,c){
  const w=init(s,p);if(!w)return false;
  switch(c.type){
+ case 'evidence.compare':{
+  check(id(c.source)&&s.revealed.includes(c.source)&&id(c.target),'invalid_evidence');
+  const capture=c.kind==='capture'&&own(s.captures,c.target)?s.captures[c.target]:null;
+  if(c.kind==='capture')check(capture&&(capture.owner===actor||capture.visibility==='team'),'not_found');
+  else check(c.kind==='evidence'&&s.revealed.includes(c.target)&&c.source!==c.target,'invalid_evidence');
+  const rule=p.world.comparisons?.find(r=>r.kind===c.kind&&(capture?
+   r.source===c.source&&r.target===capture.source&&(!r.version||capture.version===r.version):
+   r.source===c.source&&r.target===c.target||r.target===c.source&&r.source===c.target));
+  if(rule&&!s.revealed.includes(rule.unlock))s.revealed.push(rule.unlock);
+  w.observations.push({actor,source:c.source,kind:c.kind,target:c.target,result:rule?.unlock??null});
+  return true;}
  case 'hypothesis.create':
   check(id(c.key)&&!own(w.hypotheses,c.key),'duplicate_id');check(text(c.title,150)&&text(c.text)&&Array.isArray(c.evidence)&&c.evidence.every(x=>s.revealed.includes(x)),'invalid_input');
   w.hypotheses[c.key]={id:c.key,author:actor,title:c.title,text:c.text,evidence:[...new Set(c.evidence)],status:'open',version:1};return true;
@@ -72,12 +94,15 @@ function apply(s,p,actor,c){
   check(own(p.npcs,c.npc)&&s.npcStatus[c.npc]!=='unavailable','unavailable');check(s.revealed.includes(c.evidence),'invalid_evidence');
   const reply=(p.npcs[c.npc].confrontations||[]).find(x=>x.evidence===c.evidence);
   if(reply?.unlock&&!s.revealed.includes(reply.unlock))s.revealed.push(reply.unlock);
-  s.conversations.push({npc:c.npc,actor,minute:s.minute,question:'Konfrontacja z materiałem '+c.evidence,answer:reply?p.facts[reply.fact].text:'Nie mam nic do dodania w sprawie tego materiału.'});return true;}
+  s.conversations.push({npc:c.npc,actor,minute:s.minute,question:'Okazano materiał „'+p.evidence[c.evidence].title+'”',answer:reply?p.facts[reply.fact].text:'Nie mam nic do dodania w sprawie tego materiału.'});return true;}
  default:return false;
  }
 }
-function project(s,p){
+function project(s,p,actor){
  const w=s.world;if(!w||!p.world)return null;
- return {profiles:p.world.profiles.map(x=>({id:x.id,name:x.name})),hypotheses:Object.values(w.hypotheses).map(x=>structuredClone(x)),locations:structuredClone(w.locations),cooperation:structuredClone(w.trust),followUps:p.world.recovery.filter(x=>s.revealed.includes(x.source)&&!w.recovered.includes(x.id)).map(x=>({id:x.id,source:x.source,label:x.label}))};
+ return {profiles:[...p.world.profiles,...Object.values(p.npcs).map(x=>({id:x.id,name:x.name,bio:x.social?.bio||x.role,area:x.social?.area,topics:[]}))].map(({id,name,bio,area,topics})=>({id,name,bio,area,topics:[...topics]})).filter(x=>!Object.hasOwn(p.npcs,x.id)||p.world.authored),
+  epoch:p.world.epoch,links:(p.world.links||[]).map(({from,to,label})=>({from,to,label})),
+  observations:w.observations.filter(x=>x.actor===actor).map(x=>structuredClone(x)),
+  hypotheses:Object.values(w.hypotheses).map(x=>structuredClone(x)),locations:structuredClone(w.locations),cooperation:structuredClone(w.trust),followUps:p.world.recovery.filter(x=>s.revealed.includes(x.source)&&!w.recovered.includes(x.id)).map(x=>({id:x.id,source:x.source,label:x.label}))};
 }
 module.exports={validate,bootstrap,advance,apply,project};

@@ -46,7 +46,8 @@ export async function capturePNG(capture,{name='Archiwum materiałów'}={}){
   const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');
   canvas.width=1000;ctx.font='25px system-ui';
   const lines=[];
-  for(const para of capture.text.split('\n')){
+  const transcript=[capture.text,...(capture.comments||[]).map(c=>(c.name||c.author)+' · '+(c.date||c.at)+' — '+c.text)];
+  for(const para of transcript.join('\n').split('\n')){
     let line='';
     for(const word of para.split(/\s+/)){
       if(ctx.measureText(line+' '+word).width>850&&line){lines.push(line);line='';}
@@ -59,7 +60,7 @@ export async function capturePNG(capture,{name='Archiwum materiałów'}={}){
   ctx.fillStyle='#18201f';ctx.fillRect(0,0,canvas.width,canvas.height);
   ctx.fillStyle='#f0e8d7';ctx.font='bold 30px system-ui';ctx.fillText(name,55,60);
   ctx.font='20px system-ui';ctx.fillText('Źródło: '+capture.source+' • wersja '+capture.version,55,112);
-  ctx.fillText('Utrwalono: minuta sesji '+capture.at+' • autor '+capture.author,55,147);
+  ctx.fillText('Utrwalono: minuta sesji '+capture.at+' • '+(capture.name||capture.author)+' • '+(capture.date||''),55,147,890);
   ctx.font='25px system-ui';lines.forEach((line,i)=>ctx.fillText(line,55,200+i*40));
   return new Promise((resolve,reject)=>canvas.toBlob(blob=>blob?resolve(blob):reject(Error('png_failed')),'image/png'));
 }

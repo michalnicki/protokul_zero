@@ -98,7 +98,8 @@ function start({dir,packageData,host='127.0.0.1',port=0,autoClock=true,minuteMs=
         const words=norm(q).trim().split(/\s+/).filter(Boolean),kind=u.searchParams.get('kind')||'posts';
         if(!['posts','evidence'].includes(kind))err('invalid_input');
         const profiles=new Map([...(projection.world?.profiles||[]),...projection.npcs].map(x=>[x.id,x.name]));
-        const found=projection[kind].filter(x=>words.every(w=>norm([x.id,x.title,x.text,x.author,profiles.get(x.author)].filter(Boolean).join(' ')).includes(w)));
+        const found=projection[kind].filter(x=>words.every(w=>norm([x.id,x.title,x.text,x.author,profiles.get(x.author),
+          ...(x.comments||[]).flatMap(c=>[c.text,profiles.get(c.author)])].filter(Boolean).join(' ')).includes(w)));
         return send(res,200,{revision:projection.revision,total:found.length,offset,items:found.slice(offset,offset+limit)});
       }
       if(op==='commands'&&method==='POST'){
