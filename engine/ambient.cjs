@@ -38,10 +38,10 @@ function expand(raw,catalog){
  let added=0;
  for(const row of catalog.rows){
   const [id,name,lat,lng,cityName,zone,cat,address]=row;
-  if(!/^osm_[nwr]\d+$/.test(id)||ids.has(id)||names.has(name.toLowerCase())||!Number.isFinite(lat)||!Number.isFinite(lng)||lat<54.1||lat>54.8||lng<18||lng>19.2)continue;
-  const outdoor=['Park','Ogród','Rekreacja','Punkt widokowy','Marina','Dworzec','Przystanek','Transport'].includes(cat);
+  if(!/^(?:osm_[nwr]\d+|gtfs_[gw]_\d+|district_\d+)$/.test(id)||ids.has(id)||names.has(name.toLowerCase())||!Number.isFinite(lat)||!Number.isFinite(lng)||lat<54.1||lat>54.8||lng<18||lng>19.2)continue;
+  const outdoor=['Park','Ogród','Rekreacja','Punkt widokowy','Marina','Dworzec','Przystanek','Transport','Dzielnica'].includes(cat);
   city.places.push({id,name,lat,lng,city:cityName,address:address||zone,tag:cat,space:'public',open:outdoor?0:8,close:outdoor?24:21,
-   description:cat+' · '+zone+'. Można rozejrzeć się po okolicy i porozmawiać z napotkanymi mieszkańcami.',items:[],ambient:true,outside:outdoor?'b4':'b3',inside:outdoor?'b4':'i1'});
+   description:cat+' · '+zone+(cat==='Dzielnica'?'. Punkt reprezentatywny dzielnicy, nie konkretny adres.':'.')+' Można rozejrzeć się po okolicy i porozmawiać z napotkanymi mieszkańcami.',items:[],ambient:true,outside:outdoor?'b4':'b3',inside:outdoor?'b4':'i1'});
   ids.add(id);added++;
  }
  city.ambientEnabled=true;

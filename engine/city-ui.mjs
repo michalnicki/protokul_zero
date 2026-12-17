@@ -92,7 +92,7 @@ export function createCity({app,s,engine,act,go,render,tab,tools,stamp,legal,com
    '<select id="layer" aria-label="Warstwa"><option value="">Wszystkie miejsca</option><option value="@">Kamery archiwum</option><option value="live">Gdynia • TRISTAR</option>'+
    [...new Set(city().places.map(a=>a.tag))].sort().map(k=>'<option>'+esc(k)+'</option>').join('')+'</select>'+
    '<details><summary>Adres spoza katalogu</summary><p>Zapytanie o ulicę i numer trafi do GUGiK. Nie wpisuj danych sprawy.</p><select id="town"><option>Gdańsk</option><option>Sopot</option><option>Gdynia</option><option>Rumia</option><option>Reda</option><option>Kowale</option><option>Kosakowo</option><option>Pruszcz Gdański</option></select><input id="street" placeholder="Ulica i numer">'+action('geocode','','Szukaj w GUGiK')+'<div id="geo-results"></div></details>'+
-   '<div id="public-view"></div><div id="destination"></div><div id="waypoints"></div></aside><div class="world-map">'+tools.map()+'</div></section>';
+   '<div id="public-view"></div><div id="destination"></div><div id="waypoints"></div></aside><div class="world-map">'+tools.map()+'<small class="catalog-credit">Katalog archiwalny: <a href="https://ckan.multimediagdansk.pl/dataset/tristar" target="_blank" rel="noopener noreferrer">ZTM Gdańsk (CC BY)</a> · <a href="https://mkuran.pl/gtfs/" target="_blank" rel="noopener noreferrer">MZK Wejherowo (GTFS, CC0)</a> · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap (ODbL)</a>. Przystanki nie oznaczają aktualnego rozkładu; punkty dzielnic są orientacyjne.</small></div></section>';
  }
  let liveMap,refreshPlaces,requestRoute;
  function mountMap(map){

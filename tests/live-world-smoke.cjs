@@ -15,3 +15,5 @@ const neutral=structuredClone(require('../engine/neutral-case-v2.cjs'));neutral.
 const p2=core.validatePackage(neutral);let t=core.createState(p2,'owner');t=core.command(t,p2,'owner',{id:'go',type:'clock.resume'});t=core.tick(t,p2,5);
 assert(!t.revealed.includes('doc_b'));assert(core.project(t,p2,'owner').worldNotices.some(n=>n.text==='Zdarzenie powstrzymane.'));
 console.log('PASS neutral ambient catalog, resident conversations, replay and conditional event.');
+
+const archive=require('../engine/public-pois.json');assert.equal(archive.rows.length,500);const expanded=ambient.expand(raw,archive);assert(expanded.world.city.places.length>=480);assert(expanded.world.city.places.some(x=>x.city==='Gdynia'));assert(expanded.world.city.places.some(x=>x.city==='Sopot'));core.validatePackage(expanded);console.log('PASS offline archive integration, public geography and package validation');
