@@ -2,8 +2,8 @@
 // Versioned wire command contract. Core checks authorization, semantics and references.
 const F=Object.freeze({
  'clock.pause':[], 'clock.resume':[],
- 'city.travel':['place'],'city.wait':['minutes'],'city.inspect':['item'],'city.frame':['clip','frame'],
- 'city.query':['source','collection'],
+ 'city.travel':['place','road'],'city.wait':['minutes'],'city.inspect':['item'],'city.frame':['clip','frame'],
+ 'city.query':['source','collection'],'city.chat':['person','topic'],
  'note.create':['key','text','visibility'],'note.edit':['key','version','text'],'note.share':['key','version'],
  'capture.post':['key','source'],'capture.share':['key'],
  'pin.add':['key','kind','source'],'pin.move':['key','version','x','y'],
@@ -21,7 +21,7 @@ const F=Object.freeze({
  'map.delete':['key','version'],
  'report.submit':['responsible','reason','evidence','motivation','chronology','alternatives']
 });
-const OPTIONAL=new Set(['motivation','chronology','alternatives']);
+const OPTIONAL=new Set(['motivation','chronology','alternatives','road']);
 const fail=code=>{throw Object.assign(Error(code),{code});};
 function validate(c){
  if(!c||typeof c!=='object'||Array.isArray(c)||typeof c.id!=='string'||typeof c.type!=='string')fail('invalid_command');

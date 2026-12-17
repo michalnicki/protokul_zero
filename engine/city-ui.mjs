@@ -7,10 +7,17 @@ export function photo(key,cls=''){
  return '<span class="shot '+cls+'" style="--art:var(--'+name+');--tiles:'+n+';--sx:'+v%n*100/(n-1)+'%;--sy:'+Math.floor(v/n)*100/(n-1)+'%" aria-hidden="true"></span>';
 }
 const action=(type,key,label)=>'<button type="button" data-city="'+type+'" data-id="'+esc(key)+'">'+esc(label)+'</button>';
+const scenePhoto=(a,room,cls)=>{
+ if(a?.photoReady)return '<span class="location-specific '+cls+'" data-location-photo="'+esc(a.id)+'" data-view="'+(room?'inside':'outside')+'"></span>';
+ const mall=/galeri[aeęi]|centrum handlowe|shopping|mall/i.test((a?.name||'')+' '+(a?.tag||''));
+ if(mall||a?.ambient)return '<div class="scene-unavailable '+cls+'"><span>'+esc(a?.name||'Lokalizacja')+'</span><small>'+esc(mall?'Centrum handlowe':'Widok miejsca')+' · brak dopasowanej fotografii</small></div>';
+ return photo(room?a.inside:a.outside,cls);
+};
 const jump=(id,label)=>'<button type="button" data-go="'+id+'">'+esc(label)+'</button>';
 const fold=t=>t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ł/g,'l');
 const spaces={base:['Pokój zespołu','desk'],monitor:['Stanowisko operatora','monitor'],archive:['Czytelnia','archive'],lab:['Stół porównawczy','lab'],court:['Sala posiedzeń','law'],prosecution:['Gabinet dyżurnego','law'],custody:['Sala widzeń','camera']};
-const time=h=>String(h).padStart(2,'0')+'.00';
+const time=h=>String(Math.floor(h)).padStart(2,'0')+':'+String(Math.round((h%1)*60)).padStart(2,'0');
+const gameClock=(epoch,minute)=>new Intl.DateTimeFormat('pl-PL',{timeZone:'Europe/Warsaw',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(epoch+minute*60000);
 let sound,hum,enabled=false;
 function play(place,alert=false){
  if(!enabled)return;
@@ -40,13 +47,13 @@ export function createCity({app,s,engine,act,go,render,tab,tools,stamp,legal,com
  const placeName=id=>city().places.find(a=>a.id===id)?.name||'';
  const endpoint=op=>engine.route('city/'+op);
  const api=op=>engine.request('GET',endpoint(op));
- let active='',clipId='',frame=0,person='',timer,roomId='',loaded={},traveling=false,previous='',lastNotice='',key='',unread=0;
+ let active='',clipId='',frame=0,person='',timer,roomId='',loaded={},traveling=false,previous='',lastNotice='',key='',unread=0,noticeUntil=0,routeQuote=null,quoteSeq=0;
  function clear(){
   for(const [name,url] of Object.entries(loaded)){
    if(url)URL.revokeObjectURL(url);
    app.style.removeProperty('--'+name);
   }
-  loaded={};roomId='';person=clipId=lastNotice=previous=key=active='';frame=unread=0;
+  loaded={};roomId='';person=clipId=lastNotice=previous=key=active='';frame=unread=noticeUntil=0;routeQuote=null;quoteSeq++;
   clearInterval(timer);hum?.stop();hum=null;
  }
  async function load(name){
@@ -62,24 +69,26 @@ export function createCity({app,s,engine,act,go,render,tab,tools,stamp,legal,com
   }catch{if(session===engine.session){delete loaded[name];const el=document.querySelector('#status');if(el)el.textContent='Nie wczytano fotografii. Odśwież widok.';}}
  }
  const notices=()=>[
+  ...(s().worldNotices||[]).map(x=>[x.minute,x.text]),
   ...s().posts.filter(x=>x.at>0).map(x=>[x.at,profileName(x.author)+' · nowa publikacja']),
   ...s().evidence.map(x=>[city().acquired[x.id]?.at||0,'Akta · '+x.title]).filter(x=>x[0]>0),
   ...(s().procedure?.notices||[]).map(x=>[x.at,'Sekretariat · '+({approved:'zgoda',denied:'odmowa'}[x.state]||'zmiana stanu czynności')])
  ].sort((a,b)=>b[0]-a[0]);
  function notify(){
   const rows=notices(),next=JSON.stringify(rows[0]||[]);
-  if(previous&&next!==previous){unread++;lastNotice=rows[0]?.[1]||'';play(null,true);}
+  if(previous&&next!==previous){unread++;lastNotice=rows[0]?.[1]||'';noticeUntil=Date.now()+7000;play(null,true);}
   previous=next;
   const b=document.querySelector('[data-city="messages"]');if(b)b.textContent='Telefon'+(unread?' • '+unread:'');
-  const box=document.querySelector('#incoming');if(box&&unread&&box.textContent!==lastNotice){box.textContent=lastNotice;box.hidden=false;setTimeout(()=>box.hidden=true,5500);}
+  const box=document.querySelector('#incoming');if(box){box.hidden=!(unread&&Date.now()<noticeUntil);if(!box.hidden){box.querySelector('span').textContent=lastNotice;const until=noticeUntil;setTimeout(()=>{if(noticeUntil===until&&box.isConnected)box.hidden=true;},Math.max(0,until-Date.now()));}}
+  const clock=document.querySelector('#game-time');if(clock)clock.textContent=gameClock(s().world.epoch,s().minute);
  }
  function header(){
   const loc=current();
-  return '<header class="city-bar"><div><strong>'+esc(loc.name)+'</strong><span id="session-info">'+esc(stamp(s().minute))+'</span></div><nav>'+
-   jump('map','Mapa')+jump('site','Na miejscu')+jump('docs','Akta')+jump('web','Fala')+jump('board','Notatki')+jump('pins','Tablica')+
+  return '<header class="city-bar"><div class="hud-location"><strong>'+esc(loc.name)+'</strong><span id="session-info">'+esc(stamp(s().minute))+'</span></div><div class="hud-clock"><time id="game-time">'+esc(gameClock(s().world.epoch,s().minute))+'</time><small>CZAS ŚWIATA</small></div><nav>'+
+   jump('map','Mapa')+jump('site','Na miejscu')+jump('docs','Akta')+jump('web','Fala')+jump('board','Notatki')+(loc.space==='base'&&loc.available?jump('pins','Tablica'):'')+
    action('messages','','Telefon')+action('sound','',enabled?'Dźwięk ✓':'Dźwięk')+
    (s().host&&!s().finished?'<button id="clock">'+(s().paused?'Wznów czas':'Pauza')+'</button>':'')+
-   '<button id="refresh-view">Odśwież</button><button id="leave">Menu</button></nav></header><aside id="incoming" hidden></aside>';
+   '<button id="refresh-view">Odśwież</button><button id="leave">Menu</button></nav></header><aside id="incoming" role="status" aria-live="polite" hidden><button data-city="messages" data-id=""><b>Telefon · nowa wiadomość</b><span></span></button></aside>';
  }
  const wait=()=>'<div class="wait">'+[1,5,30,60,...(s().host?[240]:[])].map(m=>action('wait',m,'+'+m+' min')).join('')+'</div>';
  function map(){
@@ -88,36 +97,39 @@ export function createCity({app,s,engine,act,go,render,tab,tools,stamp,legal,com
    '<input id="city-find" type="search" aria-label="Adres lub miejsce" placeholder="Ulica, adres, miejsce…">'+
    '<select id="layer" aria-label="Warstwa"><option value="">Wszystkie miejsca</option><option value="@">Kamery archiwum</option><option value="live">Gdynia • TRISTAR</option>'+
    [...new Set(city().places.map(a=>a.tag))].sort().map(k=>'<option>'+esc(k)+'</option>').join('')+'</select>'+
-   '<details><summary>Adres spoza katalogu</summary><p>Zapytanie o ulicę i numer trafi do GUGiK. Nie wpisuj danych sprawy.</p><select id="town"><option>Gdańsk</option><option>Sopot</option><option>Gdynia</option></select><input id="street" placeholder="Ulica i numer">'+action('geocode','','Szukaj w GUGiK')+'<div id="geo-results"></div></details>'+
-   '<div id="public-view"></div><div id="destination"></div><div id="waypoints"></div></aside><div class="world-map">'+tools.map()+'</div></section>';
+   '<details><summary>Adres spoza katalogu</summary><p>Zapytanie o ulicę i numer trafi do GUGiK. Nie wpisuj danych sprawy.</p><select id="town"><option>Gdańsk</option><option>Sopot</option><option>Gdynia</option><option>Rumia</option><option>Reda</option><option>Kowale</option><option>Kosakowo</option><option>Pruszcz Gdański</option></select><input id="street" placeholder="Ulica i numer">'+action('geocode','','Szukaj w GUGiK')+'<div id="geo-results"></div></details>'+
+   '<div id="public-view"></div><div id="destination"></div><div id="waypoints"></div></aside><div class="world-map">'+tools.map()+'<small class="catalog-credit">Katalog archiwalny: <a href="https://ckan.multimediagdansk.pl/dataset/tristar" target="_blank" rel="noopener noreferrer">ZTM Gdańsk (CC BY)</a> · <a href="https://mkuran.pl/gtfs/" target="_blank" rel="noopener noreferrer">MZK Wejherowo (GTFS, CC0)</a> · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap (ODbL)</a>. Przystanki nie oznaczają aktualnego rozkładu; punkty dzielnic są orientacyjne.</small></div></section>';
  }
- let liveMap,refreshPlaces;
+ let liveMap,refreshPlaces,requestRoute;
  function mountMap(map){
   liveMap=map;
   const L=globalThis.L,group=L.layerGroup().addTo(map),route=L.layerGroup().addTo(map),traffic=L.layerGroup().addTo(map);
   const input=document.querySelector('#city-find'),layer=document.querySelector('#layer');
   const choose=(id,focus=true)=>{
-   const a=city().places.find(x=>x.id===id);if(!a)return;active=id;route.clearLayers();
+   const a=city().places.find(x=>x.id===id);if(!a)return;const changed=active!==id||(routeQuote&&routeQuote.from!==city().here);active=id;route.clearLayers();if(changed){routeQuote=null;quoteSeq++;}
    if(focus)map.flyTo([a.lat,a.lng],Math.max(map.getZoom(),15),{duration:.42});
-   if(a.travel)L.polyline([[current().lat,current().lng],[a.lat,a.lng]],{color:'#105c88',dashArray:'3 9',weight:4,interactive:false}).addTo(route);
-   document.querySelector('#destination').innerHTML=photo(a.outside,'preview')+'<small>'+esc(a.city)+' · '+(a.available?'czynne':'zamknięte')+' · '+time(a.open)+'–'+time(a.close)+'</small><h3>'+esc(a.name)+'</h3><div>'+esc(a.address)+'</div>'+
-    (a.travel?action('travel',id,'Jedź · '+a.travel+' min'):jump('site','Rozejrzyj się'))+
+   if(a.travel){const points=routeQuote?.geometry||[[current().lat,current().lng],[a.lat,a.lng]];L.polyline(points,{color:'#105c88',dashArray:routeQuote?.geometry?null:'3 9',weight:4,interactive:false}).addTo(route);}
+   if(routeQuote?.source==='osrm'&&routeQuote.seconds){routeQuote.minutes=Math.max(3,Math.ceil(3+routeQuote.seconds/60*a.trip.factor));}
+   document.querySelector('#destination').innerHTML=scenePhoto(a,false,'preview')+'<small>'+esc(a.city)+' · '+(a.available?'czynne':'zamknięte')+' · '+time(a.open)+'–'+time(a.close)+'</small><h3>'+esc(a.name)+'</h3><div>'+esc(a.address)+'</div>'+
+    (a.travel?'<div id="travel-details"><b>'+((routeQuote?.minutes)||a.travel)+' min · '+((routeQuote?.km)??a.trip?.km??'—')+' km</b><small>'+esc(routeQuote?.source==='osrm'?'OSRM · © OpenStreetMap · ruch symulowany':'Szacunek · ruch symulowany')+' · przyjazd '+esc(gameClock(s().world.epoch,s().minute+((routeQuote?.minutes)||a.travel)))+'</small></div>'+action('travel',id,'Jedź · '+((routeQuote?.minutes)||a.travel)+' min')+action('route',id,'Wyznacz trasę drogową')+'<small>OSRM otrzyma współrzędne wybranych miejsc gry.</small>':jump('site','Rozejrzyj się'))+
     (city().clips.some(x=>x.place===a.id)?'<small>Kamera • '+(current().space==='monitor'?action('clip',a.id,'Pokaż zapis'):'archiwum w centrali')+'</small>':'');
+   loadLocationPhotos();
   };
   function draw(){
    group.clearLayers();
    const words=fold(input.value).trim().split(/\s+/);
    const spots=city().places.filter(a=>(!layer.value||layer.value===a.tag||layer.value==='@'&&city().clips.some(x=>x.place===a.id))&&words.every(w=>fold([a.name,a.city,a.address,a.tag].join(' ')).includes(w)));
-   document.querySelector('#waypoints').innerHTML=spots.map(a=>action('choose',a.id,a.city+'  /  '+a.name)).join('')||'<p>Brak w katalogu miejsc.</p>';
+   document.querySelector('#waypoints').innerHTML='<small>'+spots.length+' miejsc'+(spots.length>70?' · zawęź wyszukiwanie, aby zobaczyć więcej':'')+'</small>'+(spots.slice(0,70).map(a=>action('choose',a.id,a.city+'  /  '+a.name)).join('')||'<p>Brak w katalogu miejsc.</p>');
    for(const a of spots.some(x=>x.id===city().here)?spots:[...spots,current()]){
     const mine=a.id===city().here,players=city().positions.filter(x=>x.place===a.id).length;
+    if(a.ambient&&!mine&&!players&&map.getZoom()<14){L.circleMarker([a.lat,a.lng],{radius:4,color:'#fff',weight:1,fillColor:'#265c69',fillOpacity:.9}).addTo(group).bindTooltip(esc(a.name)).on('click',()=>choose(a.id));continue;}
     const mark=mine?'●':layer.value==='@'?'◉':players?String(players):a.tag[0];
     const icon=L.divIcon({className:'place-pin'+(mine?' mine':players?' team':''),html:'<span>'+esc(mark)+'</span>',iconSize:[28,28],iconAnchor:[14,24]});
     L.marker([a.lat,a.lng],{icon,title:a.name,zIndexOffset:mine?550:20,riseOnHover:true}).addTo(group)
      .bindTooltip(esc(a.name)+(players?' · zespół '+players:''),{direction:'top',offset:[0,-22]}).on('click',()=>choose(a.id));
    }
   }
-  input.oninput=draw;
+  input.oninput=draw;map.on('zoomend',draw);
   const panel=document.querySelector('#public-view');
   layer.onchange=async()=>{
    draw();traffic.clearLayers();panel.replaceChildren();
@@ -142,34 +154,36 @@ export function createCity({app,s,engine,act,go,render,tab,tools,stamp,legal,com
    }catch{panel.textContent='Katalog operatora niedostępny.';}
   };
   document.querySelector('#waypoints').onclick=e=>{const b=e.target.closest('button');if(b)choose(b.dataset.id);};
+  requestRoute=async id=>{const seq=++quoteSeq,from=city().here;const el=document.querySelector('#travel-details');if(el)el.textContent='Wyznaczanie trasy…';try{const q=await api('route?place='+encodeURIComponent(id));if(seq!==quoteSeq||from!==city().here||id!==active)return;routeQuote=q;choose(id,false);}catch{if(seq===quoteSeq&&id===active)choose(id,false);}};
   refreshPlaces=()=>{draw();choose(city().places.some(a=>a.id===active)?active:city().here,false);};
   refreshPlaces();
  }
  function stage(room){
   const a=current(),target=spaces[a.space],h=city().hour;
   const people=s().npcs.filter(n=>city().people[n.id].local&&city().people[n.id].allowed);
+  const residents=city().residents||[];
   const last=[...city().findings].reverse().find(x=>x.place===a.id);
   const hotspots=room&&a.available?a.items.map(i=>'<button class="hot" data-city="inspect" data-id="'+esc(i.id)+'" style="left:'+Number(i.x)+'%;top:'+Number(i.y)+'%">'+esc(i.label)+'</button>').join(''):'';
-  return '<section class="visit '+(h<6||h>=20?'night':h<8||h>=17?'dusk':'day')+'"><div class="perspective">'+photo(room?a.inside:a.outside,'panorama')+hotspots+
-  (!room&&a.available?'<button class="hot door" data-go="room">Wejdź</button>':'')+'</div><aside><small>'+esc(a.city+' • '+a.address)+'</small><h1>'+esc(a.name)+'</h1><p>'+esc(a.description)+'</p><p>'+time(a.open)+'–'+time(a.close)+' · '+(a.available?'czynne':'zamknięte')+'</p>'+
-  (room&&a.available?(target?jump(...target.slice().reverse()):'')+(a.space==='base'?jump('camera','Pokój przesłuchań')+jump('report','Raport końcowy'):'')+
-  people.map(n=>action('talk',n.id,n.name)).join('')+(last?record(last.label,last.text):'')+jump('site','Wyjdź'):
-  a.available?jump('room','Wejdź do środka'):'')+wait()+'<small>Godziny w świecie gry · rekonstrukcja</small></aside></section>';
+  return '<section class="visit '+(h<6||h>=20?'night':h<8||h>=17?'dusk':'day')+'"><div class="perspective">'+scenePhoto(a,room,'panorama')+hotspots+
+  (!room&&a.available?'<button class="hot door" data-go="room">Wejdź</button>':'')+'</div><aside><small>'+esc(a.city+' • '+a.address)+'</small><h1>'+esc(a.name)+'</h1><p>'+esc(a.description)+'</p>'+(a.ambient?'<small>Widok poglądowy miejsca · godziny symulowane</small>':'')+'<p>'+time(a.open)+'–'+time(a.close)+' · '+(a.available?'czynne':'zamknięte')+'</p>'+
+  (room&&a.available?(target?jump(...target.slice().reverse()):'')+(a.space==='base'?jump('camera','Pokój przesłuchań')+jump('pins','Tablica śledcza')+jump('report','Raport końcowy'):'')+
+  people.map(n=>action('talk',n.id,n.name)).join('')+residents.map(r=>'<details class="local-resident"><summary>'+esc(r.name)+'</summary><small>'+esc(r.interest)+'</small>'+action('chat',r.id+'|intro','Przywitaj się')+action('chat',r.id+'|area','Zapytaj o okolicę')+action('chat',r.id+'|observe','Zapytaj o obserwacje')+'</details>').join('')+(last?record(last.label,last.text):'')+jump('site','Wyjdź'):
+  a.available?jump('room','Wejdź do środka'):'')+wait()+'<small>Godziny otwarcia</small></aside></section>';
  }
  function interview(){
   const list=s().npcs.filter(x=>city().people[x.id].allowed);
   const n=list.find(x=>x.id===person)||list[0];person=n?.id||'';
   const recent=s().conversations.filter(x=>x.npc===person).reverse();
   return '<section class="conversation"><aside>'+photo(current().space==='custody'?'i2':current().space==='base'?'r0':current().inside,'setting')+
-   '<div class="contacts">'+s().npcs.map(x=>{
-    const a=city().people[x.id];return a.allowed?action('talk',x.id,x.name):'<small>'+esc(x.name)+' · '+(a.held?'areszt':time(a.from)+'–'+time(a.to))+'</small>';
-   }).join('')+'</div></aside><article>'+(n?
-   '<div class="witness">'+photo(city().people[n.id].face,'portrait')+'<div><small>'+esc(n.role)+'</small><h2>'+esc(n.name)+'</h2>'+esc(recent[0]?.tone||'Początek rozmowy')+'</div></div>'+
-   (recent.length?record(recent[0].question,recent[0].answer):'')+
+   '<div class="contacts">'+list.map(x=>action('talk',x.id,x.name)).join('')+'</div></aside><article>'+(n?
+   '<div class="witness">'+photo(city().people[n.id].face,'portrait')+'<div><small>'+esc(city().people[n.id].context||'Rozmówca')+'</small><h2>'+esc(n.name)+'</h2>'+esc(recent[0]?.tone||'Początek rozmowy')+'</div></div>'+
+   '<div class="dialogue-log" aria-live="polite">'+[...recent].reverse().map(x=>'<div class="speech player"><small>Ty</small><p>'+esc(x.question)+'</p></div><div class="speech npc"><small>'+esc(n.name)+'</small><p>'+esc(x.answer)+'</p></div>').join('')+'</div>'+
    form('npc.ask','<input type="hidden" name="npc" value="'+esc(person)+'">'+
-   '<div class="prompts">'+n.topics.map(t=>'<button type="button" data-topic-npc="'+esc(n.id)+'" data-topic="'+esc(t)+'">'+(recent.some(x=>x.question===t)?'✓ ':'')+esc(t)+'</button>').join('')+'</div><textarea name="question" required maxlength="1000" placeholder="Zadaj własne pytanie"></textarea>','Zapytaj')+
-   form('npc.confront','<input type="hidden" name="npc" value="'+esc(person)+'"><select name="evidence">'+s().evidence.map(e=>'<option value="'+esc(e.id)+'">'+esc(e.title)+'</option>').join('')+'</select>','Przedstaw materiał')+
-   '<details><summary>Poprzednie rozmowy</summary>'+recent.map(x=>record(stamp(x.minute)+' · '+placeName(x.place),x.question+'\n'+x.answer)).join('')+'</details>':'<h2>Nikt nie czeka na rozmowę</h2>')+'</article></section>';
+   '<h3>Rozpoczęcie rozmowy</h3><div class="prompts">'+(n.dialogue?.opening||[]).map(o=>'<button type="button" data-topic-npc="'+esc(n.id)+'" data-topic="'+esc(o.question)+'">'+(o.asked?'✓ ':'')+esc(o.question)+'</button>').join('')+'</div>'+
+   (n.dialogue?.ready?'<h3>Dopytaj</h3><div class="prompts">'+n.topics.map(t=>'<button type="button" data-topic-npc="'+esc(n.id)+'" data-topic="'+esc(t)+'">'+(n.dialogue.asked.includes(t)?'✓ ':'')+esc(t)+'</button>').join('')+'</div>':'<small>Zacznij od poznania rozmówcy. Szczegółowe tematy pojawią się w toku rozmowy.</small>')+
+   '<textarea name="question" required maxlength="1000" placeholder="Zadaj własne pytanie"></textarea>','Zapytaj')+
+   '<details><summary>Konfrontacja z materiałem</summary>'+form('npc.confront','<input type="hidden" name="npc" value="'+esc(person)+'"><select name="evidence">'+s().evidence.map(e=>'<option value="'+esc(e.id)+'">'+esc(e.title)+'</option>').join('')+'</select>','Przedstaw materiał')+'</details>'+
+   '<div class="assessment"><small>Twoja ocena · prywatna notatka, nie werdykt silnika</small>'+['Wrócić do rozmowy','Zeznania do weryfikacji','Na razie brak tropu'].map(t=>action('assess',n.id+'|'+t,t)).join('')+'</div>':'<h2>Nikt nie czeka na rozmowę</h2>')+'</article></section>';
  }
  function timeline(){
   const clips=city().clips.filter(c=>c.frames.length);
@@ -201,7 +215,7 @@ export function createCity({app,s,engine,act,go,render,tab,tools,stamp,legal,com
     return '<article data-category="'+esc(e.kind)+'"><div class="file-band">'+(f?photo(f.photo,'thumb'):e.hasAttachment?'<img data-thumb="'+esc(e.id)+'" alt="">':'')+
     '<div><small>'+esc(e.kind)+'</small><h3>'+esc(e.title)+'</h3>'+esc([e.source,e.date].filter(Boolean).join(' · '))+'</div></div><p>'+esc(e.text)+'</p>'+
     '<small>'+esc(a?'Pozyskano '+stamp(a.at)+' · '+(placeName(a.place)||'dyżurka'):'')+'</small>'+
-    '<div class="row">'+(e.hasAttachment?btn('evidence.open',e.id,'Powiększ'):'')+btn('pin.evidence',e.id,'Przypnij')+action('annotate',e.id,'Notatka')+'</div>'+
+    '<div class="row">'+(e.hasAttachment?btn('evidence.open',e.id,'Powiększ'):'')+(current().space==='base'&&current().available?btn('pin.evidence',e.id,'Przypnij'):'')+action('annotate',e.id,'Notatka')+'</div>'+
     s().notes.filter(n=>n.text.startsWith('['+e.title+'] ')).map(n=>'<p class="annotation">'+esc(n.text.slice(e.title.length+3))+'</p>').join('')+'</article>';
    }).join('')+'</div><h3>Stopklatki</h3><div class="evidence-grid">'+city().frames.map(f=>'<article>'+photo(f.photo,'frame')+esc(f.name+' · '+f.time)+'</article>').join('')+'</div>';
  }
@@ -231,9 +245,16 @@ export function createCity({app,s,engine,act,go,render,tab,tools,stamp,legal,com
    (['archive','lab','law','monitor'].includes(t)?photo(current().inside,'banner'):'')+
    (t==='map'?invite():'')+workspace(t)+'</div><div id="status" role="status"></div></section>';
  }
+ async function loadLocationPhotos(){
+  for(const el of document.querySelectorAll('[data-location-photo]:not([data-loaded])')){
+   el.dataset.loaded='1';try{const res=await fetch(endpoint('place-photo?place='+encodeURIComponent(el.dataset.locationPhoto)+'&view='+el.dataset.view),{headers:{Authorization:'Bearer '+engine.session.token},cache:'no-store'});if(!res.ok)throw Error();const blob=await res.blob();if(!el.isConnected)return;const url=URL.createObjectURL(blob),img=new Image();img.alt='Widok lokalizacji';img.onload=img.onerror=()=>URL.revokeObjectURL(url);img.src=url;el.append(img);}catch{if(el.isConnected)el.textContent='Brak dopasowanej fotografii';}
+  }
+ }
  function mount(){
   for(const k of Object.keys(sets))if(k!=='f'||current().space==='monitor'||city().frames.length)load(sets[k][0]);
   notify();
+  loadLocationPhotos();
+  const log=document.querySelector('.dialogue-log');if(log)log.scrollTop=log.scrollHeight;
   if(key!==city().here){key=city().here;play(current());}
   const scrub=document.querySelector('#scrub');if(scrub)scrub.oninput=()=>{clearInterval(timer);showFrame(+scrub.value);};
   const category=document.querySelector('#category');
@@ -267,7 +288,8 @@ export function createCity({app,s,engine,act,go,render,tab,tools,stamp,legal,com
  function teardown(){thumbnails?.disconnect();clearInterval(timer);refreshPlaces=null;}
  function can(t){
   const a=current();
-  if(['map','site','room','board','pins','docs','web','messages'].includes(t))return true;
+  if(t==='pins'||t==='desk')return a.space==='base'&&a.available;
+  if(['map','site','room','board','docs','web','messages'].includes(t))return true;
   if(s().finished&&t==='report')return true;
   if(t==='camera')return a.space==='base'||a.space==='custody'||Object.values(city().people).some(x=>x.local&&x.allowed);
   return a.available&&(spaces[a.space]?.[1]===t||a.space==='base'&&t==='report');
@@ -275,15 +297,18 @@ export function createCity({app,s,engine,act,go,render,tab,tools,stamp,legal,com
  async function click(b){
   const {city:type,id}=b.dataset;
   if(type==='choose')return;
+  if(type==='route')return requestRoute?.(id);
   if(type==='sound'){enabled=!enabled;if(enabled)play(current());else hum?.stop();b.textContent=enabled?'Dźwięk ✓':'Dźwięk';return;}
-  if(type==='messages'){unread=0;return go('messages');}
+  if(type==='messages'){unread=0;noticeUntil=0;const box=document.querySelector('#incoming');if(box)box.hidden=true;return go('messages');}
   if(type==='wait')return act('city.wait',{minutes:Number(id)});
   if(type==='travel'){
    if(traveling)return;traveling=true;
    try{if(await act('city.travel',{place:id},false)){active=id;await go('site');}}finally{traveling=false;}return;
   }
   if(type==='inspect')return act('city.inspect',{item:id});
+  if(type==='chat'){const [person,topic]=id.split('|');return act('city.chat',{person,topic});}
   if(type==='talk'){person=id;if(tab()==='camera')render();else await go('camera');return;}
+  if(type==='assess'){const [npc,label]=id.split('|'),name=s().npcs.find(x=>x.id===npc)?.name;if(name&&label)await act('note.create',{key:crypto.randomUUID(),text:name+' · '+label,visibility:'private'});return;}
   if(type==='annotate'){const text=prompt('Prywatna notatka do materiału');if(text?.trim())await act('note.create',{key:crypto.randomUUID(),text:'['+evidenceName(id)+'] '+text,visibility:'private'});return;}
   if(type==='clip'){
    clipId=city().clips.find(x=>x.place===id)?.id;frame=0;

@@ -1,14 +1,17 @@
 'use strict';
 // Local development adapter. Production deployment is explicitly out of scope.
 const http=require('node:http'), fs=require('node:fs'), path=require('node:path'), crypto=require('node:crypto');
-const core=require('./core.cjs');
+const core=require('./core.cjs'),city=require('./city.cjs'),{createRouter}=require('./routing.cjs');
 const token=()=>crypto.randomBytes(32).toString('hex');
 const hash=t=>crypto.createHash('sha256').update(t).digest('hex');
 const err=(code)=>{throw Object.assign(new Error(code),{code});};
-function start({dir,packageData,mediaDir,host='127.0.0.1',port=0,autoClock=true,minuteMs=60000,leaseMs=30000,storage='json'}){
+function start({dir,packageData,mediaDir,host='127.0.0.1',port=0,autoClock=true,minuteMs=60000,leaseMs=30000,storage='json',roadRouting=process.env.PZ_ROAD_ROUTING!=='0',routeFetcher}){
   if(!dir||!packageData||!['127.0.0.1','::1'].includes(host))throw Error('Local development only');
   if(!Number.isSafeInteger(minuteMs)||minuteMs<100||!Number.isSafeInteger(leaseMs)||leaseMs<100)throw Error('Invalid clock settings');
-  const pkg=core.validatePackage(packageData), rooms=new Map(), presence=new Map();
+  let catalog;try{catalog=require('./public-pois.json');}catch(e){if(e.code!=='MODULE_NOT_FOUND')throw e;}
+  if(packageData?.world?.city&&packageData.briefing)packageData=require('./ambient.cjs').expand(packageData,catalog||{rows:[]});
+  if(mediaDir&&packageData?.world?.city){packageData=structuredClone(packageData);for(const place of packageData.world.city.places){if(/^[a-z0-9_-]{1,60}$/i.test(place.id))place.photoReady=['inside','outside'].every(v=>fs.existsSync(path.join(mediaDir,'locations',place.id+'-'+v+'.jpg')));}}
+  const pkg=core.validatePackage(packageData), rooms=new Map(), presence=new Map(),router=createRouter({enabled:roadRouting,fetcher:routeFetcher});
   fs.mkdirSync(dir,{recursive:true,mode:0o700});
   function validateSave(r,id){
     if(!r||r.id!==id||!/^[a-f0-9]{64}$/.test(id)||r.state?.caseId!==pkg.id||r.state.caseVersion!==pkg.version||r.state.schemaVersion!==1)throw Error('Incompatible save; explicit migration required');
@@ -67,11 +70,26 @@ function start({dir,packageData,mediaDir,host='127.0.0.1',port=0,autoClock=true,
         const r={id,inviteHash:hash(invite),credentials:{[hash(secret)]:actor},state:core.createState(pkg,actor)};
         persist(r);touch(r,actor);return send(res,201,{roomId:id,playerId:actor,token:secret,invite});
       }
-      const cityAsset=/^\/api\/v1\/rooms\/([a-f0-9]{64})\/city\/(address|cameras|image|rooms|baltic|interiors|life|faces|yards|frames)$/.exec(u.pathname);
+      const cityAsset=/^\/api\/v1\/rooms\/([a-f0-9]{64})\/city\/(place-photo|route|address|cameras|image|rooms|baltic|interiors|life|faces|yards|frames)$/.exec(u.pathname);
       if(method==='GET'&&cityAsset){
         const r=rooms.get(cityAsset[1]),op=cityAsset[2];
         if(!r?.state.city)err('not_found');
         const actor=authenticate(req,r);touch(r,actor);
+        if(op==='place-photo'){
+          const place=pkg.world.city.places.find(a=>a.id===u.searchParams.get('place'));
+          const view=u.searchParams.get('view');
+          if(!mediaDir||!place||!city.known(r.state,place)||!['inside','outside'].includes(view)||view==='inside'&&city.current(r.state,pkg,actor).id!==place.id)err('not_found');
+          const file=path.join(mediaDir,'locations',place.id+'-'+view+'.jpg');if(!fs.existsSync(file))err('not_found');
+          res.writeHead(200,{'Content-Type':'image/jpeg','Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'});return fs.createReadStream(file).on('error',()=>res.destroy()).pipe(res);
+        }
+        if(op==='route'){
+          const from=city.current(r.state,pkg,actor),dest=pkg.world.city.places.find(a=>a.id===u.searchParams.get('place'));
+          if(!dest||!city.known(r.state,dest))err('not_found');
+          const road=await router.quote(from,dest);
+          const fresh=rooms.get(r.id);
+          if(city.current(fresh.state,pkg,actor).id!==from.id)err('version_conflict');
+          return send(res,200,{...city.travel(from,dest,fresh.state,pkg,road),from:from.id,place:dest.id,geometry:road?.geometry||null,seconds:road?.seconds||null});
+        }
         if(['address','cameras','image'].includes(op)){
           try{return send(res,200,await require('./public-city.cjs').load(op,u));}
           catch{return send(res,503,{error:'offline'});}
@@ -123,7 +141,18 @@ function start({dir,packageData,mediaDir,host='127.0.0.1',port=0,autoClock=true,
       if(op==='commands'&&method==='POST'){
         const b=await body(req),r=rooms.get(roomId);if(!r)err('not_found');
         const actor=authenticate(req,r);touch(r,actor);
-        const state=core.command(r.state,pkg,actor,b);
+        let command=b;
+        if(b?.type==='city.travel'&&r.state.city){
+          if(Object.hasOwn(b,'road'))err('invalid_command');
+          const old=r.state.processed.find(x=>x.actor===actor&&x.id===b.id);
+          if(old){const prior=JSON.parse(old.payload);if(prior.type==='city.travel'&&prior.place===b.place&&prior.road)command={...b,road:prior.road};}
+          else{
+            const from=city.current(r.state,pkg,actor),dest=pkg.world.city.places.find(a=>a.id===b.place);
+            const road=dest&&city.known(r.state,dest)&&router.get(from,dest);
+            if(road)command={...b,road:{meters:road.meters,seconds:road.seconds}};
+          }
+        }
+        const state=core.command(r.state,pkg,actor,command);
         if(state!==r.state)persist({...r,state});
         return send(res,200,core.project(state,pkg,actor));
       }

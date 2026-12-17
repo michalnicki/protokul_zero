@@ -10,7 +10,7 @@ async function json(url){
 async function load(op,u){
  if(op==='address'){
   const town=u.searchParams.get('town'),street=u.searchParams.get('street');
-  if(!['Gdańsk','Gdynia','Sopot'].includes(town)||!street||street.length>90||!/^[\p{L}\d ./-]+$/u.test(street))return [];
+  if(!['Gdańsk','Gdynia','Sopot','Rumia','Reda','Kowale','Kosakowo','Pruszcz Gdański'].includes(town)||!street||street.length>90||!/^[\p{L}\d ./-]+$/u.test(street))return [];
   const data=await json('https://services.gugik.gov.pl/uug/?request=GetAddress&srid=4326&address='+encodeURIComponent(town+', '+street));
   return Object.values(data.results||{}).filter(x=>x.city===town&&Number(x.accuracy)>=.8)
    .map(x=>({name:[x.street,x.number,x.city].filter(Boolean).join(' '),lat:+x.y,lng:+x.x})).filter(x=>x.lat>=54.1&&x.lat<=54.8&&x.lng>=18&&x.lng<=19.2);
@@ -25,8 +25,8 @@ async function load(op,u){
  const id=Number(u.searchParams.get('id'));
  if(!catalog.some(x=>x.id===id))return [];
  const data=await json(tristar+'camera_image_data?cameraId='+id);
- const shots=Array.isArray(data)?data:Object.values(data||{}).flat();
- return shots.filter(x=>x?.cameraId===id&&/^\/ri\/camera\/images\/\d+$/.test(x.imageUrl))
+ const shots=Array.isArray(data)?data:data?.imageUrl?[data]:Object.values(data||{}).flat();
+ return shots.filter(x=>Number(x?.cameraId)===id&&/^\/ri\/camera\/images\/\d+$/.test(x.imageUrl))
   .map(x=>({image:'https://api.zdiz.gdynia.pl'+x.imageUrl,date:String(x.insertTime)}))
   .sort((a,b)=>b.date.localeCompare(a.date)).slice(0,1);
 }

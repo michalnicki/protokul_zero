@@ -1,0 +1,22 @@
+name: Import public city catalog (no case data)
+on:
+  push:
+    branches: [live-world-04]
+    paths: ['scripts/import-public-pois.py','data/public-city-archive.json','engine/public-pois.json','.github/workflows/import-pois.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  public-pois:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - run: python scripts/import-public-pois.py --check
+      - run: python scripts/import-public-pois.py
+      - run: python scripts/import-public-pois.py --check
+      - uses: actions/upload-artifact@v4
+        with:
+          name: public-pois-archival-baseline
+          path: engine/public-pois.json
+          retention-days: 7

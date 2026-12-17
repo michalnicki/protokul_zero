@@ -1,5 +1,6 @@
 'use strict';
 // A single shared clock, with a separate physical position for every investigator.
+const {estimate,validRoad}=require('./travel.cjs'),ambient=require('./ambient.cjs');
 const check=(v,code='invalid_input')=>{if(!v)throw Object.assign(Error(code),{code});};
 const id=x=>typeof x==='string'&&/^[a-z0-9_-]{1,60}$/i.test(x);
 const fmt=new Intl.DateTimeFormat('en-GB',{hour:'2-digit',minute:'2-digit',timeZone:'Europe/Warsaw'});
@@ -25,16 +26,12 @@ function init(s,p){
 }
 function known(s,a){
  return !a.requires||a.requires.some(k=>s.revealed.includes(k))||
-   a.spoken?.some(x=>s.conversations.some(t=>t.npc===x.npc&&t.question===x.topic))||
+   a.spoken?.some(x=>s.conversations.some(t=>t.npc===x.npc&&(t.topic===x.topic||!t.unmatched&&t.question===x.topic)))||
    a.shared?.some(id=>Object.values(s.captures).some(x=>x.source===id&&x.visibility==='team'));
 }
 function available(a,h){return h>=a.open&&h<a.close;}
 function current(s,p,actor){const c=p.world.city;return c.places.find(a=>a.id===(s.city.at[actor]||c.base));}
-function travel(a,b){
- if(a.id===b.id)return 0;
- const km=Math.hypot((a.lat-b.lat)*111,(a.lng-b.lng)*65);
- return Math.max(2,Math.ceil(2+km*2.35));
-}
+function travel(a,b,s,p,road){return estimate(a,b,p.world.epoch,s.minute,road);}
 function contact(s,p,actor,npc){
  const c=p.world.city,who=c.people[npc],here=current(s,p,actor),h=hour(s,p);
  const held=s.npcStatus[npc]==='unavailable'&&Object.values(s.procedure?.measures||{}).some(m=>m.active&&m.target===npc&&['detain','remand'].includes(m.kind));
@@ -42,7 +39,7 @@ function contact(s,p,actor,npc){
  const local=here.id===(awake?who.work:who.rest);
  const allowed=available(here,h)&&(held?here.space==='custody':s.npcStatus[npc]!=='unavailable'&&
    (here.id===c.base&&awake||local&&h>=7&&h<22));
- return {allowed,held,local,awake,from:who.from,to:who.to,face:who.face};
+ return {allowed,held,local,awake,from:who.from,to:who.to,face:who.face,context:local?(awake?'Na miejscu w godzinach pracy':'Na miejscu poza godzinami pracy'):held?'Rozmowa w areszcie':'Rozmowa w jednostce'};
 }
 function before(s,p,actor,c){
  if(!s.city)return;
@@ -50,7 +47,7 @@ function before(s,p,actor,c){
  if(['npc.ask','npc.confront'].includes(c.type)){
   check(Object.hasOwn(p.npcs,c.npc)&&contact(s,p,actor,c.npc).allowed,'unavailable');
  }
- const where={'procedure.submit':['prosecution','court'],'procedure.reconsider':['prosecution','court'],
+ const where={'pin.add':['base'],'pin.move':['base'],'hypothesis.create':['base'],'hypothesis.update':['base'],'procedure.submit':['prosecution','court'],'procedure.reconsider':['prosecution','court'],
  'procedure.execute':['prosecution','court'],'procedure.override':['prosecution','court'],
  'evidence.follow_up':['archive'],'evidence.compare':['lab'],'report.submit':['base']}[c.type];
  if(where)check(where.includes(here.space)&&available(here,h),'unavailable');
@@ -80,17 +77,24 @@ function apply(s,p,actor,c,advance){
  case 'city.travel':{
   const dest=city.places.find(a=>a.id===c.place);
   check(dest&&known(s,dest),'not_found');
-  const duration=travel(here,dest);
+  check(c.road===undefined||validRoad(c.road),'invalid_input');
+  const duration=travel(here,dest,s,p,c.road).minutes;
   if(duration)advance(duration);
   if(!s.finished&&!s.players[actor].removed){
    s.city.at[actor]=dest.id;
    s.city.visits.push({actor,place:dest.id,at:s.minute,duration});
+   if(city.ambientEnabled&&['public','street'].includes(dest.space)){const visit=s.city.visits.filter(v=>v.actor===actor&&v.place===dest.id).length;const scene=ambient.encounter(dest,s.minute,visit);if(scene)s.city.findings.push({actor,at:s.minute,place:dest.id,item:'ambient',label:'Sytuacja na miejscu',text:scene});}
   }
   return true;
  }
  case 'city.wait':
   check(Number.isSafeInteger(c.minutes)&&c.minutes>=1&&c.minutes<=1440);
   check(c.minutes<=60||actor===s.hostId,'forbidden');advance(c.minutes);return true;
+ case 'city.chat':{
+  const r=ambient.atPlace(here,hour(s,p),s.minute,city.ambientEnabled).find(x=>x.id===c.person);check(r,'unavailable');
+  const text=ambient.answer(r,c.topic);check(text,'invalid_input');
+  s.city.findings.push({actor,at:s.minute,place:here.id,item:'chat',label:r.name,text});return true;
+ }
  case 'city.inspect':{
   const item=here.items.find(x=>x.id===c.item);
   check(item&&available(here,hour(s,p)),'unavailable');
@@ -120,8 +124,8 @@ function after(s,p,actor,c){
  if(c.type==='npc.ask'||c.type==='npc.confront'){
   const talk=s.conversations.at(-1),person=p.world.city.people[c.npc],prior=s.conversations.slice(0,-1).filter(t=>t.npc===c.npc);
   const old=prior.filter(t=>t.question===talk.question);
-  if(talk.answer.startsWith('Nie potrafię odpowiedzieć')||talk.answer.startsWith('Nie mam nic do dodania'))talk.answer=person.refusal;
-  if(old.length&&old[0].answer===talk.answer)talk.answer=person.repeat+' '+talk.answer;
+  // Never substitute an unrelated personality phrase for an unanswered question.
+  // Repetition changes the conversational tone, not the content of testimony.
   talk.place=current(s,p,actor).id;
   talk.tone=c.type==='npc.confront'?person.pressure:old.length?'zniecierpliwienie':prior.length?'skupienie':person.tone;
  }
@@ -136,10 +140,12 @@ function project(s,p,actor){
  const c=p.world.city,here=current(s,p,actor),h=hour(s,p);
  const places=c.places.filter(a=>known(s,a)).map(a=>({
   id:a.id,name:a.name,address:a.address,city:a.city,lat:a.lat,lng:a.lng,space:a.space,
-  tag:a.tag,open:a.open,close:a.close,available:available(a,h),travel:travel(here,a),outside:a.outside
+  tag:a.tag,open:a.open,close:a.close,available:available(a,h),travel:travel(here,a,s,p).minutes,trip:travel(here,a,s,p),outside:a.outside,ambient:!!a.ambient,photoReady:!!a.photoReady
  }));
  const hereNow=available(here,h);
  return {places,here:here.id,hour:h,description:here.description,inside:here.inside,collections:c.collections,
+  residents:hereNow?ambient.atPlace(here,h,s.minute,c.ambientEnabled).map(({id,name,interest})=>({id,name,interest})):[],
+  population:c.ambientEnabled?c.places.filter(x=>['public','street'].includes(x.space)).length*2:0,
   items:hereNow?here.items.map(({id,label,x,y})=>({id,label,x,y})):[],
   visits:structuredClone(s.city.visits),findings:structuredClone(s.city.findings),frames:structuredClone(s.city.frames),
   acquired:structuredClone(s.city.acquired),positions:Object.keys(s.players).filter(k=>!s.players[k].removed).map(k=>({actor:k,place:current(s,p,k).id})),
@@ -147,4 +153,4 @@ function project(s,p,actor){
   clips:c.clips.filter(x=>places.some(a=>a.id===x.place)).map(({id,place,name,date,frames})=>({id,place,name,date,
     frames:here.space==='monitor'&&hereNow?frames.map(({time,photo})=>({time,photo})):[]}))};
 }
-module.exports={validate,init,before,apply,after,project};
+module.exports={validate,init,before,apply,after,project,current,known,travel};

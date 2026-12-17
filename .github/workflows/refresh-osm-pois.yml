@@ -1,0 +1,18 @@
+name: Refresh mixed OSM venues (manual, live network required)
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  refresh-venues:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 9
+    steps:
+      - uses: actions/checkout@v4
+      - run: python -m pip install osmium
+      - run: python scripts/refresh-osm-pois.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mixed-osm-venues
+          path: engine/public-pois.json
+          retention-days: 7

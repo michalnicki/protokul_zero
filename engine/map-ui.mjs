@@ -39,7 +39,8 @@ export function mountMap({state,session,command,onDirty,onReady}){
   l.bindTooltip(esc(f.properties.name),{sticky:true,className:'district-tooltip'});
   l.on('mouseover',()=>l.setStyle({color:'#dce3ed',weight:2,fillOpacity:.26}));l.on('mouseout',()=>districts.resetStyle(l));
   l.on('click',e=>{if(placing){L.DomEvent.stopPropagation(e);setPosition(e.latlng);return;}L.DomEvent.stopPropagation(e);$('map-district-info').innerHTML='<span class="map-kicker">DZIELNICA</span><strong>'+esc(f.properties.name)+'</strong><span>'+esc(f.properties.city)+'</span>';});
- }}).addTo(map);
+ }});
+ if(state.city){$('map-districts').checked=false;}else districts.addTo(map);
  fetch('/districts.json').then(r=>{if(!r.ok)throw Error();return r.json();}).then(g=>{if(disposed)return;districts.addData(g);if(!g.features.length)message('Brak lokalnych granic dzielnic.');}).catch(()=>message('Nie udało się wczytać granic dzielnic.'));
  let expanded=false;
  function expand(v){expanded=v;instance.expanded=v;root.closest('.closeup')?.classList.toggle('map-expanded',v);$('map-expand').setAttribute('aria-pressed',String(v));$('map-expand').textContent=v?'Zwiń':'Rozwiń';requestAnimationFrame(()=>{if(!disposed)map.invalidateSize();});}
