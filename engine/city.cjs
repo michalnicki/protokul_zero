@@ -26,7 +26,7 @@ function init(s,p){
 }
 function known(s,a){
  return !a.requires||a.requires.some(k=>s.revealed.includes(k))||
-   a.spoken?.some(x=>s.conversations.some(t=>t.npc===x.npc&&t.question===x.topic))||
+   a.spoken?.some(x=>s.conversations.some(t=>t.npc===x.npc&&(t.topic===x.topic||!t.unmatched&&t.question===x.topic)))||
    a.shared?.some(id=>Object.values(s.captures).some(x=>x.source===id&&x.visibility==='team'));
 }
 function available(a,h){return h>=a.open&&h<a.close;}
@@ -39,7 +39,7 @@ function contact(s,p,actor,npc){
  const local=here.id===(awake?who.work:who.rest);
  const allowed=available(here,h)&&(held?here.space==='custody':s.npcStatus[npc]!=='unavailable'&&
    (here.id===c.base&&awake||local&&h>=7&&h<22));
- return {allowed,held,local,awake,from:who.from,to:who.to,face:who.face};
+ return {allowed,held,local,awake,from:who.from,to:who.to,face:who.face,context:local?(awake?'Na miejscu w godzinach pracy':'Na miejscu poza godzinami pracy'):held?'Rozmowa w areszcie':'Rozmowa w jednostce'};
 }
 function before(s,p,actor,c){
  if(!s.city)return;
@@ -124,8 +124,8 @@ function after(s,p,actor,c){
  if(c.type==='npc.ask'||c.type==='npc.confront'){
   const talk=s.conversations.at(-1),person=p.world.city.people[c.npc],prior=s.conversations.slice(0,-1).filter(t=>t.npc===c.npc);
   const old=prior.filter(t=>t.question===talk.question);
-  if(talk.answer.startsWith('Nie potrafię odpowiedzieć')||talk.answer.startsWith('Nie mam nic do dodania'))talk.answer=person.refusal;
-  if(old.length&&old[0].answer===talk.answer)talk.answer=person.repeat+' '+talk.answer;
+  // Never substitute an unrelated personality phrase for an unanswered question.
+  // Repetition changes the conversational tone, not the content of testimony.
   talk.place=current(s,p,actor).id;
   talk.tone=c.type==='npc.confront'?person.pressure:old.length?'zniecierpliwienie':prior.length?'skupienie':person.tone;
  }
@@ -140,7 +140,7 @@ function project(s,p,actor){
  const c=p.world.city,here=current(s,p,actor),h=hour(s,p);
  const places=c.places.filter(a=>known(s,a)).map(a=>({
   id:a.id,name:a.name,address:a.address,city:a.city,lat:a.lat,lng:a.lng,space:a.space,
-  tag:a.tag,open:a.open,close:a.close,available:available(a,h),travel:travel(here,a,s,p).minutes,trip:travel(here,a,s,p),outside:a.outside,ambient:!!a.ambient
+  tag:a.tag,open:a.open,close:a.close,available:available(a,h),travel:travel(here,a,s,p).minutes,trip:travel(here,a,s,p),outside:a.outside,ambient:!!a.ambient,photoReady:!!a.photoReady
  }));
  const hereNow=available(here,h);
  return {places,here:here.id,hour:h,description:here.description,inside:here.inside,collections:c.collections,

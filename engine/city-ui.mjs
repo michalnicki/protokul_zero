@@ -7,6 +7,12 @@ export function photo(key,cls=''){
  return '<span class="shot '+cls+'" style="--art:var(--'+name+');--tiles:'+n+';--sx:'+v%n*100/(n-1)+'%;--sy:'+Math.floor(v/n)*100/(n-1)+'%" aria-hidden="true"></span>';
 }
 const action=(type,key,label)=>'<button type="button" data-city="'+type+'" data-id="'+esc(key)+'">'+esc(label)+'</button>';
+const scenePhoto=(a,room,cls)=>{
+ if(a?.photoReady)return '<span class="location-specific '+cls+'" data-location-photo="'+esc(a.id)+'" data-view="'+(room?'inside':'outside')+'"></span>';
+ const mall=/galeri[aeęi]|centrum handlowe|shopping|mall/i.test((a?.name||'')+' '+(a?.tag||''));
+ if(mall||a?.ambient)return '<div class="scene-unavailable '+cls+'"><span>'+esc(a?.name||'Lokalizacja')+'</span><small>'+esc(mall?'Centrum handlowe':'Widok miejsca')+' · brak dopasowanej fotografii</small></div>';
+ return photo(room?a.inside:a.outside,cls);
+};
 const jump=(id,label)=>'<button type="button" data-go="'+id+'">'+esc(label)+'</button>';
 const fold=t=>t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ł/g,'l');
 const spaces={base:['Pokój zespołu','desk'],monitor:['Stanowisko operatora','monitor'],archive:['Czytelnia','archive'],lab:['Stół porównawczy','lab'],court:['Sala posiedzeń','law'],prosecution:['Gabinet dyżurnego','law'],custody:['Sala widzeń','camera']};
@@ -104,9 +110,10 @@ export function createCity({app,s,engine,act,go,render,tab,tools,stamp,legal,com
    if(focus)map.flyTo([a.lat,a.lng],Math.max(map.getZoom(),15),{duration:.42});
    if(a.travel){const points=routeQuote?.geometry||[[current().lat,current().lng],[a.lat,a.lng]];L.polyline(points,{color:'#105c88',dashArray:routeQuote?.geometry?null:'3 9',weight:4,interactive:false}).addTo(route);}
    if(routeQuote?.source==='osrm'&&routeQuote.seconds){routeQuote.minutes=Math.max(3,Math.ceil(3+routeQuote.seconds/60*a.trip.factor));}
-   document.querySelector('#destination').innerHTML=photo(a.outside,'preview')+'<small>'+esc(a.city)+' · '+(a.available?'czynne':'zamknięte')+' · '+time(a.open)+'–'+time(a.close)+'</small><h3>'+esc(a.name)+'</h3><div>'+esc(a.address)+'</div>'+
+   document.querySelector('#destination').innerHTML=scenePhoto(a,false,'preview')+'<small>'+esc(a.city)+' · '+(a.available?'czynne':'zamknięte')+' · '+time(a.open)+'–'+time(a.close)+'</small><h3>'+esc(a.name)+'</h3><div>'+esc(a.address)+'</div>'+
     (a.travel?'<div id="travel-details"><b>'+((routeQuote?.minutes)||a.travel)+' min · '+((routeQuote?.km)??a.trip?.km??'—')+' km</b><small>'+esc(routeQuote?.source==='osrm'?'OSRM · © OpenStreetMap · ruch symulowany':'Szacunek · ruch symulowany')+' · przyjazd '+esc(gameClock(s().world.epoch,s().minute+((routeQuote?.minutes)||a.travel)))+'</small></div>'+action('travel',id,'Jedź · '+((routeQuote?.minutes)||a.travel)+' min')+action('route',id,'Wyznacz trasę drogową')+'<small>OSRM otrzyma współrzędne wybranych miejsc gry.</small>':jump('site','Rozejrzyj się'))+
     (city().clips.some(x=>x.place===a.id)?'<small>Kamera • '+(current().space==='monitor'?action('clip',a.id,'Pokaż zapis'):'archiwum w centrali')+'</small>':'');
+   loadLocationPhotos();
   };
   function draw(){
    group.clearLayers();
@@ -157,7 +164,7 @@ export function createCity({app,s,engine,act,go,render,tab,tools,stamp,legal,com
   const residents=city().residents||[];
   const last=[...city().findings].reverse().find(x=>x.place===a.id);
   const hotspots=room&&a.available?a.items.map(i=>'<button class="hot" data-city="inspect" data-id="'+esc(i.id)+'" style="left:'+Number(i.x)+'%;top:'+Number(i.y)+'%">'+esc(i.label)+'</button>').join(''):'';
-  return '<section class="visit '+(h<6||h>=20?'night':h<8||h>=17?'dusk':'day')+'"><div class="perspective">'+photo(room?a.inside:a.outside,'panorama')+hotspots+
+  return '<section class="visit '+(h<6||h>=20?'night':h<8||h>=17?'dusk':'day')+'"><div class="perspective">'+scenePhoto(a,room,'panorama')+hotspots+
   (!room&&a.available?'<button class="hot door" data-go="room">Wejdź</button>':'')+'</div><aside><small>'+esc(a.city+' • '+a.address)+'</small><h1>'+esc(a.name)+'</h1><p>'+esc(a.description)+'</p>'+(a.ambient?'<small>Widok poglądowy miejsca · godziny symulowane</small>':'')+'<p>'+time(a.open)+'–'+time(a.close)+' · '+(a.available?'czynne':'zamknięte')+'</p>'+
   (room&&a.available?(target?jump(...target.slice().reverse()):'')+(a.space==='base'?jump('camera','Pokój przesłuchań')+jump('pins','Tablica śledcza')+jump('report','Raport końcowy'):'')+
   people.map(n=>action('talk',n.id,n.name)).join('')+residents.map(r=>'<details class="local-resident"><summary>'+esc(r.name)+'</summary><small>'+esc(r.interest)+'</small>'+action('chat',r.id+'|intro','Przywitaj się')+action('chat',r.id+'|area','Zapytaj o okolicę')+action('chat',r.id+'|observe','Zapytaj o obserwacje')+'</details>').join('')+(last?record(last.label,last.text):'')+jump('site','Wyjdź'):
@@ -168,15 +175,15 @@ export function createCity({app,s,engine,act,go,render,tab,tools,stamp,legal,com
   const n=list.find(x=>x.id===person)||list[0];person=n?.id||'';
   const recent=s().conversations.filter(x=>x.npc===person).reverse();
   return '<section class="conversation"><aside>'+photo(current().space==='custody'?'i2':current().space==='base'?'r0':current().inside,'setting')+
-   '<div class="contacts">'+s().npcs.map(x=>{
-    const a=city().people[x.id];return a.allowed?action('talk',x.id,x.name):'<small>'+esc(x.name)+' · '+(a.held?'areszt':time(a.from)+'–'+time(a.to))+'</small>';
-   }).join('')+'</div></aside><article>'+(n?
-   '<div class="witness">'+photo(city().people[n.id].face,'portrait')+'<div><small>'+esc(n.role)+'</small><h2>'+esc(n.name)+'</h2>'+esc(recent[0]?.tone||'Początek rozmowy')+'</div></div>'+
-   (recent.length?record(recent[0].question,recent[0].answer):'')+
+   '<div class="contacts">'+list.map(x=>action('talk',x.id,x.name)).join('')+'</div></aside><article>'+(n?
+   '<div class="witness">'+photo(city().people[n.id].face,'portrait')+'<div><small>'+esc(city().people[n.id].context||'Rozmówca')+'</small><h2>'+esc(n.name)+'</h2>'+esc(recent[0]?.tone||'Początek rozmowy')+'</div></div>'+
+   '<div class="dialogue-log" aria-live="polite">'+[...recent].reverse().map(x=>'<div class="speech player"><small>Ty</small><p>'+esc(x.question)+'</p></div><div class="speech npc"><small>'+esc(n.name)+'</small><p>'+esc(x.answer)+'</p></div>').join('')+'</div>'+
    form('npc.ask','<input type="hidden" name="npc" value="'+esc(person)+'">'+
-   '<div class="prompts">'+n.topics.map(t=>'<button type="button" data-topic-npc="'+esc(n.id)+'" data-topic="'+esc(t)+'">'+(recent.some(x=>x.question===t)?'✓ ':'')+esc(t)+'</button>').join('')+'</div><textarea name="question" required maxlength="1000" placeholder="Zadaj własne pytanie"></textarea>','Zapytaj')+
-   form('npc.confront','<input type="hidden" name="npc" value="'+esc(person)+'"><select name="evidence">'+s().evidence.map(e=>'<option value="'+esc(e.id)+'">'+esc(e.title)+'</option>').join('')+'</select>','Przedstaw materiał')+
-   '<details><summary>Poprzednie rozmowy</summary>'+recent.map(x=>record(stamp(x.minute)+' · '+placeName(x.place),x.question+'\n'+x.answer)).join('')+'</details>':'<h2>Nikt nie czeka na rozmowę</h2>')+'</article></section>';
+   '<h3>Rozpoczęcie rozmowy</h3><div class="prompts">'+(n.dialogue?.opening||[]).map(o=>'<button type="button" data-topic-npc="'+esc(n.id)+'" data-topic="'+esc(o.question)+'">'+(o.asked?'✓ ':'')+esc(o.question)+'</button>').join('')+'</div>'+
+   (n.dialogue?.ready?'<h3>Dopytaj</h3><div class="prompts">'+n.topics.map(t=>'<button type="button" data-topic-npc="'+esc(n.id)+'" data-topic="'+esc(t)+'">'+(n.dialogue.asked.includes(t)?'✓ ':'')+esc(t)+'</button>').join('')+'</div>':'<small>Zacznij od poznania rozmówcy. Szczegółowe tematy pojawią się w toku rozmowy.</small>')+
+   '<textarea name="question" required maxlength="1000" placeholder="Zadaj własne pytanie"></textarea>','Zapytaj')+
+   '<details><summary>Konfrontacja z materiałem</summary>'+form('npc.confront','<input type="hidden" name="npc" value="'+esc(person)+'"><select name="evidence">'+s().evidence.map(e=>'<option value="'+esc(e.id)+'">'+esc(e.title)+'</option>').join('')+'</select>','Przedstaw materiał')+'</details>'+
+   '<div class="assessment"><small>Twoja ocena · prywatna notatka, nie werdykt silnika</small>'+['Wrócić do rozmowy','Zeznania do weryfikacji','Na razie brak tropu'].map(t=>action('assess',n.id+'|'+t,t)).join('')+'</div>':'<h2>Nikt nie czeka na rozmowę</h2>')+'</article></section>';
  }
  function timeline(){
   const clips=city().clips.filter(c=>c.frames.length);
@@ -238,9 +245,16 @@ export function createCity({app,s,engine,act,go,render,tab,tools,stamp,legal,com
    (['archive','lab','law','monitor'].includes(t)?photo(current().inside,'banner'):'')+
    (t==='map'?invite():'')+workspace(t)+'</div><div id="status" role="status"></div></section>';
  }
+ async function loadLocationPhotos(){
+  for(const el of document.querySelectorAll('[data-location-photo]:not([data-loaded])')){
+   el.dataset.loaded='1';try{const res=await fetch(endpoint('place-photo?place='+encodeURIComponent(el.dataset.locationPhoto)+'&view='+el.dataset.view),{headers:{Authorization:'Bearer '+engine.session.token},cache:'no-store'});if(!res.ok)throw Error();const blob=await res.blob();if(!el.isConnected)return;const url=URL.createObjectURL(blob),img=new Image();img.alt='Widok lokalizacji';img.onload=img.onerror=()=>URL.revokeObjectURL(url);img.src=url;el.append(img);}catch{if(el.isConnected)el.textContent='Brak dopasowanej fotografii';}
+  }
+ }
  function mount(){
   for(const k of Object.keys(sets))if(k!=='f'||current().space==='monitor'||city().frames.length)load(sets[k][0]);
   notify();
+  loadLocationPhotos();
+  const log=document.querySelector('.dialogue-log');if(log)log.scrollTop=log.scrollHeight;
   if(key!==city().here){key=city().here;play(current());}
   const scrub=document.querySelector('#scrub');if(scrub)scrub.oninput=()=>{clearInterval(timer);showFrame(+scrub.value);};
   const category=document.querySelector('#category');
@@ -294,6 +308,7 @@ export function createCity({app,s,engine,act,go,render,tab,tools,stamp,legal,com
   if(type==='inspect')return act('city.inspect',{item:id});
   if(type==='chat'){const [person,topic]=id.split('|');return act('city.chat',{person,topic});}
   if(type==='talk'){person=id;if(tab()==='camera')render();else await go('camera');return;}
+  if(type==='assess'){const [npc,label]=id.split('|'),name=s().npcs.find(x=>x.id===npc)?.name;if(name&&label)await act('note.create',{key:crypto.randomUUID(),text:name+' · '+label,visibility:'private'});return;}
   if(type==='annotate'){const text=prompt('Prywatna notatka do materiału');if(text?.trim())await act('note.create',{key:crypto.randomUUID(),text:'['+evidenceName(id)+'] '+text,visibility:'private'});return;}
   if(type==='clip'){
    clipId=city().clips.find(x=>x.place===id)?.id;frame=0;

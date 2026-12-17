@@ -56,6 +56,7 @@ jobs:
       - run: node tests/map-core-smoke.cjs
       - run: node tests/travel-smoke.cjs
       - run: node tests/live-world-smoke.cjs
+      - run: node tests/dialogue-smoke.cjs
       - run: node tests/tunnel-ready.cjs
       - run: node tests/authored-world.cjs
 

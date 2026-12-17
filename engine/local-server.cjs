@@ -10,6 +10,7 @@ function start({dir,packageData,mediaDir,host='127.0.0.1',port=0,autoClock=true,
   if(!Number.isSafeInteger(minuteMs)||minuteMs<100||!Number.isSafeInteger(leaseMs)||leaseMs<100)throw Error('Invalid clock settings');
   let catalog;try{catalog=require('./public-pois.json');}catch(e){if(e.code!=='MODULE_NOT_FOUND')throw e;}
   if(packageData?.world?.city&&packageData.briefing)packageData=require('./ambient.cjs').expand(packageData,catalog||{rows:[]});
+  if(mediaDir&&packageData?.world?.city){packageData=structuredClone(packageData);for(const place of packageData.world.city.places){if(/^[a-z0-9_-]{1,60}$/i.test(place.id))place.photoReady=['inside','outside'].every(v=>fs.existsSync(path.join(mediaDir,'locations',place.id+'-'+v+'.jpg')));}}
   const pkg=core.validatePackage(packageData), rooms=new Map(), presence=new Map(),router=createRouter({enabled:roadRouting,fetcher:routeFetcher});
   fs.mkdirSync(dir,{recursive:true,mode:0o700});
   function validateSave(r,id){
@@ -69,11 +70,18 @@ function start({dir,packageData,mediaDir,host='127.0.0.1',port=0,autoClock=true,
         const r={id,inviteHash:hash(invite),credentials:{[hash(secret)]:actor},state:core.createState(pkg,actor)};
         persist(r);touch(r,actor);return send(res,201,{roomId:id,playerId:actor,token:secret,invite});
       }
-      const cityAsset=/^\/api\/v1\/rooms\/([a-f0-9]{64})\/city\/(route|address|cameras|image|rooms|baltic|interiors|life|faces|yards|frames)$/.exec(u.pathname);
+      const cityAsset=/^\/api\/v1\/rooms\/([a-f0-9]{64})\/city\/(place-photo|route|address|cameras|image|rooms|baltic|interiors|life|faces|yards|frames)$/.exec(u.pathname);
       if(method==='GET'&&cityAsset){
         const r=rooms.get(cityAsset[1]),op=cityAsset[2];
         if(!r?.state.city)err('not_found');
         const actor=authenticate(req,r);touch(r,actor);
+        if(op==='place-photo'){
+          const place=pkg.world.city.places.find(a=>a.id===u.searchParams.get('place'));
+          const view=u.searchParams.get('view');
+          if(!mediaDir||!place||!city.known(r.state,place)||!['inside','outside'].includes(view)||view==='inside'&&city.current(r.state,pkg,actor).id!==place.id)err('not_found');
+          const file=path.join(mediaDir,'locations',place.id+'-'+view+'.jpg');if(!fs.existsSync(file))err('not_found');
+          res.writeHead(200,{'Content-Type':'image/jpeg','Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'});return fs.createReadStream(file).on('error',()=>res.destroy()).pipe(res);
+        }
         if(op==='route'){
           const from=city.current(r.state,pkg,actor),dest=pkg.world.city.places.find(a=>a.id===u.searchParams.get('place'));
           if(!dest||!city.known(r.state,dest))err('not_found');

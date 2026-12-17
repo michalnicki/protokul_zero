@@ -2,7 +2,7 @@
 // Pure server-side domain model. Never bundle with the client. Neutral fixtures only.
 const procedure=require('./procedure.cjs'), world=require('./world.cjs'), contract=require('./contract.cjs'), mapCore=require('./map-core.cjs');
 const clone = x => structuredClone(x);
-const city=require('./city.cjs');
+const city=require('./city.cjs'), dialogue=require('./dialogue.cjs');
 const own = (o,k) => Object.hasOwn(o,k);
 const fail = (code) => { throw Object.assign(new Error(code),{code}); };
 const check = (v,code='invalid_input') => { if(!v) fail(code); };
@@ -59,6 +59,7 @@ function validatePackage(p){
   for(const e of Object.values(evidence)){check(e.source===undefined||str(e.source,200),'bad_package');check(e.date===undefined||str(e.date,100),'bad_package');check(e.kind===undefined||str(e.kind,60),'bad_package');if(e.attachment!==undefined){check(typeof e.attachment==='string'&&e.attachment.length<=700000&&/^[A-Za-z0-9+/]+={0,2}$/.test(e.attachment),'bad_package');const b=Buffer.from(e.attachment,'base64');check(b.length>=4&&b[0]===255&&b[1]===216&&b.at(-2)===255&&b.at(-1)===217,'bad_package');}}
   const worldData=world.validate(p,npcs,evidence,posts);
   city.validate(worldData?.city,npcs,evidence,posts);
+  for(const n of Object.values(npcs))check(dialogue.validate(n),'bad_package');
   for(const n of Object.values(npcs))for(const r of n.replies){
     check(r.requires===undefined||own(evidence,r.requires),'bad_package');
     check(!r.turn||(own(evidence,r.turn.evidence)&&str(r.turn.after)&&str(r.turn.again)),'bad_package');
@@ -144,7 +145,7 @@ function visiblePost(s,p,x){
   return {...x,published:post.published??x.at,comments,photo:post.photo,likes:post.likes,tags:post.tags,story:post.story,
     share:shared?(shared.deleted?{deleted:true}:{text:shared.text,author:shared.author}):undefined};
 }
-const topics=(s,n)=>n.replies.filter(r=>!r.requires||availableEvidence(s,r.requires));
+const topics=(s,n)=>dialogue.available(s,n);
 const fold=x=>x.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ł/g,'l');
 function visibleNote(s,actor,k){return own(s.notes,k)&&(s.notes[k].visibility==='team'||s.notes[k].owner===actor);}
 function visibleCapture(s,actor,k){return own(s.captures,k)&&(s.captures[k].visibility==='team'||s.captures[k].owner===actor);}
@@ -202,15 +203,16 @@ function command(state,p,actor,c){
       s.timeline.push({id:c.key,source:c.source,at:c.at,text:c.text,author:actor});break;
     case 'npc.ask':{
       check(own(p.npcs,c.npc)&&(s.city||s.npcStatus[c.npc]!=='unavailable'),'unavailable');
-      check(str(c.question,1000));const replies=topics(s,p.npcs[c.npc]), q=fold(c.question.trim());
-      const reply=replies.find(r=>r.topic&&q===fold(r.topic))||replies.sort((a,b)=>b.match.length-a.match.length).find(r=>q.includes(fold(r.match)));
+      check(str(c.question,1000));const n=p.npcs[c.npc],replies=topics(s,n),q=fold(c.question.trim());
+      const choice=s.city?dialogue.select(s,n,c.question):{reply:replies.find(r=>r.topic&&q===fold(r.topic))||replies.sort((a,b)=>b.match.length-a.match.length).find(r=>q.includes(fold(r.match)))};
+      const reply=choice.reply;
       if(reply?.unlock&&!s.revealed.includes(reply.unlock))s.revealed.push(reply.unlock);
       // Authored response only. No raw fact IDs, hidden knowledge, or model output.
-      let answer=reply?p.facts[reply.fact].text:'Nie potrafię odpowiedzieć na to pytanie.';
+      let answer=reply?p.facts[reply.fact].text:choice.entry?dialogue.basic(s,p,n,actor,choice.entry):s.city?(choice.ambiguous?'Który konkretnie wątek ma Pan lub Pani na myśli?':'Nie wiem, o czym dokładnie Pan lub Pani mówi. Proszę doprecyzować.'):'Nie potrafię odpowiedzieć na to pytanie.';
       if(reply?.turn&&s.conversations.some(x=>x.npc===c.npc&&x.presented===reply.turn.evidence)){
         answer=s.conversations.some(x=>x.npc===c.npc&&x.answer===reply.turn.after)?reply.turn.again:reply.turn.after;
       }
-      s.conversations.push({npc:c.npc,actor,minute:s.minute,question:c.question,answer});break;}
+      s.conversations.push({npc:c.npc,actor,minute:s.minute,question:c.question,answer,...(s.city?{...(choice.entry?{opening:choice.entry}:{}),...(reply?.topic?{topic:reply.topic}:{}),...(!reply&&!choice.entry?{unmatched:true}:{})}:{})});break;}
     case 'legal.request':{
       // Fictional prototype, not a model of real jurisdiction or a final rule.
       check(['protect','detain','search'].includes(c.kind)&&own(p.npcs,c.target)&&str(c.reason,2000));
@@ -260,7 +262,7 @@ function project(s,p,actor){
     pins:filter(s.pins,()=>true),mapPins:mapCore.project(s,actor),timeline:clone(s.timeline),evidence:s.revealed.map(k=>({id:k,title:p.evidence[k].title,text:p.evidence[k].text,source:p.evidence[k].source,date:p.evidence[k].date,kind:p.evidence[k].kind,hasAttachment:!!p.evidence[k].attachment})),
     city:city.project(s,p,actor),
     posts:Object.values(s.posts).filter(x=>!x.deleted&&(!p.posts[x.id]?.story||s.minute-(p.posts[x.id].published??x.at)<1440)).map(x=>visiblePost(s,p,x)).sort((a,b)=>(b.published??b.at)-(a.published??a.at)),
-    world:world.project(s,p,actor),procedure:p.procedureVersion===2?procedure.project(s):null,npcs:Object.values(p.npcs).map(n=>({id:n.id,name:n.name,role:n.role,topics:[...new Set(topics(s,n).map(r=>r.topic).filter(Boolean))],status:s.npcStatus[n.id]||'available'})),
+    world:world.project(s,p,actor),procedure:p.procedureVersion===2?procedure.project(s):null,npcs:Object.values(p.npcs).map(n=>({id:n.id,name:n.name,role:n.role,topics:s.city?dialogue.project(s,n,actor).topics:[...new Set(topics(s,n).map(r=>r.topic).filter(Boolean))],...(s.city?{dialogue:dialogue.project(s,n,actor)}:{}),status:s.npcStatus[n.id]||'available'})),
     questions:Object.fromEntries(Object.entries(p.rubric.questions||{}).map(([section,q])=>[section,
       {prompt:q.prompt,choices:q.choices.map(({id,label})=>({id,label}))}])),
     conversations:clone(s.conversations),requests:filter(s.requests,()=>true),sanctions:clone(s.sanctions),reviews:s.reviews.map(r=>({request:r.request,actor:r.actor,resolved:r.resolved})),report:s.report?clone(s.report):null,finished:s.finished};
