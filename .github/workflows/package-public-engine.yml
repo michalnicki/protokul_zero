@@ -1,0 +1,20 @@
+name: Package public engine only
+on:
+  push:
+    branches: [live-world-04]
+    paths: ['.github/workflows/package-public-engine.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/upload-artifact@v4
+        with:
+          name: public-engine
+          path: |
+            engine/
+            package.json
+          retention-days: 7
