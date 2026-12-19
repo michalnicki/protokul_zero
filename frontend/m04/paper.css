@@ -1,0 +1,51 @@
+/* M04 06 */
+:root {
+  --desk: #1c1f24;
+  --panel: #262b33;
+  --paper: #f6f4ee;
+  --paper-alt: #f0eee6;
+  --ink: #1b1d20;
+  --muted: #5b6069;
+  --border: #3a3f47;
+  --stamp-red: #9b2226;
+  --stamp-blue: #1d4e89;
+  --accent: #c9a227;
+}
+.doc-sheet {
+  display: none;
+  width: 100%;
+  max-width: 820px;
+  background: var(--paper);
+  color: var(--ink);
+  padding: 34px 38px;
+  box-shadow: 0 18px 45px rgba(0, 0, 0, 0.45);
+  position: relative;
+  border: 1px solid #d5d0c3;
+  font-family: "Courier New", Courier, monospace;
+  font-size: 13px;
+  line-height: 1.45;
+}
+.doc-sheet.active {
+  display: block;
+}
+.doc-sheet.sans {
+  font-family: "Segoe UI", Arial, sans-serif;
+}
+.stamp {
+  position: absolute;
+  top: 26px;
+  right: 32px;
+  border: 2px solid var(--stamp-blue);
+  color: var(--stamp-blue);
+  padding: 4px 10px;
+  font-weight: 700;
+  font-size: 11px;
+  text-transform: uppercase;
+  transform: rotate(-4deg);
+  opacity: 0.85;
+  letter-spacing: 0.8px;
+}
+.stamp.red {
+  border-color: var(--stamp-red);
+  color: var(--stamp-red);
+}

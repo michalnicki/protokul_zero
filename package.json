@@ -6,7 +6,9 @@
     "start": "node backend/server.cjs",
     "preview": "python3 -m http.server 8000 --directory frontend",
     "test": "node tests/legacy-smoke.cjs && node tests/lab-smoke.cjs",
-    "start:integrated": "node engine/local-server.cjs"
+    "start:integrated": "node engine/local-server.cjs",
+    "start:m04": "node backend/m04/server.mjs",
+    "test:m04": "node --test --test-concurrency=1 tests/m04/*.test.mjs"
   },
   "devDependencies": {
     "playwright": "1.58.2"
@@ -15,6 +17,7 @@
     "node": ">=22"
   },
   "dependencies": {
-    "leaflet": "1.9.4"
+    "leaflet": "1.9.4",
+    "ws": "8.23.4"
   }
 }
