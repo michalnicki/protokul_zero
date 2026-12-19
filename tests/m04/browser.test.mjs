@@ -177,6 +177,7 @@ async function play(t, index) {
   };
   return {
     page,
+    readResponses: () => Promise.all(pending),
     action,
     click,
     tab,
@@ -220,7 +221,58 @@ test("03 / rzeczywista mysz, nitka i odświeżenie przeglądarki", async (t) => 
   await g.choose("to", g.state().board.evidenceBlocks[0].id);
   await p.fill("#link", "Moja hipoteza");
   await g.action("link");
+  await g.readResponses();
   await p.reload();
   await g.tab(2);
   assert.match(await p.innerText("main"), /Moja hipoteza/);
+  assert.equal(await p.locator(".grid svg line").count(), 1);
+});
+test("Biuro, mapa bez sieci, notatnik i układ dotykowy", async (t) => {
+  const g = await play(t, 0),
+    p = g.page;
+  const desk = async (page) =>
+    p.locator('.hot[data-do="page:' + page + '"]').click();
+  assert.equal(await p.locator(".hot").count(), 7);
+  await desk(9);
+  await p.fill("#notes", "Wpis kontrolny");
+  await g.action("notes");
+  await p.keyboard.press("Escape");
+  await desk(3);
+  await p
+    .locator("#atlas .leaflet-overlay-pane path")
+    .first()
+    .waitFor({ state: "attached" });
+  assert.equal(
+    await p.locator("#atlas .leaflet-overlay-pane path").count(),
+    57,
+  );
+  await p.route("https://tile.openstreetmap.org/**", (r) => r.abort());
+  await p.click("#streets");
+  await p.getByText("Brak kafli", { exact: false }).first().waitFor();
+  await p.locator("#atlas .pin:not(.chosen)").first().click();
+  const placeName = await p.locator("#atlas .chosen").getAttribute("title");
+  assert.ok(
+    (await p.locator("#dest option:checked").innerText()).startsWith(placeName),
+  );
+  await g.click("places");
+  await p.waitForFunction(
+    () => document.querySelectorAll("#dest option").length >= 52,
+  );
+  await g.readResponses();
+  await p.reload();
+  await desk(9);
+  assert.equal(await p.inputValue("#notes"), "Wpis kontrolny");
+  await p.setViewportSize({ width: 390, height: 844 });
+  for (const n of [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]) {
+    await p.locator('nav [data-do="page:' + n + '"]').click();
+    await p.locator('main[data-page="' + n + '"]').waitFor();
+    assert.ok(await p.evaluate(() => document.body.scrollWidth <= innerWidth));
+    if (n)
+      assert.ok(
+        await p
+          .locator(".surface")
+          .evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
+        "page " + n,
+      );
+  }
 });

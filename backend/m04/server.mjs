@@ -1,3 +1,4 @@
+import { createRequire } from "node:module";
 import fs from "node:fs";
 import path from "node:path";
 import http from "node:http";
@@ -18,6 +19,29 @@ import {
 } from "./world.mjs";
 import { view, command, reconsider } from "./engine.mjs";
 const ui = fileURLToPath(new URL("../../frontend/m04/", import.meta.url));
+const require = createRequire(import.meta.url);
+const scenes = require("../../frontend/assets/scenes.js");
+const media = new Map([
+  [
+    "/districts.json",
+    [path.resolve(ui, "../../engine/districts.json"), "application/json"],
+  ],
+  ...["css", "js"].map((ext) => [
+    "/vendor/leaflet." + ext,
+    [
+      require.resolve("leaflet/dist/leaflet." + ext),
+      ext === "js" ? "text/javascript" : "text/css",
+    ],
+  ]),
+  ...["office.png", ...Object.values(scenes).map((x) => x.file)].map((name) => [
+    "/assets/" + name,
+    [path.resolve(ui, "../assets", name), "image/" + name.split(".").pop()],
+  ]),
+  ...fs
+    .readdirSync(ui + "fonts")
+    .filter((name) => name.endsWith(".woff2"))
+    .map((name) => ["/fonts/" + name, [ui + "fonts/" + name, "font/woff2"]]),
+]);
 const banned = new Set(
   "truth_seeds selectedSeedId server_truth culprit hidden_evidence_anchors matchedAnchorId is_red_herring win_chain outcomes".split(
     " ",
@@ -128,7 +152,7 @@ export function createServer(folder = dir + "saves") {
     res.setHeader("X-Content-Type-Options", "nosniff");
     res.setHeader(
       "Content-Security-Policy",
-      "default-src 'self'; connect-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'",
+      "default-src 'self'; img-src 'self' data: https://tile.openstreetmap.org; connect-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'",
     );
     function send(data, status = 200) {
       const json = encode(data);
@@ -141,7 +165,25 @@ export function createServer(folder = dir + "saves") {
       const u = new URL(req.url, "http://localhost"),
         route = u.pathname,
         q = u.searchParams;
-      if (["/", "/app.js", "/paper.css", "/style.css"].includes(route)) {
+      if (route === "/scenes.json") return send(scenes);
+      if (media.has(route)) {
+        const [file, type] = media.get(route);
+        res.writeHead(200, {
+          "Content-Type": type,
+          "Cache-Control": "private, max-age=3600",
+        });
+        return res.end(fs.readFileSync(file));
+      }
+      if (
+        [
+          "/",
+          "/app.js",
+          "/atlas.js",
+          "/desk.js",
+          "/paper.css",
+          "/style.css",
+        ].includes(route)
+      ) {
         res.setHeader(
           "Content-Type",
           (route === "/"

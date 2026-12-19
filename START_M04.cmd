@@ -8,9 +8,13 @@ if not exist "server-data\08" (
  pause
  exit /b 1
 )
-if not exist "node_modules\ws\index.js" (
+if not exist "node_modules\leaflet\dist\leaflet.js" goto :install
+if exist "node_modules\ws\index.js" goto :launch
+:install
+(
  call npm install --omit=dev --ignore-scripts --no-audit --no-fund || goto :fail
 )
+:launch
 if not defined PORT set "PORT=18790"
 echo Otworz w przegladarce http://127.0.0.1:%PORT%/
 node backend\m04\server.mjs

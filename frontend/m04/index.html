@@ -4,56 +4,60 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Protokół Zero • Wrzeszcz</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="/vendor/leaflet.css" />
     <link rel="stylesheet" href="/paper.css" />
     <link rel="stylesheet" href="/style.css" />
+    <script defer src="/vendor/leaflet.js"></script>
     <script type="module" src="/app.js"></script>
   </head>
   <body>
     <div id="lobby">
       <section>
-        <small
-          >GDAŃSK &nbsp; / &nbsp; WRZESZCZ &nbsp; + &nbsp; WYDZIAŁ
-          DOCHODZENIOWO-ŚLEDCZY</small
-        >
-        <h1>PROTOKÓŁ<br />ZERO<span>.</span></h1>
+        <small class="unit">Gdańsk &nbsp; / &nbsp; Wrzeszcz</small>
+        <h1>PROTOKÓŁ <span>ZERO</span></h1>
+        <p>Wydział Dochodzeniowo-Śledczy</p>
         <label
           >Podpis w aktach<input id="name" maxlength="42" value="Dyżurny"
         /></label>
-        <label
-          >Warunki<select id="weather">
-            <option value="CLEAR">Pogodnie</option>
-            <option value="HEAVY_RAIN">Ulewa</option>
-            <option value="STORM_BALTIC">Sztorm</option>
-            <option value="FROST_WINTER">Przymrozek</option>
-          </select></label
-        >
-        <label><input type="checkbox" id="derby" /> Dzień meczowy</label
-        ><label><input type="checkbox" id="repair" /> Remont estakady</label>
-        <label
-          ><input type="checkbox" id="exclude" checked /> Pomijaj zakończone
-          wątki i warianty</label
-        >
-        <div class="row">
-          <button id="tutorial" class="primary">Dyżur 0</button
-          ><button id="road">Dyżur S-01</button>
-        </div>
-        <hr />
-        <label
-          >Kod zespołu<input
-            id="room"
-            placeholder="Kod od prowadzącego" /></label
-        ><button id="join">Dołącz do służby</button>
+        <button id="tutorial" class="primary">
+          Dyżur 0 <span>Wprowadzenie</span>
+        </button>
+        <button id="road">Dyżur S-01 <span>Rozpocznij służbę</span></button>
+        <details>
+          <summary>Warunki służby</summary>
+          <label
+            >Pogoda<select id="weather">
+              <option value="CLEAR">Pogodnie</option>
+              <option value="HEAVY_RAIN">Ulewa</option>
+              <option value="STORM_BALTIC">Sztorm</option>
+              <option value="FROST_WINTER">Przymrozek</option>
+            </select></label
+          >
+          <label><input type="checkbox" id="derby" /> Dzień meczowy</label>
+          <label><input type="checkbox" id="repair" /> Remont estakady</label>
+          <label
+            ><input type="checkbox" id="exclude" checked /> Pomijaj zakończone
+            wątki i warianty</label
+          >
+        </details>
+        <details>
+          <summary>Dołącz do zespołu</summary>
+          <label
+            >Kod zespołu<input id="room" placeholder="Kod od prowadzącego"
+          /></label>
+          <button id="join">Dołącz do służby</button>
+        </details>
       </section>
     </div>
     <div id="station" hidden>
       <header></header>
-      <div class="layout">
-        <aside></aside>
-        <main></main>
-        <section id="right"></section>
-      </div>
+      <main></main>
+      <nav aria-label="Stanowisko"></nav>
+      <dialog id="right"></dialog>
     </div>
     <dialog id="modal"></dialog>
     <div role="alert" hidden></div>
+    <div role="status" hidden></div>
   </body>
 </html>

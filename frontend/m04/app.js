@@ -1,3 +1,5 @@
+import { room, navigation, frame, threads, highlights } from "./desk.js";
+import { mount, unmount } from "./atlas.js";
 const $ = (q) => document.querySelector(q),
   val = (id) => $("#" + id)?.value,
   esc = (x) =>
@@ -55,6 +57,8 @@ const pages = [
   "Rozmowy",
   "Wniosek",
   "Po Drodze",
+  "Notatnik",
+  "Odprawa",
 ];
 const err = (e) => {
   const el = $("[role=alert]");
@@ -141,6 +145,7 @@ const slot = (id, title) =>
   title +
   select(id, opt("", "Wybierz materiał") + blockOpts()) +
   "</label>";
+let seenReports = 0;
 const list = (x) => x.map((t) => "<p>" + esc(t) + "</p>").join("");
 function render(remote = false) {
   const wait = val("wait");
@@ -149,25 +154,20 @@ function render(remote = false) {
   c = s.cases.find((x) => x.id === chosen) || s.cases.at(-1);
   chosen = c.id;
   const me = s.team.players.find((x) => x.id === s.playerId);
+  const [day, hour] = date(s.clock.isoNow).split(", ");
   $("header").innerHTML =
-    "<b>PROTOKÓŁ ZERO<span>.</span></b><small>" +
-    esc(s.weather) +
-    " · " +
-    s.team.fieldVehiclesTotal +
-    " auta · " +
-    s.team.players.length +
-    "/8</small><time>" +
-    date(s.clock.isoNow) +
-    "</time>" +
-    btn("out", "Zmień służbę");
-  $("aside").innerHTML =
-    "<small>TECZKA</small>" +
+    '<div class="brand"><b>PROTOKÓŁ <span>ZERO</span></b><small>Gdańsk / Wrzeszcz</small></div>' +
+    '<div class="case">' +
     select("case", s.cases.map((x) => opt(x.id, x.title, c === x)).join("")) +
-    "<nav>" +
-    pages
-      .map((x, j) => btn("page:" + j, x, tab === x ? "active" : ""))
-      .join("") +
-    "</nav><hr><small>WSPÓLNY ZEGAR</small>" +
+    "</div>" +
+    '<div class="clock"><time>' +
+    esc(hour) +
+    "</time><small>" +
+    esc(day) +
+    " · " +
+    esc(s.weather) +
+    "</small></div>" +
+    '<div class="pace">' +
     select(
       "wait",
       [
@@ -183,21 +183,56 @@ function render(remote = false) {
         .join(""),
     ) +
     btn("ready", me?.ready ? "Cofnij gotowość" : "Gotowość", "primary") +
-    btn("afk", me?.afk ? "Wracam" : "Odejdź • AFK");
+    "</div>" +
+    btn(
+      "team",
+      "Zespół · " +
+        s.team.players.length +
+        "/8" +
+        (s.pendingActions.length
+          ? "  •  " + s.pendingActions.length + " w toku"
+          : ""),
+      s.reports.length > seenReports ? "team new" : "team",
+    );
+  $("#wait").setAttribute("aria-label", "Czas oczekiwania");
+  $("#case").setAttribute("aria-label", "Aktywna sprawa");
   if (remote && wait) $("#wait").value = wait;
+  $("nav").innerHTML =
+    navigation(pages, tab) +
+    '<button id="reports" data-do="reports"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 5h20v14H2zM2 5l10 8L22 5"/></svg>Meldunki</button>';
+  const expanded = $("#right details")?.open;
   $("#right").innerHTML =
-    "<small>ZESPÓŁ</small>" +
+    btn("hide", "Zamknij ×", "dismiss") +
+    "<h2>Zespół</h2><small>Pojazdy służbowe · " +
+    s.team.fieldVehiclesTotal +
+    "</small>" +
     list(
       s.team.players.map(
         (p) => (p.afk ? "○ " : p.ready ? "✓ " : "• ") + p.name,
       ),
     ) +
-    list(s.team.npcSupport.map((n) => n.name + " · " + n.fatigue)) +
-    "<details><summary>Kod dołączenia</summary><p>" +
+    list(
+      s.team.npcSupport.map(
+        (n) =>
+          n.name +
+          " · " +
+          ({
+            FRESH: "w pełni sił",
+            TIRED: "zmęczenie",
+            EXHAUSTED: "wyczerpanie",
+          }[n.fatigue] || n.fatigue),
+      ),
+    ) +
+    btn("afk", me?.afk ? "Wracam" : "Zaraz wracam") +
+    btn("out", "Zmień służbę") +
+    "<details " +
+    (expanded ? "open" : "") +
+    "><summary>Kod dołączenia</summary><p>" +
     s.campaignId +
     "</p></details><hr><small>W TOKU</small>" +
     list(s.pendingActions.map((a) => a.label + " · " + date(a.endIso))) +
-    "<hr><small>MELDUNKI</small>" +
+    '<hr><small id="messages">MELDUNKI</small>' +
+    (s.reports.length ? "" : "<p>Brak nowych meldunków.</p>") +
     s.reports
       .slice(0, 6)
       .map(
@@ -207,30 +242,93 @@ function render(remote = false) {
       .join("");
   if (
     remote &&
-    ["Akta", "Wniosek", "Instytucje", "Intranet", "Mapa"].includes(tab) &&
+    (["Akta", "Wniosek", "Instytucje", "Intranet", "Mapa", "Notatnik"].includes(
+      tab,
+    ) ||
+      (tab === "Tablica" && val("link"))) &&
     $("main").children.length
   )
     return;
-  $("main").innerHTML =
-    '<small class="tag">M04 &nbsp; / &nbsp; ' +
-    esc(tab.toUpperCase()) +
-    "</small><h2>" +
-    esc(c.title) +
+  const index = pages.indexOf(tab);
+  const main = $("main");
+  const same =
+    main.dataset.page === String(index) && main.dataset.case === chosen;
+  const scroll =
+    same && (tab !== "Akta" || val("doc") === docId)
+      ? $(".surface")?.scrollTop
+      : 0;
+  const keep =
+    same && tab === "Mapa"
+      ? [val("actor"), $("#transit")?.checked, val("hours")]
+      : [];
+  unmount(!same);
+  main.dataset.page = index;
+  main.dataset.case = chosen;
+  const top =
+    '<div class="heading"><h2>' +
+    esc(tab) +
     "</h2>" +
-    screen();
+    btn("page:0", "Biuro  ×", "back") +
+    "</div>";
+  if (!index) {
+    main.innerHTML =
+      room() +
+      '<section class="brief"><small>Dyżurka</small><h2>' +
+      esc(c.title) +
+      "</h2>" +
+      btn("page:10", "Otwórz odprawę", "briefing") +
+      (c.tier === "TUTORIAL" && c.closed
+        ? btn("dispatch:SLICE", "Rozpocznij S-01", "primary")
+        : "") +
+      (s.pendingActions.length
+        ? "<p>" +
+          esc(s.pendingActions[0].label) +
+          " · " +
+          date(s.pendingActions[0].endIso) +
+          "</p>"
+        : "") +
+      "</section>";
+  } else {
+    main.innerHTML = frame(index, top + screen());
+    if (scroll) $(".surface").scrollTop = scroll;
+    if (index === 3) {
+      if (keep[0] !== undefined && $("#actor")) {
+        $("#actor").value = keep[0];
+        $("#transit").checked = keep[1];
+        $("#hours").value = keep[2];
+      }
+      mount(map?.places || c.locations, placeId, (id) => {
+        placeId = id;
+        render();
+      });
+    }
+  }
+  highlights(blocks(), docId);
+  threads(s.board.links);
+  if (!same) {
+    main.scrollTop = 0;
+    $("nav [aria-current]")?.scrollIntoView({
+      block: "nearest",
+      inline: "nearest",
+    });
+  }
 }
 function screen() {
-  if (tab === "Dyżurka")
+  if (tab === "Notatnik")
     return (
-      (c.intro ? "<blockquote>" + esc(c.intro) + "</blockquote>" : "") +
-      btn("page:1", "Otwórz akta", "primary") +
-      "<hr><h3>Odprawa</h3>" +
-      btn("statement", "Przekaż komunikat prasie") +
-      btn("family", "Powiadom rodzinę") +
-      '<hr><h3>Prywatny notatnik</h3><textarea rows="4" id="notes" maxlength="8000">' +
+      '<small>Prywatne zapiski</small><textarea rows="7" id="notes" placeholder="Zapisz własne spostrzeżenia…" maxlength="8000">' +
       esc(sessionStorage.getItem("notes" + s.playerId) ?? s.notes) +
       "</textarea>" +
-      btn("notes", "Zapisz notatkę") +
+      btn("notes", "Zapisz notatkę", "primary")
+    );
+  if (tab === "Odprawa")
+    return (
+      "<h3>" +
+      esc(c.title) +
+      "</h3>" +
+      (c.intro ? "<blockquote>" + esc(c.intro) + "</blockquote>" : "") +
+      btn("page:1", "Otwórz akta", "primary") +
+      btn("page:9", "Notatnik") +
       (c.tier === "TUTORIAL" && !c.closed
         ? ""
         : "<hr><h3>Kolejne zgłoszenie</h3>" +
@@ -241,14 +339,19 @@ function screen() {
           btn("dispatch:SIDE", "Poboczne") +
           btn("dispatch:MICRO", "Mikrointerwencja")) +
       (c.tier === "MICRO" ? btn("micro", "Podejmij interwencję") : "") +
-      "<hr><h3>Węzły miasta</h3>" +
+      "<hr><h3>Komunikacja</h3>" +
+      btn("statement", "Przekaż komunikat prasie") +
+      btn("family", "Powiadom rodzinę") +
+      "<hr><h3>Dziennik służby</h3>" +
+      (list(s.reports.map((r) => date(r.date) + " • " + r.text)) ||
+        "<p>Brak nowych meldunków.</p>") +
+      "<details><summary>Węzły miasta</summary>" +
       list(
         Object.entries(s.cityNodes).map(
           ([k, v]) => k.replaceAll("_", " ") + " · " + v,
         ),
       ) +
-      "<hr><h3>Dziennik służby</h3>" +
-      list(s.reports.map((r) => date(r.date) + " • " + r.text))
+      "</details>"
     );
   if (tab === "Akta") {
     const d = c.documents.find((x) => x.id === docId) || c.documents[0];
@@ -256,20 +359,25 @@ function screen() {
     docId = d.id;
     selected = null;
     return (
+      '<div class="docpick"><small>Karta ' +
+      (c.documents.indexOf(d) + 1) +
+      " / " +
+      c.documents.length +
+      "</small>" +
       select(
         "doc",
         c.documents.map((x) => opt(x.id, x.title, x === d)).join(""),
       ) +
-      '<article id="paper" class="doc-sheet active ' +
+      '</div><article id="paper" class="doc-sheet active ' +
       (d.template === "paragon_fiskalny" ? "receipt" : "") +
       '">' +
       esc(d.text) +
       '</article><div class="sticky"><input id="label" placeholder="Własna etykieta" maxlength="180">' +
       btn("mark", "Zakreśl", "primary") +
       btn("pin", "Przypnij") +
-      "</div><small>" +
+      "</div><small>Zaznacz tekst i nadaj mu etykietę. Na tablicy · " +
       blocks().length +
-      " na tablicy</small>"
+      "</small>"
     );
   }
   if (tab === "Tablica") {
@@ -278,11 +386,17 @@ function screen() {
       find = (id) => name(items.find((x) => x.id === id));
     const options = items.map((x) => opt(x.id, name(x))).join("");
     return (
+      (items.length
+        ? ""
+        : "<p>Przypnij dokument, zakreśl fragment akt lub dodaj osobę z rozmowy.</p>" +
+          btn("page:1", "Otwórz akta")) +
       '<div class="grid">' +
       items
         .map(
           (x) =>
-            "<article><small>" +
+            '<article data-item="' +
+            esc(x.id) +
+            '"><small>' +
             esc(name(x)) +
             "</small><p>" +
             esc(x.quote) +
@@ -291,24 +405,40 @@ function screen() {
             "</article>",
         )
         .join("") +
-      "</div><h3>Powiązania</h3>" +
-      list(
-        s.board.links.map(
-          (x) => find(x.from) + " ↔ " + find(x.to) + " • " + x.label,
-        ),
-      ) +
-      select("from", options) +
-      select("to", options) +
-      '<input id="link" placeholder="Hipoteza">' +
-      btn("link", "Połącz")
+      "</div>" +
+      (items.length < 2
+        ? ""
+        : "<h3>Powiązania</h3>" +
+          list(
+            s.board.links.map(
+              (x) => find(x.from) + " ↔ " + find(x.to) + " • " + x.label,
+            ),
+          ) +
+          select("from", options) +
+          select("to", options) +
+          '<input id="link" placeholder="Hipoteza">' +
+          btn("link", "Połącz"))
     );
   }
   if (tab === "Intranet")
     return (
+      "<small>Wyszukiwanie w rejestrach</small>" +
       select("db", s.databases.map((x) => opt(x, x)).join("")) +
       '<input id="query" placeholder="Nazwisko, numer, firma lub hasło">' +
       btn("search", "Szukaj", "primary") +
-      '<div id="results"></div>'
+      '<div id="results"></div><hr><h3>Monitoring</h3><p>Wybierz miejsce na mapie i zleć sprawdzenie rejestratora. Po zakończeniu czynności znajdziesz tutaj meldunki z terenu.</p>' +
+      btn("page:3", "Wybierz miejsce") +
+      s.reports
+        .filter((r) => /DVR|kamer|nagrań/i.test(r.text))
+        .map(
+          (r) =>
+            "<article><small>" +
+            date(r.date) +
+            "</small><p>" +
+            esc(r.text) +
+            "</p></article>",
+        )
+        .join("")
     );
   if (tab === "Instytucje") {
     const i = s.institutions.find((x) => x.id === inst) || s.institutions[0],
@@ -330,15 +460,19 @@ function screen() {
       "<article><small>KARTA RYZYKA</small><h3>" +
       esc(i.name) +
       "</h3>" +
-      esc(a.visibility) +
+      esc(
+        { OVERT: "Działanie jawne", COVERT: "Działanie niejawne" }[
+          a.visibility
+        ] || a.visibility,
+      ) +
       " · " +
       a.range.map((x) => Number(x.toFixed(2))).join("–") +
-      " h · minimum " +
+      " h · wymagane materiały × " +
       a.required +
       "<p>Fałszywy alarm • " +
       esc(
         Object.entries(a.penalty)
-          .map(([k, v]) => k + " " + v)
+          .map(([k, v]) => k.replaceAll("_", " ") + " " + v)
           .join(", ") || "brak kary",
       ) +
       '</p></article><input id="target" placeholder="Osoba, miejsce lub przedmiot">' +
@@ -429,17 +563,17 @@ function screen() {
   }
   if (tab === "Po Drodze")
     return (
-      "<h2>Po Drodze</h2>" +
-      s.newsFeed
+      "<small>Wiadomości lokalne</small>" +
+      (s.newsFeed
         .map(
           (x) =>
             "<article><time>" +
             date(x.date) +
-            "</time><h3>" +
+            "</time><p>" +
             esc(x.text) +
-            "</h3></article>",
+            "</p></article>",
         )
-        .join("")
+        .join("") || "<p>Brak nowych wpisów.</p>")
     );
   if (tab === "Mapa") return mapScreen();
 }
@@ -447,29 +581,8 @@ function mapScreen() {
   const points = map?.places || c.locations;
   const dest = points.find((p) => p.poi_id === placeId) || points[0];
   placeId = dest?.poi_id;
-  const svg =
-    '<svg viewBox="0 0 760 370"><defs><pattern id="g" width="38" height="37" patternUnits="userSpaceOnUse"><path d="M38 0H0V37" fill="none" stroke="#293b48"/></pattern></defs><rect width="100%" height="100%" fill="url(#g)"/>' +
-    points
-      .map(
-        (p) =>
-          '<circle data-do="loc:' +
-          p.poi_id +
-          '" class="' +
-          (p === dest ? "current" : "") +
-          '" cx="' +
-          (p.coords.lng - 18.2) * 1090 +
-          '" cy="' +
-          (54.67 - p.coords.lat) * 866 +
-          '" r="' +
-          (p === dest ? 7 : 4) +
-          '"><title>' +
-          esc(p.name) +
-          "</title></circle>",
-      )
-      .join("") +
-    '<text x="20" y="350">N ↑  WGS 84</text></svg>';
   return (
-    '<div class="row">' +
+    '<div class="filters">' +
     select(
       "city",
       opt("", "Miasto") +
@@ -484,14 +597,21 @@ function mapScreen() {
     ) +
     '<input placeholder="Miejsce" id="q" value="' +
     esc(map?.q) +
-    '"></div>' +
-    btn("places", "Filtruj miasto") +
+    '">' +
+    btn("places", "Szukaj") +
     btn("local", "Miejsca sprawy") +
-    svg +
+    "</div>" +
+    '<div class="mapgrid"><div><div id="atlas"></div><div class="maptools"><label><input id="streets" type="checkbox"> Ulice online</label><small id="tileStatus"></small><button id="fit">Pokaż całość</button></div></div><div class="travel">' +
     select(
       "dest",
       points
-        .map((p) => opt(p.poi_id, p.name + " · " + p.city, dest === p))
+        .map((p) =>
+          opt(
+            p.poi_id,
+            p.name.endsWith(" · " + p.city) ? p.name : p.name + " · " + p.city,
+            dest === p,
+          ),
+        )
         .join(""),
     ) +
     (dest
@@ -517,10 +637,11 @@ function mapScreen() {
           [1, 4, 8, 12, 16].map((x) => opt(x, x + " h")).join(""),
         ) +
         btn("field:rest", "Odpoczynek") +
-        (c.tier === "TUTORIAL" && dest === c.locations[0]
+        (c.tier === "TUTORIAL" && dest.poi_id === c.locations[0]?.poi_id
           ? btn("field:owner", "Poproś właściciela o wydanie rzeczy")
           : "")
-      : "Brak wyników")
+      : "Brak wyników") +
+    "</div></div>"
   );
 }
 document.addEventListener("selectionchange", () => {
@@ -569,8 +690,21 @@ document.addEventListener("change", (e) => {
   render();
 });
 async function run(action) {
+  const previousReports = s.reports.length;
   const [op, v] = action.split(":"),
     me = s.team.players.find((x) => x.id === s.playerId);
+  if (op === "team" || op === "reports") {
+    seenReports = s.reports.length;
+    $(".team").classList.remove("new");
+    $("#right").showModal();
+    $("#right").scrollTop = 0;
+    if (op === "reports") $("#messages").scrollIntoView();
+    return;
+  }
+  if (op === "hide") {
+    $("#right").close();
+    return;
+  }
   if (op === "out") {
     localStorage.setItem("m04-previous", JSON.stringify(session));
     session = null;
@@ -580,10 +714,12 @@ async function run(action) {
     return;
   }
   if (op === "page") {
+    map =
+      pages[v] === "Mapa"
+        ? { ...(await api("places")), places: c.locations }
+        : null;
     tab = pages[v];
-    map = null;
     reply = null;
-    if (tab === "Mapa") map = { ...(await api("places")), places: c.locations };
     if (tab === "Rozmowy" && s.interview) chosen = s.interview.caseId;
   }
   if (op === "notes") {
@@ -674,7 +810,9 @@ async function run(action) {
     const f = { city: val("city"), category: val("category"), q: val("q") };
     map = { ...(await api("places?" + new URLSearchParams(f))), ...f };
   }
-  if (op === "local") map = { ...map, places: c.locations };
+  if (op === "local")
+    map = { ...map, places: c.locations, q: "", city: "", category: "" };
+  if (["local", "places"].includes(op)) unmount(true);
   if (op === "field" || op === "micro")
     await post("field", {
       code: v || "micro",
@@ -707,6 +845,8 @@ async function run(action) {
       force: op === "force",
     });
   render();
+  if (op === "ready" && s.reports.length > previousReports)
+    notify("Nowy meldunek · otwórz panel zespołu");
 }
 document.addEventListener("click", async (e) => {
   const el = e.target.closest("[data-do]");
@@ -714,6 +854,19 @@ document.addEventListener("click", async (e) => {
   submitting = true;
   try {
     await run(el.dataset.do);
+    const message = {
+      mark: "Fragment dodany do tablicy",
+      pin: "Dokument przypięty",
+      person: "Osoba przypięta",
+      link: "Zapisano powiązanie",
+      notes: "Zapisano notatkę",
+      field: "Zlecono czynność. Wybierz Gotowość, aby przesunąć czas.",
+      ack: "Wysłano wniosek",
+      request: "Wysłano wniosek",
+      statement: "Przekazano komunikat",
+      family: "Powiadomiono rodzinę",
+    }[el.dataset.do.split(":")[0]];
+    if (message && !$("#modal").open) notify(message);
   } catch (e) {
     err(e);
   } finally {
@@ -761,3 +914,22 @@ else if (localStorage.getItem("m04-previous")) {
     })
     .catch(err);
 }
+
+let hideStatus;
+function notify(text) {
+  const node = $("[role=status]");
+  clearTimeout(hideStatus);
+  node.textContent = text;
+  node.hidden = false;
+  hideStatus = setTimeout(() => (node.hidden = true), 3200);
+}
+document.addEventListener("keydown", (e) => {
+  if (
+    e.key === "Escape" &&
+    s &&
+    !document.querySelector("dialog[open]") &&
+    !submitting &&
+    tab !== "Dyżurka"
+  )
+    run("page:0");
+});
