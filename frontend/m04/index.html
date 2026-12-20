@@ -12,6 +12,7 @@
     <link rel="stylesheet" href="/lobby.css" />
     <script defer src="/vendor/leaflet.js"></script>
     <script type="module" src="/app.js"></script>
+    <link rel="stylesheet" href="/duty.css" />
   </head>
   <body>
     <div id="connecting">
@@ -25,17 +26,7 @@
           <p>Wydział Dochodzeniowo-Śledczy</p>
         </div>
         <section class="signin">
-          <div class="shift-pair">
-            <label
-              >Podpis w aktach<input
-                id="name"
-                maxlength="42"
-                value="Dyżurny"
-                autocomplete="off"
-            /></label>
-            <label>Profil służbowy<select id="profile"></select></label>
-          </div>
-          <div id="role-info"></div>
+          <input type="hidden" id="profile" />
           <div id="incoming" hidden>
             <small>Zaproszenie do pokoju</small>
             <h2 id="room-title"></h2>
@@ -51,25 +42,6 @@
             <button id="cancel-join">Wróć do lobby</button>
           </div>
           <div id="new-session">
-            <div class="shift-pair">
-              <label
-                >Nazwa sesji<input
-                  id="session-label"
-                  maxlength="60"
-                  placeholder="Opcjonalna"
-                  autocomplete="off"
-              /></label>
-              <label
-                >PIN <span>· opcjonalny</span
-                ><input
-                  id="session-pin"
-                  inputmode="numeric"
-                  type="password"
-                  maxlength="8"
-                  placeholder="4–8 cyfr"
-                  autocomplete="new-password"
-              /></label>
-            </div>
             <div class="shift-actions">
               <button
                 id="sandbox"
@@ -86,26 +58,9 @@
               <button id="tutorial">Dyżur 0 <span>Wprowadzenie</span></button>
               <button id="road">Dyżur S-01 <span>Rozpocznij</span></button>
             </div>
-            <details>
-              <summary>Warunki służby</summary>
+            <details hidden>
               <label
-                ><input type="checkbox" id="shared-shift" /> Dyżur 0 i S-01 w
-                kooperacji</label
-              >
-              <label
-                >Pogoda<select id="weather">
-                  <option value="CLEAR">Pogodnie</option>
-                  <option value="HEAVY_RAIN">Ulewa</option>
-                  <option value="STORM_BALTIC">Sztorm</option>
-                  <option value="FROST_WINTER">Przymrozek</option>
-                </select></label
-              >
-              <label><input type="checkbox" id="derby" /> Dzień meczowy</label>
-              <label
-                ><input type="checkbox" id="repair" /> Remont estakady</label
-              >
-              <label
-                ><input type="checkbox" id="exclude" checked /> Pomijaj
+                ><input id="exclude" type="checkbox" checked /> Pomijaj
                 zakończone wątki i warianty</label
               >
             </details>
@@ -123,21 +78,78 @@
             ↻
           </button>
         </div>
-        <form id="room-code">
-          <input
-            id="room"
-            aria-label="Kod pokoju"
-            autocomplete="off"
-            placeholder="Kod pokoju"
-            maxlength="36"
-          /><button>Dołącz</button>
-        </form>
         <div id="roster" aria-live="polite"></div>
       </aside>
     </div>
+    <section id="officers" hidden>
+      <div class="selection-top">
+        <div>
+          <small>Wydział dochodzeniowo-śledczy</small>
+          <h2>Wybierz funkcjonariusza</h2>
+        </div>
+        <button id="leave-list">Wróć ×</button>
+      </div>
+      <label
+        >Podpis w aktach<input
+          id="name"
+          maxlength="42"
+          placeholder="Imię lub pseudonim"
+          autocomplete="off"
+      /></label>
+      <fieldset id="shift-kind">
+        <legend>Rodzaj dyżuru</legend>
+        <label
+          ><input type="radio" name="duty" value="campaign" checked />
+          Kampania</label
+        >
+        <label
+          ><input type="radio" name="duty" value="tutorial" /> Dyżur 0 •
+          szkolenie</label
+        >
+        <label
+          ><input type="radio" name="duty" value="road" /> Dyżur S-01</label
+        >
+      </fieldset>
+      <div id="coop-box">
+        <div class="shift-pair">
+          <label
+            >Nazwa sesji<input
+              id="session-label"
+              maxlength="60"
+              placeholder="Opcjonalna"
+              autocomplete="off"
+          /></label>
+          <label
+            >PIN <span>· opcjonalny</span
+            ><input
+              id="session-pin"
+              inputmode="numeric"
+              type="password"
+              maxlength="8"
+              placeholder="4–8 cyfr"
+              autocomplete="new-password"
+          /></label>
+        </div>
+        <form id="room-code">
+          <input
+            id="room"
+            placeholder="Kod pokoju"
+            aria-label="Kod pokoju"
+            maxlength="36"
+          /><button>Dołącz</button>
+        </form>
+      </div>
+      <div id="cards"></div>
+      <div class="selection-bottom">
+        <button class="primary" id="confirm-officer">Rozpocznij służbę</button>
+      </div>
+    </section>
     <div id="station" hidden>
       <header></header>
+      <div id="floor"></div>
       <main></main>
+      <aside id="guide" hidden></aside>
+      <dialog id="vote"></dialog>
       <nav aria-label="Stanowisko"></nav>
       <dialog id="right"></dialog>
     </div>

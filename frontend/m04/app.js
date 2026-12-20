@@ -1,3 +1,4 @@
+import { dutyUI } from "./duty.js";
 import {
   lobby,
   activeSession,
@@ -102,6 +103,29 @@ function connect() {
   sock.onmessage = (e) => {
     const v = JSON.parse(e.data);
     if (sock !== ws || !session) return;
+    if (v.type === "clock") {
+      if (s) {
+        s.clock = v.clock;
+        s.wall = v.wall;
+        duty.clock(s);
+      }
+      return;
+    }
+    if (v.type === "transit") {
+      const actor = s?.team.players.find((x) => x.id === v.playerId);
+      if (actor) actor.position = v.position;
+      const bar = document.createElement("div");
+      bar.className = "active-task";
+      bar.textContent = [
+        actor?.name,
+        "W drodze",
+        v.destination,
+        date(v.eta),
+      ].join(" • ");
+      $("#floor").append(bar);
+      notify("W drodze • " + v.destination + " · " + date(v.eta));
+      return;
+    }
     if (!s) {
       session = {
         token: session.token,
@@ -138,11 +162,6 @@ async function start(id, options, roomId) {
     profileId: val("profile"),
     sandbox: id === "sandbox" || id === "coop",
     tutorialEnabled: id === "tutorial",
-    weather: val("weather"),
-    events: [
-      $("#derby").checked ? "DERBY_MATCH_DAY" : "",
-      $("#repair").checked ? "ESTAKADA_REPAIR" : "",
-    ],
     excludeCompleted: $("#exclude").checked,
   };
   if (id !== "join" && $("#exclusions")) {
@@ -169,20 +188,20 @@ async function start(id, options, roomId) {
   connect();
 }
 const profiles = await api("profiles");
-$("#profile").innerHTML =
-  opt("", "Przydziel wolny profil") +
-  profiles.profiles.map((x) => opt(x.id, x.title)).join("");
-$("#profile").onchange = () => {
-  const profile = profiles.profiles.find((x) => x.id === val("profile"));
-  $("#role-info").innerHTML = profile
-    ? "<p>" +
-      esc(profile.bio) +
-      "</p><b>" +
-      esc(profile.advantage) +
-      "</b><br>" +
-      esc(profile.drawback)
-    : "";
-};
+const duty = dutyUI({
+  esc,
+  btn,
+  opt,
+  select,
+  date,
+  room,
+  api,
+  notify,
+  placeFigure,
+});
+duty.profiles(profiles.profiles);
+let archiveId,
+  publicRide = false;
 async function post(path, body = {}, method) {
   const j = await api(path, { caseId: c.id, ...body }, method);
   if (j.state && j.state.revision >= s.revision) s = j.state;
@@ -325,7 +344,7 @@ const laptop = () =>
   '<div class="laptop">' +
   btn("page:4", "Intranet", tab === "Intranet" ? "primary" : "") +
   btn("monitor", "Monitoring", tab === "Monitoring" ? "primary" : "") +
-  btn("page:6", "Rozmowy", tab === "Rozmowy" ? "primary" : "") +
+  btn("page:8", "Po Drodze") +
   "</div>";
 const portal = createPortal({
   api,
@@ -341,6 +360,8 @@ const portal = createPortal({
     return result;
   },
   open(id) {
+    chosen =
+      s.cases.find((x) => x.documents.some((d) => d.id === id))?.id || chosen;
     docId = id;
     return run("page:1");
   },
@@ -357,6 +378,8 @@ const monitor = createMonitoring({
     return result;
   },
   openDoc(id) {
+    chosen =
+      s.cases.find((x) => x.documents.some((d) => d.id === id))?.id || chosen;
     docId = id;
     return run("page:1");
   },
@@ -367,11 +390,12 @@ const monitor = createMonitoring({
 function render(remote = false) {
   if (remote && moving) return;
   const wait = val("wait");
+  $("#officers").hidden = true;
   $("#connecting").hidden = true;
   $("#station").hidden = false;
   $("#lobby").hidden = true;
   c =
-    s.cases.find((x) => x.id === chosen) ||
+    s.cases.find((x) => x.id === (chosen || s.focus)) ||
     (s.sandbox ? s.cases.find((x) => !x.closed) : null) ||
     s.cases.at(-1);
   chosen = c.id;
@@ -380,12 +404,9 @@ function render(remote = false) {
   $("header").innerHTML =
     '<div class="brand"><b>PROTOKÓŁ <span>ZERO</span></b><small>Gdańsk / Wrzeszcz</small></div>' +
     '<div class="case">' +
-    select(
-      "case",
-      s.cases
-        .map((x) => opt(x.id, (x.closed ? "✓ " : "") + x.title, c === x))
-        .join(""),
-    ) +
+    '<button id="case" data-do="page:10">▤ ' +
+    esc(c.title) +
+    "</button>" +
     "</div>" +
     '<div class="clock"><time>' +
     esc(hour) +
@@ -402,6 +423,7 @@ function render(remote = false) {
         [15, "15 minut"],
         [60, "1 godzina"],
         [360, "6 godzin"],
+        [480, "Odpoczynek • 8 h"],
         [720, "12 godzin"],
         [2160, "36 godzin"],
         [2880, "2 dni"],
@@ -409,7 +431,7 @@ function render(remote = false) {
         .map(([m, t]) => opt(m, t))
         .join(""),
     ) +
-    btn("ready", me?.ready ? "Cofnij gotowość" : "Gotowość", "primary") +
+    btn("ready", "Czekaj", "primary") +
     "</div>" +
     btn(
       "team",
@@ -422,13 +444,25 @@ function render(remote = false) {
       s.reports.length > seenReports ? "team new" : "team",
     );
   $("#wait").setAttribute("aria-label", "Czas oczekiwania");
-  $("#case").setAttribute("aria-label", "Aktywna sprawa");
+  $("#case").setAttribute("aria-label", "Tablica dyżurki");
+  duty.header(
+    s,
+    c,
+    tab,
+    profiles.profiles.find((x) => x.id === s.profileId) || profiles.profiles[0],
+  );
   if (remote && wait) $("#wait").value = wait;
   $("nav").innerHTML =
     navigation(pages, tab) +
     '<button id="reports" data-do="reports"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 5h20v14H2zM2 5l10 8L22 5"/></svg>Meldunki</button>';
   for (const id of [2, 5, 6, 9]) $('nav [data-do="page:' + id + '"]')?.remove();
   $("nav [data-do='page:4']").lastChild.textContent = "Laptop";
+  $("nav [data-do='page:10']").lastChild.textContent = "Zgłoszenia";
+  $("nav [data-do='page:0']").lastChild.textContent = s.position?.startsWith(
+    "FIELD:",
+  )
+    ? "Na miejscu"
+    : "Pomieszczenie";
   socialBadge(s.unread_social_count);
   $("nav").insertAdjacentHTML(
     "afterbegin",
@@ -437,18 +471,29 @@ function render(remote = false) {
   $("#right").innerHTML =
     btn("hide", "Zamknij ×", "dismiss") +
     "<h2>Zespół</h2><small>Pojazdy służbowe · " +
+    s.team.availableVehicles +
+    " z " +
     s.team.fieldVehiclesTotal +
     "</small>" +
     list(
       s.team.players.map(
         (p) =>
-          (p.afk ? "○ " : p.ready ? "✓ " : "• ") + p.name + " · " + p.profile,
+          (p.afk ? "○ " : p.ready ? "✓ " : "• ") +
+          p.name +
+          " · " +
+          duty.location(p) +
+          " · " +
+          p.profile,
       ),
     ) +
     list(
       s.team.npcSupport.map(
         (n) =>
           n.name +
+          " • " +
+          (n.returnAt ? "W terenie do " + date(n.returnAt) : "Wolny") +
+          " • " +
+          n.advantage +
           " · " +
           ({
             FRESH: "w pełni sił",
@@ -484,8 +529,20 @@ function render(remote = false) {
           "<p><time>" + date(x.date) + "</time><br>" + esc(x.text) + "</p>",
       )
       .join("");
+  if (
+    tab === "Monitoring" &&
+    !s.cases.some((x) => x.id === archiveId && !x.closed)
+  )
+    archiveId =
+      s.cases.find((x) => x.id === c.id && !x.closed)?.id ||
+      s.cases.find((x) => !x.closed)?.id;
   if (tab === "Po Drodze" && $("#social")) return portal.update(s, c);
-  if (remote && tab === "Monitoring" && $("#monitor") && monitor.update(c))
+  if (
+    remote &&
+    tab === "Monitoring" &&
+    $("#monitor") &&
+    monitor.update(s.cases.find((x) => x.id === archiveId) || c)
+  )
     return;
   if (
     remote &&
@@ -515,30 +572,22 @@ function render(remote = false) {
   main.dataset.case = chosen;
   const top =
     '<div class="heading"><h2>' +
-    esc(tab) +
+    esc(tab === "Odprawa" ? "Tablica dyżurki" : tab) +
     "</h2>" +
-    btn("page:0", "Biuro  ×", "back") +
+    btn("page:0", "Zamknij  ×", "back") +
     "</div>";
   if (!index) {
-    main.innerHTML =
-      room() +
-      '<section class="brief"><small>Dyżurka</small><h2>' +
-      esc(c.title) +
-      "</h2>" +
-      btn("page:10", "Otwórz odprawę", "briefing") +
-      (c.tier === "TUTORIAL" && c.closed
-        ? btn("dispatch:SLICE", "Rozpocznij S-01", "primary")
-        : "") +
-      (s.pendingActions.length
-        ? "<p>" +
-          esc(s.pendingActions[0].label) +
-          " · " +
-          date(s.pendingActions[0].endIso) +
-          "</p>"
-        : "") +
-      "</section>";
+    main.innerHTML = duty.scene(s, c);
+    duty.photograph(s.currentLocation).catch(() => {});
   } else {
-    main.innerHTML = frame(index, top + screen());
+    main.innerHTML = [3, 6, 10].includes(index)
+      ? '<div class="workspace ' +
+        (index === 3 ? "map" : index === 6 ? "interview" : "dispatch-wall") +
+        '"><div class="surface">' +
+        top +
+        screen() +
+        "</div></div>"
+      : frame(index, top + screen());
     if (index === 8) portal.mount($("#social"), s, c);
     if (index === 1 && $("#recordCopy"))
       monitor.preview(
@@ -546,19 +595,31 @@ function render(remote = false) {
         c,
         c.documents.find((x) => x.id === docId),
       );
-    if (tab === "Monitoring") monitor.mount($("#monitor"), c);
+    if (tab === "Monitoring")
+      monitor.mount(
+        $("#monitor"),
+        s.cases.find((x) => x.id === archiveId) || c,
+      );
     if (scroll) $(".surface").scrollTop = scroll;
     if (index === 3) {
       if (keep[0] !== undefined && $("#actor")) {
         $("#actor").value = keep[0];
         $("#transit").checked = keep[1];
-        $("#hours").value = keep[2];
+        if ($("#hours") && keep[2]) $("#hours").value = keep[2];
+        if ($("#actor").selectedOptions[0]?.disabled) $("#actor").value = "";
+        $("#actor").dispatchEvent(new Event("change", { bubbles: true }));
       }
       const points = map?.places || c.locations;
-      monitor.map(points, placeId, mount, unmount, (id) => {
-        placeId = id;
-        render();
-      });
+      monitor.map(
+        points,
+        placeId,
+        (pts, id, cb) => mount(pts, id, cb, s.team.players),
+        unmount,
+        (id) => {
+          placeId = id;
+          render();
+        },
+      );
     }
   }
   highlights(blocks(), docId);
@@ -575,7 +636,19 @@ function render(remote = false) {
 }
 function screen() {
   if (tab === "Monitoring")
-    return laptop() + '<section id="monitor"></section>';
+    return (
+      laptop() +
+      select(
+        "archiveCase",
+        s.cases
+          .filter((x) => !x.closed)
+          .map((x) =>
+            opt(x.id, "DVR • " + x.title, x.id === (archiveId || c.id)),
+          )
+          .join(""),
+      ) +
+      '<section id="monitor"></section>'
+    );
   if (tab === "Notatnik")
     return (
       '<small>Prywatne zapiski</small><textarea rows="7" id="notes" placeholder="Zapisz własne spostrzeżenia…" maxlength="8000">' +
@@ -585,6 +658,7 @@ function screen() {
     );
   if (tab === "Odprawa")
     return (
+      duty.board(s, c) +
       "<h3>" +
       esc(c.title) +
       "</h3>" +
@@ -597,26 +671,11 @@ function screen() {
       (c.intro ? "<blockquote>" + esc(c.intro) + "</blockquote>" : "") +
       btn("page:1", "Otwórz akta", "primary") +
       btn("page:9", "Notatnik") +
-      (s.sandbox
-        ? "<h3>Sprawy zespołu</h3>" +
-          s.cases
-            .filter((x) => !x.closed)
-            .map((x) =>
-              btn(
-                "case:" + x.id,
-                x.title + (x.deadline ? " · " + date(x.deadline) : ""),
-              ),
-            )
-            .join("")
-        : c.tier === "TUTORIAL" && !c.closed
-          ? ""
-          : "<hr><h3>Kolejne zgłoszenie</h3>" +
-            (c.tier === "TUTORIAL" && c.closed
-              ? btn("dispatch:SLICE", "Rozpocznij S-01", "primary")
-              : "") +
-            btn("dispatch:MAIN", "Główne") +
-            btn("dispatch:SIDE", "Poboczne") +
-            btn("dispatch:MICRO", "Mikrointerwencja")) +
+      (!s.sandbox && c.closed
+        ? btn("dispatch:MAIN", "Główne") +
+          btn("dispatch:SIDE", "Poboczne") +
+          btn("dispatch:MICRO", "Mikrointerwencja")
+        : "") +
       (c.micro
         ? "<article><p>" +
           esc(c.micro.brief) +
@@ -786,33 +845,18 @@ function screen() {
   }
   if (tab === "Rozmowy") {
     const i = s.interview;
-    if (i && i.caseId !== c.id)
-      return laptop() + btn("page:6", "Wróć do rozmowy");
+    if (i && i.caseId !== c.id) return btn("activity", "Wróć do rozmowy");
     if (!i)
       return (
-        laptop() +
-        (!c.people.length ? "<p>Brak dostępnych rozmówców.</p>" : "") +
         (reply ? "<blockquote>" + esc(reply) + "</blockquote>" : "") +
-        c.people
-          .map(
-            (x) =>
-              "<article><h3>" +
-              esc(x.name) +
-              "</h3>" +
-              (x.closed
-                ? "Odmowa składania wyjaśnień"
-                : btn("talk:" + x.index, "Rozmawiaj")) +
-              btn("person:" + x.index, "Przypnij") +
-              "</article>",
-          )
-          .join("")
+        duty.contacts(s, c)
       );
     const materials = [
       ...blocks().map((x) => [x.id, x.playerLabel, x.quote]),
       ...c.documents.map((x) => ["doc:" + x.id, x.title, x.text]),
     ];
     return (
-      laptop() +
+      (i.mirror ? "<h3>Za lustrem weneckim</h3>" : "") +
       '<section class="conversation"><h3>' +
       esc(i.name) +
       "</h3><small>" +
@@ -841,28 +885,38 @@ function screen() {
         )
         .join("") +
       "</div></section>" +
-      (i.mode === "ROZPYTANIE"
-        ? btn("switch-mode", "Do protokołu • art. 233")
-        : "") +
-      '<div class="stack">' +
-      i.options.map((x, j) => btn("ask:" + j, x)).join("") +
-      '</div><div class="materials">' +
-      materials
+      (i.suggestions || [])
         .map(
-          ([id, label, body]) =>
-            '<button type="button" data-material="' +
-            esc(id) +
-            '"><b>' +
-            esc(label) +
-            "</b><span>" +
-            esc(body?.slice(0, 105)) +
-            "</span></button>",
+          (x) =>
+            "<blockquote>" + esc(x.name + " • " + x.quote) + "</blockquote>",
         )
         .join("") +
-      "</div>" +
-      select("show", materials.map(([id, label]) => opt(id, label)).join("")) +
-      btn("present", "Wyłóż kartę", "primary") +
-      btn("close", "Zakończ rozmowę")
+      (i.mirror
+        ? select("show", blockOpts()) +
+          btn("suggest", "Podsuń kartę") +
+          btn("close", "Odejdź od lustra")
+        : '<div class="stack">' +
+          i.options.map((x, j) => btn("ask:" + j, x)).join("") +
+          '</div><div class="materials">' +
+          materials
+            .map(
+              ([id, label, body]) =>
+                '<button type="button" data-material="' +
+                esc(id) +
+                '"><b>' +
+                esc(label) +
+                "</b><span>" +
+                esc(body?.slice(0, 105)) +
+                "</span></button>",
+            )
+            .join("") +
+          "</div>" +
+          select(
+            "show",
+            materials.map(([id, label]) => opt(id, label)).join(""),
+          ) +
+          btn("present", "Wyłóż kartę", "primary") +
+          btn("close", "Zakończ rozmowę"))
     );
   }
   if (tab === "Wniosek") {
@@ -873,7 +927,7 @@ function screen() {
       !c.institutions.find((x) => x.id === "INST_PROKURATURA")?.present
     )
       return (
-        "<p>Złożenie wniosku wymaga obecności w prokuraturze.</p>" +
+        "<p>Złóż raport w kancelarii lub w prokuraturze.</p>" +
         btn("page:3", "Mapa")
       );
     return (
@@ -944,18 +998,29 @@ function mapScreen() {
       opt("", "Miasto") +
         (map?.cities || []).map((x) => opt(x, x, x === map.city)).join(""),
     ) +
-    select(
-      "category",
-      opt("", "Kategoria") +
-        (map?.categories || [])
-          .map((x) => opt(x, x, x === map.category))
-          .join(""),
-    ) +
+    '<details class="layers"><summary>Warstwy • ' +
+    map.labels.length +
+    "</summary><div>" +
+    btn("all", "Wszystkie") +
+    btn("none", "Wyczyść") +
+    map.categories
+      .map(
+        (x, j) =>
+          '<label><input type="checkbox" class="layer" value="' +
+          j +
+          '" ' +
+          (map.labels.includes(x) ? "checked" : "") +
+          ">" +
+          esc(x) +
+          "</label>",
+      )
+      .join("") +
+    "</div></details>" +
     '<input placeholder="Miejsce" id="q" value="' +
     esc(map?.q) +
     '">' +
     btn("places", "Szukaj") +
-    btn("local", "Miejsca sprawy") +
+    btn("local", "Tylko aktywne sprawy") +
     '<label class="camera-switch"><input type="checkbox" id="liveLayer"> Kamery miejskie (LIVE)</label>' +
     "</div>" +
     '<div class="mapgrid"><div><div id="atlas"></div><div class="maptools"><label><input id="streets" type="checkbox"> Ulice online</label><small id="tileStatus"></small><button id="fit">Pokaż całość</button></div></div><div class="travel">' +
@@ -972,31 +1037,47 @@ function mapScreen() {
         .join(""),
     ) +
     (dest
-      ? '<div id="placePhoto"></div>' +
+      ? (s.position === "FIELD:" + dest.poi_id
+          ? btn("page:0", "● Na miejscu • otwórz widok terenowy", "primary")
+          : "") +
+        '<div id="placePhoto"></div>' +
         "<p>" +
         esc(dest.district) +
         " • " +
-        esc(dest.bts_sector) +
-        (dest.offline ? " · symulacja offline" : "") +
+        esc([dest.category, dest.address].filter(Boolean).join(" • ")) +
         "</p>" +
+        '<label><input type="checkbox" id="transit" ' +
+        (publicRide ? "checked" : "") +
+        "> Komunikacja miejska</label>" +
+        "<label>Obsada · wolne auta " +
+        s.team.availableVehicles +
+        "/" +
+        s.team.fieldVehiclesTotal +
         select(
           "actor",
           opt("", "Osobiście") +
-            s.team.npcSupport.map((x) => opt(x.id, x.name)).join(""),
+            s.team.npcSupport
+              .map(
+                (x) =>
+                  "<option " +
+                  (x.returnAt ? "disabled" : "") +
+                  ' value="' +
+                  esc(x.id) +
+                  '">' +
+                  esc(
+                    "Wyślij • " +
+                      x.name +
+                      (x.returnAt ? " • do " + date(x.returnAt) : " • wolny"),
+                  ) +
+                  "</option>",
+              )
+              .join(""),
         ) +
-        '<label><input type="checkbox" id="transit"> Komunikacją miejską</label>' +
-        btn("field:quiet", "Cicha wizyta", "primary") +
-        btn("field:sirens", "Patrol na kogutach") +
-        btn("field:inspect", "Oględziny") +
-        btn("field:camera", "Sprawdź DVR") +
-        (dest.hasCamera ? btn("monitor:archive", "Archiwum DVR") : "") +
-        btn("field:observe", "Obserwacja") +
-        select(
-          "hours",
-          [1, 4, 8, 12, 16].map((x) => opt(x, x + " h")).join(""),
-        ) +
-        btn("field:rest", "Odpoczynek") +
-        (c.tier === "TUTORIAL" && dest.poi_id === c.locations[0]?.poi_id
+        '</label><p id="unit"></p>' +
+        duty.actions(dest) +
+        (c.tier === "TUTORIAL" &&
+        dest.poi_id === c.locations[0]?.poi_id &&
+        s.currentLocation?.poi_id === dest.poi_id
           ? btn("field:owner", "Poproś właściciela o wydanie rzeczy")
           : "")
       : "Brak wyników") +
@@ -1035,13 +1116,30 @@ document.addEventListener("change", (e) => {
     return;
   }
   if (id === "show") return selectMaterial();
-  if (id === "case") {
-    inst = act = placeId = docId = null;
-    chosen = v;
-    tab = "Dyżurka";
-    map = null;
-    reply = null;
-  } else if (id === "doc") docId = v;
+  if (id === "archiveCase") {
+    archiveId = v;
+    render();
+    return;
+  }
+  if (id === "actor") {
+    const go = $('.travel [data-do="field:travel"]');
+    if (go)
+      go.textContent = v
+        ? "Wyślij funkcjonariusza"
+        : map.places.find((x) => x.poi_id === placeId)?.official
+          ? "Wizyta służbowa"
+          : "Jedź osobiście";
+    const member = s.team.npcSupport.find((x) => x.id === v);
+    $("#unit").textContent = member
+      ? "Wyślij funkcjonariusza • " + member.advantage
+      : "";
+    return;
+  }
+  if (e.target.matches(".layer") || id === "city") {
+    filterPlaces();
+    return;
+  }
+  if (id === "doc") docId = v;
   else if (id === "dest") {
     placeId = v;
     inst = null;
@@ -1058,8 +1156,33 @@ document.addEventListener("change", (e) => {
   else return;
   render();
 });
+function filterPlaces() {
+  const labels = [...document.querySelectorAll(".layer:checked")].map(
+    (x) => map.categories[x.value],
+  );
+  const city = val("city"),
+    q = val("q");
+  map = {
+    ...map,
+    city,
+    q,
+    labels,
+    places: map.all.filter(
+      (x) =>
+        labels.includes(x.category) &&
+        (!city || x.city === city) &&
+        [x.name, x.city, x.address, x.district]
+          .join(" ")
+          .toLowerCase()
+          .includes(q.toLowerCase()),
+    ),
+  };
+  unmount(true);
+  inst = null;
+  render();
+  $(".layers").open = true;
+}
 async function run(action) {
-  const previousReports = s.reports.length;
   const [op, v] = action.split(":"),
     me = s.team.players.find((x) => x.id === s.playerId);
   if (op === "menu") {
@@ -1087,21 +1210,101 @@ async function run(action) {
     switchSession(old);
     return;
   }
+  if (op === "guide") {
+    duty.guide(v);
+    duty.header(
+      s,
+      c,
+      tab,
+      profiles.profiles.find((x) => x.id === s.profileId),
+    );
+    return;
+  }
+  if (op === "pause" || op === "vote") {
+    await post(op, { answer: v, id: s.vote?.id });
+    render(true);
+    return;
+  }
+  if (op === "room") {
+    await post("room", { room: v });
+    tab = pages[0];
+  }
+  if (op === "activity") {
+    chosen = s.activity.caseId;
+    tab = s.activity.talk ? pages[6] : pages[10];
+  }
+  if (op === "abort") {
+    await post("activity/cancel");
+    tab = pages[0];
+  }
+  if (op === "prok" || op === "site") {
+    inst = op === "prok" ? "INST_PROKURATURA" : v;
+    act = null;
+    tab = pages[5];
+  }
+  if (op === "phone" || op === "summon" || op === "chief" || op === "city") {
+    if (op === "summon") await post("summon", { index: +v });
+    const box = $("#modal");
+    box.innerHTML =
+      btn("cancel", "Zamknij ×", "dismiss") +
+      (op === "city"
+        ? "<h2>Sytuacja w mieście</h2>" +
+          list([
+            s.weather,
+            ...s.events,
+            ...s.reports.slice(0, 4).map((x) => x.text),
+          ])
+        : op === "chief"
+          ? "<h2>Naczelnik • odprawa</h2><p>Presja w wydziale · " +
+            esc(s.team.pressure) +
+            "</p>" +
+            list(s.reports.slice(0, 3).map((x) => x.text)) +
+            btn("statement", "Komunikat dla prasy") +
+            btn("family", "Powiadom rodzinę")
+          : "<h2>Telefon • " +
+            esc(c.title) +
+            "</h2>" +
+            duty.contacts(s, c, true) +
+            btn("page:3", "Dyżurne placówki"));
+    if (!box.open) box.showModal();
+    if (op === "summon") render(true);
+    return;
+  }
+  if ($("#modal").open && !["ack", "cancel"].includes(op)) $("#modal").close();
+  if (op === "public") {
+    publicRide = true;
+    return run("page:3");
+  }
   if (op === "case") {
+    await post("focus", { caseId: v });
+    tab = pages[10];
     chosen = v;
     docId = inst = act = placeId = reply = null;
     map = null;
   }
   if (op === "monitor") {
-    if (v === "archive") monitor.chooseArchive(placeId);
+    if (v === "archive") {
+      const id = tab === "Mapa" ? placeId : s.currentLocation.poi_id;
+      archiveId =
+        s.cases.find(
+          (x) => !x.closed && x.locations.some((y) => y.poi_id === id),
+        )?.id || c.id;
+      monitor.chooseArchive(id);
+    }
     tab = "Monitoring";
     map = null;
   }
   if (op === "page") {
+    if (v === "0" && tab === "Rozmowy" && s.interview)
+      await post("interviews/" + s.interview.id + "/close", {
+        caseId: s.interview.caseId,
+      });
     if (pages[v] === "Mapa") {
       const data = await api("places");
-      map = { ...data, all: data.places, places: c.locations };
-      placeId = null;
+      map = { ...data, all: data.places, labels: data.categories };
+      placeId = s.position.startsWith("FIELD:")
+        ? s.currentLocation.poi_id
+        : c.locations[0]?.poi_id;
       inst = null;
     } else map = null;
     tab = pages[v];
@@ -1113,6 +1316,7 @@ async function run(action) {
     sessionStorage.removeItem("notes" + s.playerId);
   }
   if (op === "dispatch") {
+    tab = pages[10];
     await post("dispatch", { tier: v });
     chosen = s.cases.at(-1).id;
   }
@@ -1192,40 +1396,71 @@ async function run(action) {
     return;
   }
   if (op === "loc") placeId = v;
-  if (op === "places") {
-    const f = { city: val("city"), category: val("category"), q: val("q") };
+  if (["places", "local", "none", "all"].includes(op)) {
     inst = null;
-    map = {
-      all: map.all,
-      ...(await api("places?" + new URLSearchParams(f))),
-      ...f,
-    };
+    if (op === "places") {
+      const q = val("q"),
+        city = val("city");
+      const data = await api(
+        "places" + (q || city ? "?" + new URLSearchParams({ q, city }) : ""),
+      );
+      map = {
+        ...map,
+        q,
+        city,
+        places: data.places.filter((p) => map.labels.includes(p.category)),
+      };
+    } else {
+      const known = new Set(
+        s.cases
+          .filter((x) => !x.closed)
+          .flatMap((x) => x.locations.map((p) => p.poi_id)),
+      );
+      map = {
+        ...map,
+        city: "",
+        q: "",
+        labels: op === "none" ? [] : map.categories,
+        places: map.all.filter(
+          (x) => op === "all" || (op === "local" && known.has(x.poi_id)),
+        ),
+      };
+    }
+    unmount(true);
   }
-  if (op === "local") inst = null;
-  if (op === "local")
-    map = { ...map, places: c.locations, q: "", city: "", category: "" };
-  if (["local", "places"].includes(op)) unmount(true);
   if (op === "micro")
     await post("micro/choose", { choiceId: c.micro.choices[+v].id });
-  if (op === "travel")
+  if (["travel", "field", "return"].includes(op)) {
+    const delegate = op === "field" && tab === "Mapa" ? val("actor") : null;
+    const poiId =
+      op === "return"
+        ? "ANC_GDA_WRZ_HQ"
+        : op === "travel"
+          ? c.institutions.find((i) => i.id === inst).site
+          : tab === "Mapa"
+            ? placeId
+            : s.currentLocation.poi_id;
     await post("field", {
-      code: "quiet",
-      poiId: c.institutions.find((x) => x.id === inst).site,
-      transit: $("#transit")?.checked,
-    });
-  if (op === "field")
-    await post("field", {
-      code: v,
-      poiId: placeId,
-      delegate: val("actor"),
+      code: op === "field" ? v : "travel",
+      poiId,
+      delegate,
       hours: +val("hours"),
       transit: $("#transit")?.checked,
     });
+    if (delegate) notify("Zlecenie przekazane przez dyżurnego");
+    else {
+      chosen = s.focus || chosen;
+      publicRide = false;
+      tab = pages[0];
+      if (v === "camera" && map) tab = pages[3];
+    }
+  }
   if (op === "talk") {
     reply = null;
     await post("interviews/start", { index: +v });
+    tab = pages[6];
   }
-  if (["ask", "switch-mode", "present", "close"].includes(op)) {
+  if (["ask", "suggest", "present", "close"].includes(op)) {
     const id = s.interview.id,
       key = val("show") || "";
     await post("interviews/" + id + "/" + op, {
@@ -1245,8 +1480,6 @@ async function run(action) {
       force: op === "force",
     });
   render();
-  if (op === "ready" && s.reports.length > previousReports)
-    notify("Nowy meldunek · otwórz panel zespołu");
 }
 document.addEventListener("click", async (e) => {
   const tile = e.target.closest("[data-material]");
@@ -1262,8 +1495,6 @@ document.addEventListener("click", async (e) => {
       person: "Osoba przypięta",
       link: "Zapisano powiązanie",
       notes: "Zapisano notatkę",
-      travel: "Wyjazd zaplanowany. Potwierdź gotowość.",
-      field: "Zlecono czynność. Wybierz Gotowość, aby przesunąć czas.",
       ack: "Wysłano wniosek",
       request: "Wysłano wniosek",
       statement: "Przekazano komunikat",

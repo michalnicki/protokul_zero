@@ -1,3 +1,6 @@
+import { initialize, tick, participantsChanged } from "./duty.mjs";
+import { advance } from "./engine.mjs";
+import { inRegion } from "./world.mjs";
 import { createRequire } from "node:module";
 import fs from "node:fs";
 import path from "node:path";
@@ -34,6 +37,8 @@ const ui = fileURLToPath(new URL("../../frontend/m04/", import.meta.url));
 const require = createRequire(import.meta.url);
 const scenes = require("../../frontend/assets/scenes.js");
 const media = new Map([
+  ["/department.png", [ui + "department.png", "image/png"]],
+  ["/coast.json", [ui + "coast.json", "application/json"]],
   [
     "/districts.json",
     [path.resolve(ui, "../../engine/districts.json"), "application/json"],
@@ -83,11 +88,20 @@ export function createServer(
   const photo = createPhotos(providers);
   const mediaProof = (p, url) =>
     createHmac("sha256", p.token).update(url).digest("hex");
+  function credit(pic) {
+    return pic?.license?.includes("M04")
+      ? { ...pic, author: "", license: "" }
+      : pic;
+  }
+  function cleanPoint(x) {
+    return x.photo ? { ...x, photo: credit(x.photo) } : x;
+  }
   function view(s, p) {
     const state = social.decorateState(s, engineView(s, p));
     state.sessionId = s.campaignId;
     state.session = sessions.meta(s);
     for (const c of state.cases) {
+      if (s.duty) c.locations = c.locations.map(cleanPoint);
       const history = s.cases.find((x) => x.id === c.id).history;
       for (const doc of c.documents)
         if (doc.template === "monitoring")
@@ -95,10 +109,46 @@ export function createServer(
     }
     return state;
   }
+  const live = new Map();
+  const ticker = setInterval(() => {
+    const wall = Date.now();
+    for (const [room, last] of live) {
+      const ms = Math.floor((wall - last) / 1000) * 1000;
+      if (ms < 1000) continue;
+      try {
+        const s = structuredClone(room.s);
+        if (tick(s, ms, wall, advance)) commit(room, s);
+        else if (!s.clock.pausedBy) {
+          room.s.clock = s.clock;
+          for (const client of room.clients.keys())
+            if (client.readyState === 1)
+              client.send(
+                encode({
+                  type: "clock",
+                  sessionId: s.campaignId,
+                  clock: s.clock,
+                  wall,
+                }),
+              );
+        }
+        live.set(room, last + ms);
+      } catch {
+        console.error("M04 • Nie udało się zsynchronizować zegara.");
+      }
+    }
+  }, 1000).unref();
   function commit(r, s) {
+    const trip = s.trip?.id !== r.s?.trip?.id ? s.trip : null;
+    if (s.duty) participantsChanged(s);
     preserve(s);
     social.record(s);
     sessions.save(r, s);
+    if (trip)
+      for (const client of r.clients.keys())
+        if (client.readyState === 1)
+          client.send(
+            encode({ type: "transit", sessionId: s.campaignId, ...trip }),
+          );
     for (const [client, id] of r.clients)
       if (client.readyState === 1)
         client.send(
@@ -136,18 +186,21 @@ export function createServer(
   }
   let closing = false;
   const streams = new Set();
-  function attach(r, token, client) {
+  function attach(r, token, client, modern = false) {
     const s = structuredClone(r.s),
       p = auth(s, token);
+    if (modern) initialize(s);
     check(p.online || active(s).length < 8);
     p.online = true;
     scale(s);
     refill(s);
     r.clients.set(client, p.id);
+    if (s.duty && !live.has(r)) live.set(r, Date.now());
     try {
       commit(r, s);
     } catch (e) {
       r.clients.delete(client);
+      if (!r.clients.size) live.delete(r);
       throw e;
     }
     return () => {
@@ -157,14 +210,19 @@ export function createServer(
         [...r.clients.values()].includes(p.id)
       )
         return;
+      if (!r.clients.size) live.delete(r);
       const state = structuredClone(r.s),
         who = auth(state, token);
       who.online = who.ready = false;
       for (const i of state.interviews)
-        if (i.participants.includes(who.id) && i.participants.length > 1)
+        if (
+          !state.duty &&
+          i.participants.includes(who.id) &&
+          i.participants.length > 1
+        )
           i.participants = i.participants.filter((x) => x !== who.id);
       scale(state);
-      reconsider(state);
+      if (!s.duty) reconsider(state);
       try {
         commit(r, state);
       } catch {
@@ -227,6 +285,8 @@ export function createServer(
         [
           "/",
           "/app.js",
+          "/duty.js",
+          "/duty.css",
           "/lobby.js",
           "/lobby.css",
           "/social.js",
@@ -324,8 +384,10 @@ export function createServer(
         const pin = await makePIN(b.pin);
         const s = fresh({
           ...b,
+          ...(modern || b.mode ? { weather: undefined, events: [] } : {}),
           sandbox: b.sandbox ?? (modern && b.tutorialEnabled == null),
         });
+        if (modern || b.mode) initialize(s);
         const r = sessions.create(s, { mode, label }, pin);
         const p = join(s, {
           ...b,
@@ -370,6 +432,7 @@ export function createServer(
           );
         // Re-read after the asynchronous PIN check. Another join may have committed.
         const s = structuredClone(r.s);
+        if (route.startsWith("/api/sessions/")) initialize(s);
         const p = returning
           ? auth(s, token)
           : mode === "solo"
@@ -399,15 +462,24 @@ export function createServer(
             (x) => x.poi_id === loc[1],
           );
           check(point && publicPlace(s, loc[1]), "Nieznane miejsce");
-          return sendPicture(res, await photo(point));
+          const pic = await photo(point);
+          return sendPicture(
+            res,
+            pic && s.duty ? { ...pic, credit: credit(pic.credit) } : pic,
+          );
         }
-        if (route === "/api/cameras/public") return send(await cameras.list(q));
+        if (route === "/api/cameras/public") {
+          const data = await cameras.list(q);
+          return send(
+            s.duty ? { ...data, cameras: data.cameras.filter(inRegion) } : data,
+          );
+        }
         const frame = route.match(
           /^\/api\/cameras\/public\/tristar\/(\d+)\/frame$/,
         );
         if (frame) return sendPicture(res, await cameras.frame(frame[1]));
         if (route === "/api/cameras/anpr/hits")
-          return send(hits(s, q.get("caseId")));
+          return send(hits(s, s.duty ? null : q.get("caseId")));
         const gate = route.match(/^\/api\/cameras\/anpr\/([\w-]+)\/image$/);
         if (gate) return sendPicture(res, gatePhoto(s, gate[1]));
         if (route === "/api/dvr/archive")
@@ -439,19 +511,25 @@ export function createServer(
         return send(social.read(s, author[1], q, p));
       if (!post && route === "/api/places") {
         const places = [...atlas.places, ...s.extra]
-          .filter((x) => publicPlace(s, x.poi_id))
-          .map((x) => social.decorate(poi(s, x)))
+          .filter((x) => publicPlace(s, x.poi_id) && inRegion(x.coords))
+          .map((x) =>
+            s.duty
+              ? cleanPoint(social.decorate(poi(s, x)))
+              : social.decorate(poi(s, x)),
+          )
           .filter(
             (x) =>
               (!q.get("city") || x.city === q.get("city")) &&
               (!q.get("category") || x.category === q.get("category")) &&
-              norm(x.name + x.district + x.city).includes(
+              norm(x.name + x.district + x.city + (x.address || "")).includes(
                 norm(q.get("q") || ""),
               ),
           );
         return send({
           places,
-          categories: Object.keys(atlas.category_counts),
+          categories: s.duty
+            ? [...new Set(atlas.places.map((x) => poi(s, x).category))]
+            : Object.keys(atlas.category_counts),
           cities: [...new Set(atlas.places.map((x) => x.city))],
         });
       }
@@ -524,7 +602,7 @@ export function createServer(
           const { campaignId, sessionId, token } = JSON.parse(raw);
           const r = load(campaignId, sessionId, ...selectors);
           clearTimeout(timer);
-          client.once("close", attach(r, token, client));
+          client.once("close", attach(r, token, client, !!sessionId));
         } catch {
           client.close(1008);
         }
@@ -540,6 +618,7 @@ export function createServer(
     return close(callback);
   };
   server.on("close", () => {
+    clearInterval(ticker);
     social.close();
     clearInterval(heartbeat);
     ws.close();

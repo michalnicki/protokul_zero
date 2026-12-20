@@ -84,11 +84,18 @@ async function play(t, index) {
       .click();
   const tab = async (i) => {
     if ([2, 9].includes(i)) {
-      if (!(await page.locator(".room").count())) await click("page:0");
+      if (!(await page.locator(".room").count())) await action("room:BIURO");
       return page.locator('.hot[data-do="page:' + i + '"]').click();
     }
-    if (i === 6) await tab(4);
-    if (i === 5) return click("page:5");
+    if (i === 6) {
+      await action("room:SALA");
+      return click("page:6");
+    }
+    if (i === 5) {
+      if (await page.locator('[data-do="page:5"]').count())
+        return click("page:5");
+      return click("site:" + current().institutions.find((i) => i.present).id);
+    }
     const nav = page.locator('nav [data-do="page:' + i + '"]');
     if (
       i !== 6 &&
@@ -147,7 +154,7 @@ async function play(t, index) {
     await tab(3);
     await choose("dest", current().locations[n].poi_id);
     await action("field:" + op);
-    await ready();
+    assert.equal(s.position, "FIELD:" + current().locations[n].poi_id);
   };
   const mark = async (n, k, label) => {
     const d = module.documents[n];
@@ -194,8 +201,7 @@ async function play(t, index) {
     const here = () => current().institutions.find((i) => i.id === id);
     if (!here().present) {
       await action("travel");
-      assert.ok(!here().present);
-      await ready();
+      assert.equal(s.currentLocation.poi_id, here().site);
     }
     assert.ok(here().present);
     return here();
@@ -223,7 +229,7 @@ async function play(t, index) {
     assert.ok(s.pendingActions.length > 0);
     await ready();
   };
-  const begin = async (j) => {
+  const begin = async (j, formal = false) => {
     const interview = module.interviews[j];
     if (!current().people.some((x) => x.index === j)) await lookup(interview);
     if (!current().people.some((x) => x.index === j)) {
@@ -235,6 +241,26 @@ async function play(t, index) {
       const at = module.slot_requirements.findIndex((x) => x.slot_key === slot);
       await lookup(module.slot_requirements[at]);
       await visit(at, op);
+    }
+    if (!formal) {
+      const who = current().people.find((x) => x.index === j);
+      if (!who.local) {
+        await tab(3);
+        await choose(
+          "dest",
+          current().locations.find((p) => p.name === who.site).poi_id,
+        );
+        await action("field:travel");
+      } else await tab(0);
+      return action("talk:" + j);
+    }
+    if (s.position.startsWith("FIELD:")) await action("return");
+    if (!current().people.find((x) => x.index === j).present) {
+      await action("room:BIURO");
+      await click("phone");
+      await action("summon:" + j);
+      await click("cancel");
+      await ready();
     }
     await tab(6);
     await action("talk:" + j);
@@ -433,22 +459,29 @@ test("PC • wybór profilu i zmiana sprawy w piaskownicy", async (t) => {
   const { url } = await setup(t);
   page.setDefaultTimeout(5000);
   await page.goto(url);
-  await page.waitForSelector("#profile option:nth-child(9)", {
-    state: "attached",
-  });
-  const [id] = await page.selectOption("#profile", { index: 3 });
+  await page.click("#sandbox");
+  const card = page.locator(".officer").nth(2);
+  assert.equal(await page.locator(".officer").count(), 8);
+  await card.click();
+  const id = await card.getAttribute("data-profile");
   const response = page.waitForResponse((r) =>
     r.url().endsWith("/api/campaigns"),
   );
-  await page.click("#sandbox");
+  await page.click("#confirm-officer");
   const data = await (await response).json();
   safe(data);
   assert.equal(data.state.profileId, id);
   await page.waitForSelector("#case");
-  assert.equal(await page.locator("#case option").count(), 4);
+  await page.click("#case");
+  assert.equal(await page.locator(".file-tab").count(), 4);
   const selected = data.state.cases[2];
-  await page.selectOption("#case", selected.id);
-  await page.click(".hot[data-do='page:1']");
+  if (!(await page.locator(".file-tab").count())) await page.click("#case");
+  {
+    const focus = page.waitForResponse((r) => r.url().endsWith("/focus"));
+    await page.click('[data-do="case:' + selected.id + '"]');
+    await focus;
+  }
+  await page.click("main [data-do='page:1']");
   assert.equal(
     await page.locator("#paper").textContent(),
     selected.documents[0].text,
@@ -463,8 +496,13 @@ test("PC • wybór profilu i zmiana sprawy w piaskownicy", async (t) => {
   );
   await page.reload();
   await page.waitForSelector("#case");
-  await page.selectOption("#case", selected.id);
-  await page.click(".hot[data-do='page:1']");
+  if (!(await page.locator(".file-tab").count())) await page.click("#case");
+  {
+    const focus = page.waitForResponse((r) => r.url().endsWith("/focus"));
+    await page.click('[data-do="case:' + selected.id + '"]');
+    await focus;
+  }
+  await page.click("main [data-do='page:1']");
   assert.equal(
     await page.locator("#paper").textContent(),
     selected.documents[0].text,

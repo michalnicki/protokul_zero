@@ -1,3 +1,30 @@
+import { calendar } from "./records.mjs";
+const categories = {
+  urzedy_prawo_edukacja: "Urzędy i uczelnie",
+  zdrowie_i_pomoc: "Zdrowie i pomoc",
+  przemysl_port_moto: "Przemysł i port",
+  komunikacja_wezly: "Transport",
+  kultura_sport_rozrywka: "Kultura i sport",
+  zielen_woda_otwarta: "Parki i plaże",
+  handel_i_uslugi: "Handel i usługi",
+  gastronomia_i_noc: "Gastronomia",
+  noclegi_i_turystyka: "Noclegi i turystyka",
+  finanse_i_slad_cyfrowy: "Finanse",
+};
+export const inRegion = ({ lat, lng } = {}) =>
+  Number.isFinite(lat) &&
+  Number.isFinite(lng) &&
+  lat >= 54.15 &&
+  lat <= 54.72 &&
+  lng >= 18.15 &&
+  lng <= 19.08;
+const tidy = (t) =>
+  String(t || "")
+    .replace(
+      /\s*\([^()]*lokacja fabularna[^()]*\)|BTS_\w+|Po Drodze · Materiał własny M04/gi,
+      "",
+    )
+    .trim();
 import fs from "node:fs";
 import { emitSocial, outcome } from "./social_events.mjs";
 import { randomUUID, randomInt } from "node:crypto";
@@ -69,7 +96,9 @@ export const modifiers = (p) =>
   profiles.find((x) => x.profile_id === p?.profileId)?.modifiers || {};
 export function assignProfile(s, p, id) {
   const free = profiles.filter(
-    (x) => !s.team.players.some((y) => y !== p && y.profileId === x.profile_id),
+    (x) =>
+      !s.pendingActions.some((a) => a.actorId === x.profile_id) &&
+      !s.team.players.some((y) => y !== p && y.profileId === x.profile_id),
   );
   const choice = id ? free.find((x) => x.profile_id === id) : free[0];
   check(choice, "Profil niedostępny. Wybierz inny profil.");
@@ -203,6 +232,7 @@ export function knownSlot(c, slot) {
   );
 }
 export function publicPlace(s, id) {
+  if (s.duty && atlas.places.some((x) => x.poi_id === id)) return true;
   return !s.cases.some(
     (c) => !c.closed && c.slots.some((x) => x.id === id && !knownSlot(c, x)),
   );
@@ -237,6 +267,33 @@ export function poi(s, p) {
     bts_sector,
     cctv,
   } = p;
+  if (s.duty) {
+    const official =
+      Object.values(sites).includes(poi_id) ||
+      [
+        "komenda_komisariat",
+        "sad_prokuratura",
+        "szpital_sor",
+        "urzad_miasta",
+      ].includes(subcategory);
+    const actions = official
+      ? ["travel"]
+      : ["travel", "quiet", "sirens", "inspect", "observe"];
+    if (!official && cctv.has_camera) actions.push("camera");
+    return {
+      poi_id,
+      city,
+      district: tidy(district),
+      coords,
+      category: categories[category] || "Pozostałe miejsca",
+      name: tidy(s.config.useRealPoiNames ? p.real_name : p.public_alias),
+      address: p.source === "simulation" ? "" : tidy(p.address),
+      official,
+      actions,
+      hasCamera: cctv.has_camera,
+      retention: cctv.retention_days,
+    };
+  }
   return {
     poi_id,
     city,
@@ -294,10 +351,9 @@ function resolve(s, t) {
       const sector = atlas.bts_sectors.toSorted(
         (a, b) => distance(coords, a) - distance(coords, b),
       )[0];
-      const label = (f.subcategory || req.slot_key.slice(4)).replaceAll(
-          "_",
-          " ",
-        ),
+      const label = String(
+          [f.subcategory || req.slot_key.slice(4)].flat()[0],
+        ).replaceAll("_", " "),
         name =
           label[0].toUpperCase() +
           label.slice(1) +
@@ -372,6 +428,16 @@ export function scale(s) {
           hours: s.team.work[id] || 0,
           fatigue: fatigue(s.team.work[id] || 0),
         }));
+  if (s.duty && !(now(s) < s.team.suspendedUntil))
+    s.team.npcSupport = publicProfiles
+      .filter((x) => !s.team.players.some((y) => y.profileId === x.id))
+      .map(({ id, title, advantage }) => ({
+        id,
+        name: title,
+        advantage,
+        hours: s.team.work[id] || 0,
+        fatigue: fatigue(s.team.work[id] || 0),
+      }));
   s.team.limits = [
     [2, 2],
     [2, 3],
@@ -403,7 +469,7 @@ export function news(s, headline, echo) {
     ].map((text) => ({ text, date: s.clock.isoNow })),
   );
 }
-export function dispatch(s, tier, optional = false) {
+export function dispatch(s, tier, optional = false, force = false) {
   const open = s.cases.filter((c) => !c.closed);
   const tags = new Set(open.flatMap((c) => spec(c).collision_tags || []));
   const seeds = (t) =>
@@ -412,6 +478,7 @@ export function dispatch(s, tier, optional = false) {
     );
   const main = tier === "MAIN";
   if (
+    !force &&
     tier !== "TUTORIAL" &&
     open.filter((c) => (c.tier === "MAIN") === main).length >=
       s.team.limits[main ? 0 : 1]
@@ -422,7 +489,7 @@ export function dispatch(s, tier, optional = false) {
   const eligible = templates.filter(
     (t) =>
       (tier === "SLICE" ? t === road : t.tier === tier) &&
-      (t !== road || now(s) === Date.parse(road.start_iso)) &&
+      (s.duty || t !== road || now(s) === Date.parse(road.start_iso)) &&
       !s.config.disabledCaseIds.includes(t.case_id) &&
       !s.cases.some((c) => c.id === t.case_id) &&
       !t.collision_tags?.some((x) => tags.has(x)) &&
@@ -448,6 +515,7 @@ export function dispatch(s, tier, optional = false) {
     history: [],
     closed: false,
   };
+  c.intro = calendar(t, c)(c.intro);
   s.cases.push(c);
   emitSocial(s, c, "on_open", c.start);
   unlock(c);
@@ -531,7 +599,8 @@ export function advanceWorld(s) {
       } else {
         if (e.set_flag) c.flags[e.set_flag] = true;
         if (e.node_impact) mutate(s, e.node_impact);
-        if (e.report_text) report(s, t.title + " • " + e.report_text);
+        if (e.report_text)
+          report(s, t.title + " • " + calendar(t, c)(e.report_text));
         c.phase = c.phase === "SYGNAŁ" ? "ESKALACJA" : "PUNKT KRYTYCZNY";
       }
     }

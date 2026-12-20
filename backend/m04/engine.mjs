@@ -1,3 +1,5 @@
+import { operate, decorateDuty, HQ } from "./duty.mjs";
+import { calendar, splitRecord } from "./records.mjs";
 import {
   check,
   line,
@@ -38,29 +40,23 @@ import {
 import { actionSocial, emitSocial } from "./social_events.mjs";
 const modes = systems.E_mechanika_przesluchan.modes.map((x) => x.mode);
 const db = systems.B_intranet_policyjny;
-function visibleDocument(s, d) {
+export function documents(s, c) {
+  const t = spec(c),
+    dates = calendar(t, c);
   const edit = (text) =>
-    (s.config.useRealPoiNames ? [] : context.overrides).reduce(
-      (v, [from, to]) => v.replaceAll(from, to),
-      text,
+    dates(
+      (s.config.useRealPoiNames ? [] : context.overrides).reduce(
+        (v, [from, to]) => v.replaceAll(from, to),
+        text,
+      ),
     );
-  const raw_text = edit(d.raw_text);
-  const hidden_evidence_anchors = d.hidden_evidence_anchors.map((a) => {
-    const span = edit(a.exact_span_text);
-    let start_offset = edit(d.raw_text.slice(0, a.start_offset)).length;
-    if (!raw_text.startsWith(span, start_offset))
-      start_offset = raw_text.indexOf(span);
-    check(start_offset >= 0);
-    return { ...a, start_offset, end_offset: start_offset + span.length };
-  });
-  return { ...d, title: edit(d.title), raw_text, hidden_evidence_anchors };
+  return [
+    ...(t.documents || [])
+      .filter((d) => c.docs.includes(d.doc_id))
+      .flatMap((d) => splitRecord(d, edit)),
+    ...c.history,
+  ];
 }
-const documents = (s, c) => [
-  ...(spec(c).documents || [])
-    .filter((d) => c.docs.includes(d.doc_id))
-    .map((d) => visibleDocument(s, d)),
-  ...c.history,
-];
 const doc = (s, c, id) =>
   check(
     documents(s, c).find((x) => x.doc_id === id),
@@ -136,7 +132,11 @@ function query(s, c, b) {
       continue;
     const key = b.database === "ARCHIWUM_DYZURKI" ? details : name;
     if (!found.has(key))
-      found.set(key, { name, status: x.status || x.oc_status || "", details });
+      found.set(key, {
+        name,
+        status: x.status || x.oc_status || "",
+        details: calendar(t, c)(details),
+      });
   }
   if (b.database === "ARCHIWUM_DYZURKI")
     for (const r of s.reports)
@@ -168,7 +168,12 @@ function cards(s, c, p) {
     const extra = custom.filter((a) => a.institution_id === i.id);
     const site = sites[i.id];
     const present =
-      p.location === site && !s.pendingActions.some((x) => x.actorId === p.id);
+      (p.location === site ||
+        (s.duty &&
+          p.location === HQ &&
+          p.room === "KANCELARIA" &&
+          site === sites.INST_PROKURATURA)) &&
+      !s.pendingActions.some((x) => x.actorId === p.id);
     return {
       id: i.id,
       site,
@@ -307,16 +312,28 @@ function field(s, c, p, b) {
     "Najpierw zakończ bieżącą czynność",
   );
   const code = check(
-    ["quiet", "sirens", "inspect", "camera", "observe", "rest", "owner"].find(
-      (x) => x === b.code,
-    ),
+    [
+      ...(s.duty ? ["travel"] : []),
+      "quiet",
+      "sirens",
+      "inspect",
+      "camera",
+      "observe",
+      "rest",
+      "owner",
+    ].find((x) => x === b.code),
   );
   const slot = c.slots.find((x) => x.id === dest.poi_id);
-  if (slot) check(knownSlot(c, slot));
+  if (slot && !s.duty) check(knownSlot(c, slot));
   if (code === "owner")
     check(spec(c) === tutorial && slot?.key === "LOC_MAGAZYN");
 
-  check(!npc || !["owner", "micro", "sirens"].includes(code));
+  check(
+    !npc ||
+      !(s.duty ? ["owner", "micro"] : ["owner", "micro", "sirens"]).includes(
+        code,
+      ),
+  );
   const from =
     place(s, npc ? s.team[npc.id] : p.location) || place(s, "ANC_GDA_WRZ_HQ");
   const car =
@@ -328,7 +345,7 @@ function field(s, c, p, b) {
     Math.ceil(distance(from.coords, dest.coords) / (car ? 550 : 330)) +
     (car ? 5 : 15);
   const base = minutes,
-    mod = npc ? {} : modifiers(p);
+    mod = npc ? (s.duty ? modifiers({ profileId: npc.id }) : {}) : modifiers(p);
   if (traffic.includes("STORM_BALTIC")) minutes += 15;
   if (
     traffic.includes("DERBY_MATCH_DAY") &&
@@ -344,14 +361,19 @@ function field(s, c, p, b) {
     base * (mod.travel_time_mult ?? 1) +
       (minutes - base) * (mod.traffic_penalty_mult ?? 1),
   );
+  if (s.duty && dest === from) minutes = 0;
   if (code === "sirens") c.flags.sirens = true;
   const duration =
     code === "rest"
       ? 480
       : minutes +
-        (code === "observe"
-          ? Math.max(1, Math.min(16, Number(b.hours) || 1)) * 60
-          : Math.ceil(15 * (mod.field_action_time_mult?.[code] ?? 1)));
+        (code === "travel"
+          ? minutes
+            ? 0
+            : 1
+          : code === "observe"
+            ? Math.max(1, Math.min(16, Number(b.hours) || 1)) * 60
+            : Math.ceil(15 * (mod.field_action_time_mult?.[code] ?? 1)));
   addAction(
     s,
     c,
@@ -362,7 +384,7 @@ function field(s, c, p, b) {
       code,
       actorId,
       car,
-      slot: slot?.key,
+      slot: slot && knownSlot(c, slot) ? slot.key : undefined,
       poiId: dest.poi_id,
       npc: !!npc,
       dvr: mod.dvr_voluntary_threshold_bonus || 0,
@@ -374,6 +396,11 @@ function finish(s, a) {
   const c = s.cases.find((x) => x.id === a.caseId),
     code = a.code;
   if (c.closed) return;
+  if (a.type === "summons") {
+    (c.summoned ??= []).push(a.index);
+    report(s, a.label + " • w komendzie");
+    return;
+  }
   if (a.type === "micro") {
     const chosen = check(spec(c).choices.find((x) => x.id === a.choiceId));
     mutate(s, chosen.node_impact);
@@ -427,7 +454,7 @@ function finish(s, a) {
   const dest = place(s, a.poiId);
   s.district = dest.district;
   if (a.npc) {
-    s.team[a.actorId] = a.poiId;
+    s.team[a.actorId] = s.duty ? HQ : a.poiId;
     const h = (s.team.work[a.actorId] =
       code === "rest" ? 0 : (s.team.work[a.actorId] || 0) + a.duration / 60);
     scale(s);
@@ -485,7 +512,7 @@ function finish(s, a) {
       .filter((x) => x.cctv.has_camera)
       .map(
         (x) =>
-          x.public_alias +
+          (s.duty ? poi(s, x).name : x.public_alias) +
           " • DVR " +
           iso(now(s) + x.cctv.clock_drift_sec * 1000) +
           " • " +
@@ -531,7 +558,7 @@ export function reconsider(s) {
     ready(s, p, { minutes: p.wait });
   }
 }
-function advance(s, until) {
+export function advance(s, until) {
   const before = now(s);
   s.clock.isoNow = iso(until);
   s.clock.dayIndex =
@@ -577,7 +604,7 @@ function finishTalk(s, c, i, n) {
       : "Protokół • art. 233 KK") +
     " • " +
     n.name;
-  const text = i.lines.join("\n\n");
+  const text = calendar(spec(c), c)(i.lines.join("\n\n"));
   if (i.note) c.history.push(i.note);
   c.history.push({
     doc_id: i.id,
@@ -625,7 +652,8 @@ function talk(s, c, p, path, b) {
       caseId: c.id,
       index: b.index,
       id: uuid(),
-      mode: modes[0],
+      formal: !!s.duty && !!b.formal,
+      mode: s.duty && b.formal ? modes[1] : modes[0],
       participants: [p.id],
       lines: [],
       presentedAnchorIds: [],
@@ -884,6 +912,11 @@ function submit(s, c, p, b) {
   closeCase(s, c);
 }
 export function command(s, p, path, b) {
+  return s.duty
+    ? operate(s, p, path, b, classic, advance)
+    : classic(s, p, path, b);
+}
+function classic(s, p, path, b) {
   if (path === "notes") {
     check(typeof b.text === "string" && b.text.length <= 8000);
     p.notes = b.text;
@@ -906,7 +939,7 @@ export function command(s, p, path, b) {
       );
       advance(s, Date.parse(road.start_iso));
     }
-    dispatch(s, b.tier);
+    dispatch(s, b.tier, false, !!s.duty);
     return;
   }
   const c = check(
@@ -1015,7 +1048,8 @@ export function command(s, p, path, b) {
       "Zamknij rozmowę i dołącz zapis do akt",
     );
     check(
-      p.location === sites.INST_PROKURATURA &&
+      (p.location === sites.INST_PROKURATURA ||
+        (s.duty && p.location === HQ && p.room === "KANCELARIA")) &&
         !s.pendingActions.some((x) => x.actorId === p.id),
       "Najpierw dotrzyj do placówki.",
     );
@@ -1040,6 +1074,10 @@ export function command(s, p, path, b) {
   check(false);
 }
 export function view(s, p) {
+  const data = snapshot(s, p);
+  return s.duty ? decorateDuty(s, p, data) : data;
+}
+function snapshot(s, p) {
   const { world: w, team: t, board } = s;
   return {
     revision: s.revision,
@@ -1088,7 +1126,7 @@ export function view(s, p) {
       closed: c.closed,
       variantAvailable: c.closed && !!c.selectedSeedId,
       result: c.result,
-      intro: c.intro,
+      intro: calendar(spec(c), c)(spec(c).iwona_intro),
       phase: c.phase,
       start: c.start,
       deadline: c.deadline ? iso(c.deadline) : null,
@@ -1096,7 +1134,7 @@ export function view(s, p) {
       micro:
         c.tier === "MICRO"
           ? {
-              brief: spec(c).brief_doc,
+              brief: calendar(spec(c), c)(spec(c).brief_doc),
               minutes: spec(c).duration_min,
               choices:
                 c.committed || c.closed
@@ -1130,7 +1168,12 @@ export function view(s, p) {
         id: i.id,
         caseId: i.caseId,
         mode: i.mode,
-        lines: i.lines,
+        lines: i.lines.map(
+          calendar(
+            spec(s.cases.find((x) => x.id === i.caseId)),
+            s.cases.find((x) => x.id === i.caseId),
+          ),
+        ),
         trust: i.trust,
         speakers: i.speakers,
         name: npc(

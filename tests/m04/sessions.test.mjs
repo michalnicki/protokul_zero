@@ -147,7 +147,18 @@ test(
       await api("social/mark-read", {}, a);
       assert.equal(cb.frames.length, size);
       await api("cameras/anpr/watch", { plate: "XX9999" }, b);
-      await api("sessions/ready", { ready: true, minutes: 360 }, b);
+      // A warning can stop the skip before the requested six hours.
+      let elapsed = 0;
+      while (elapsed < 360) {
+        const { state: updated } = await api(
+          "sessions/ready",
+          { ready: true, minutes: 360 - elapsed },
+          b,
+        );
+        const minutes = Math.round(updated.session.currentHour * 60);
+        assert.ok(minutes > elapsed && minutes <= 360);
+        elapsed = minutes;
+      }
       const sa = await state(a),
         sb = await state(b);
       assert.equal(sa.unread_social_count, 0);
@@ -373,9 +384,10 @@ test("Lobby • dwie karty, zaproszenie z PIN-em, przełączanie i F5", async (t
     await a.click("#tutorial");
     await a.waitForSelector("#case");
     const first = a.url();
+    await b.click("#coop");
     await b.fill("#session-label", "Test pokoju");
     await b.fill("#session-pin", "4720");
-    await b.click("#coop");
+    await b.click("#confirm-officer");
     await b.waitForSelector("#case");
     const second = b.url();
     assert.notEqual(first, second);
@@ -388,7 +400,8 @@ test("Lobby • dwie karty, zaproszenie z PIN-em, przełączanie i F5", async (t
     await a.reload();
     await a.waitForSelector("#case");
     assert.equal(a.url(), first);
-    assert.equal(await a.locator("#case option").count(), 1);
+    await a.click("#case");
+    assert.equal(await a.locator(".file-tab").count(), 1);
     const guest = await browser.newPage({
       viewport: { width: 390, height: 844 },
     });
@@ -396,6 +409,8 @@ test("Lobby • dwie karty, zaproszenie z PIN-em, przełączanie i F5", async (t
     await guest.goto(second);
     await guest.fill("#join-pin", "4720");
     await guest.click("#join");
+    await guest.locator(".officer").nth(1).click();
+    await guest.click("#confirm-officer");
     await guest.waitForSelector("#case");
     assert.equal(guest.url(), second);
     await b.waitForFunction(() =>

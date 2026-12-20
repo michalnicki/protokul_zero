@@ -1,0 +1,572 @@
+#officers {
+  position: fixed;
+  inset: 0;
+  background:
+    linear-gradient(100deg, #07141afc, #0f2027e8),
+    url(/assets/office.png) center/cover;
+  overflow: auto;
+  padding: 3vh 6vw;
+  color: #e3edef;
+}
+.selection-top,
+.selection-bottom,
+#coop-box,
+.shift-pair {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.selection-top {
+  justify-content: space-between;
+}
+#officers h2 {
+  margin: 0.35em 0;
+  font-size: clamp(23px, 3vw, 40px);
+}
+#officers label {
+  max-width: 380px;
+  display: block;
+  font-size: 14px;
+}
+#officers input {
+  display: block;
+  color: white;
+  background: #091419;
+  border: 1px solid #53656c;
+  padding: 0.7em;
+}
+#cards,
+.dispatch-board {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 265px), 1fr));
+  gap: 14px;
+  margin: 18px 0;
+}
+#cards .officer {
+  text-align: left;
+  white-space: normal;
+  background: #172b32;
+  color: #e6eeef;
+  border: 1px solid #344951;
+  font-size: 14px;
+  line-height: 1.45;
+  display: block;
+  padding: 18px;
+}
+#cards .officer[aria-pressed="true"],
+#cards .officer:hover {
+  border-color: #e4b774;
+  background: #203b44;
+  box-shadow: inset 4px 0 #e4b774;
+}
+.badge-id {
+  float: right;
+  width: 60px;
+  margin-left: 10px;
+  font: 11px monospace;
+  text-align: center;
+  color: #abc5cc;
+}
+.badge-id svg {
+  display: block;
+  fill: currentColor;
+  background: repeating-linear-gradient(#213e49 0 2px, #183641 2px 4px);
+}
+.officer strong {
+  font-size: 18px;
+  line-height: 1.2;
+}
+.officer b {
+  display: block;
+  color: #89d6be;
+  margin: 10px 0 3px;
+}
+.officer b:last-child {
+  color: #efb485;
+}
+.selection-bottom {
+  position: sticky;
+  bottom: 0;
+  padding: 10px;
+  background: #0a1a21ee;
+  justify-content: center;
+}
+#station {
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+}
+header .case {
+  min-width: 0;
+  flex: 1;
+}
+header #case {
+  max-width: 100%;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
+}
+header {
+  gap: 10px;
+  padding-block: 6px;
+}
+#floor {
+  background: #12232a;
+  z-index: 1;
+}
+.rooms,
+.active-task {
+  display: flex;
+  align-items: center;
+  justify-content: safe center;
+  gap: 8px;
+  overflow: auto;
+  white-space: nowrap;
+  padding: 4px 8px;
+}
+.rooms button,
+.active-task button {
+  border: 0;
+  background: transparent;
+  color: #c6d3d9;
+  font-size: 13px;
+  flex: none;
+  padding: 6px 12px;
+}
+.rooms button:hover,
+.rooms .here,
+.active-task {
+  background: #28414a;
+  color: #ffce8b;
+}
+.rooms button:last-of-type {
+  border-left: 1px solid #52636a;
+}
+.active-task button {
+  border: 1px solid #adc1c8;
+}
+#guide {
+  position: fixed;
+  bottom: 72px;
+  right: 14px;
+  max-width: min(330px, 80vw);
+  padding: 16px;
+  background: #11262ef5;
+  color: #edf4f6;
+  z-index: 10;
+  box-shadow: 0 6px 24px #0005;
+  border-top: 3px solid #efb865;
+  pointer-events: none;
+}
+#guide p {
+  font-size: 14px;
+  line-height: 1.4;
+  margin: 8px 0;
+}
+#guide button {
+  pointer-events: auto;
+  font-size: 12px;
+  padding: 5px 12px;
+}
+#vote {
+  max-width: min(480px, 92vw);
+  color: #e8f4f3;
+  background: #15282e;
+  border: 1px solid #6f888c;
+  padding: 28px;
+}
+#vote::backdrop {
+  background: #030b0ed4;
+}
+.suite,
+.field-view,
+.workspace {
+  position: relative;
+  grid-area: 1/1;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+}
+.suite {
+  background: url(/department.png) 0 0/200% 200%;
+  max-width: 178cqh;
+  max-height: 56.2cqw;
+  box-shadow: 0 0 55px #000a;
+}
+.SALA {
+  background-position: 100% 0;
+}
+.GARAZ {
+  background-position: 0 100%;
+}
+.KANCELARIA {
+  background-position: 100% 100%;
+}
+.suite button {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  background: #0d1a21de;
+  border: 1px solid #e7dbc68f;
+  box-shadow: 0 3px 20px #0006;
+  color: white;
+  font-size: clamp(11px, 1.3vw, 17px);
+}
+.suite button:hover {
+  background: #a0522b;
+}
+.field-view {
+  display: flex;
+  background: #15242b;
+  overflow: auto;
+}
+#field-photo:not(:empty) {
+  flex: 1;
+  min-width: 38%;
+}
+#field-photo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.field-body {
+  margin: auto;
+  padding: 4vmin;
+  max-width: 680px;
+  max-height: 100%;
+  overflow: auto;
+}
+.field-body article {
+  padding: 10px 0;
+  border-top: 1px solid #81959a;
+}
+.field-body button {
+  margin: 4px;
+}
+.workspace > .surface {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  padding: 16px 3%;
+  background: #ece9df;
+  color: #203039;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+.workspace .heading {
+  display: flex;
+  justify-content: space-between;
+}
+.workspace.interview {
+  background: url(/department.png) 100% 0/200% 200%;
+}
+.interview > .surface {
+  left: auto;
+  width: min(760px, 68%);
+  background: #edf1eef2;
+}
+.dispatch-board > section {
+  padding: 12px;
+  background: #d9dedb;
+}
+.dispatch-board h3 {
+  margin-top: 0;
+}
+.dispatch-board .file-tab {
+  width: 100%;
+  text-align: left;
+  background: #fffdf4;
+  color: #192e37;
+  padding: 12px;
+  white-space: normal;
+  border: 1px solid #c6c6bd;
+  margin: 5px 0;
+}
+.dispatch-board .file-tab b {
+  display: block;
+  margin: 7px 0;
+}
+.dispatch-board .current,
+.dispatch-board .file-tab:hover {
+  border-left: 5px solid #9c4920;
+  background: #fff4d8;
+  color: #15242b;
+}
+.workspace.map .surface {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  background: #dce1dc;
+}
+.mapgrid {
+  grid-template-columns: minmax(0, 1.85fr) minmax(265px, 1fr);
+}
+.workspace .filters {
+  grid-template-columns: 1fr auto 1fr auto auto auto;
+  align-items: center;
+}
+.layers summary {
+  cursor: pointer;
+  padding: 9px;
+}
+.layers div {
+  position: absolute;
+  background: white;
+  z-index: 4;
+  padding: 12px;
+  box-shadow: 0 6px 22px #0004;
+  max-height: 50vh;
+  overflow: auto;
+  max-width: 87vw;
+}
+.layers label {
+  display: block;
+  padding: 5px;
+}
+#atlas {
+  background: #7295a7;
+  height: clamp(260px, 57cqh, 860px);
+}
+#atlas .leaflet-tile {
+  filter: saturate(0.6) contrast(0.94);
+}
+#atlas .pin i {
+  pointer-events: none;
+  position: absolute;
+  color: white;
+  font: 11px sans-serif;
+}
+#atlas .pin:before {
+  width: 18px;
+  height: 18px;
+}
+#atlas .cluster {
+  background: #214354;
+  color: white;
+  border: 2px solid #fbf8e9;
+  box-shadow: 0 0 0 5px #25485155;
+  text-align: center;
+  line-height: 26px;
+  border-radius: 50%;
+  font-weight: 600;
+}
+#atlas .patrol {
+  pointer-events: none;
+  text-align: center;
+}
+.patrol span {
+  font-size: 12px;
+  background: #92381d;
+  padding: 2px 5px;
+  color: white;
+}
+@media (max-width: 980px) {
+  .workspace .filters {
+    grid-template-columns: 1fr 1fr;
+  }
+  .mapgrid {
+    grid-template-columns: 100%;
+  }
+  .interview > .surface {
+    width: 100%;
+  }
+  #guide {
+    bottom: 62px;
+    padding: 9px;
+    max-width: 250px;
+  }
+  #guide p {
+    font-size: 12px;
+  }
+  header .case {
+    max-width: 100%;
+  }
+  .field-view {
+    display: block;
+  }
+  #field-photo img {
+    height: 28vh;
+  }
+  .suite {
+    height: 100%;
+    max-height: 100%;
+    background-size: auto 200%;
+    background-position: 16% 0;
+    overflow: auto;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    gap: 18px;
+  }
+  .suite.SALA {
+    background-position: 84% 0;
+  }
+  .suite.GARAZ {
+    background-position: 16% 100%;
+  }
+  .suite.KANCELARIA {
+    background-position: 84% 100%;
+  }
+  .suite button {
+    position: static;
+    transform: none;
+    font-size: 16px;
+  }
+}
+@media (max-width: 580px) {
+  .workspace .filters {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .camera-switch,
+  .filters [data-do="local"] {
+    grid-column: 1/-1;
+  }
+  .layers div {
+    left: 10px;
+  }
+  .workspace > .surface {
+    padding: 10px;
+  }
+  .rooms button {
+    font-size: 12px;
+  }
+  #station header {
+    gap: 4px;
+  }
+  .active-task {
+    font-size: 12px;
+    justify-content: flex-start;
+  }
+}
+@media (max-width: 680px) {
+  #guide {
+    position: static;
+    grid-row: 3;
+    max-width: none;
+    padding: 6px 12px;
+  }
+  #station:has(#guide:not([hidden])) {
+    grid-template-rows: auto auto auto minmax(0, 1fr) auto;
+  }
+  #guide button {
+    padding: 3px 8px;
+  }
+  #guide p {
+    display: inline;
+    margin: 0 6px;
+  }
+}
+#field-photo .local-photo {
+  margin: 0;
+  position: relative;
+  height: 100%;
+}
+#field-photo .local-photo button {
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+}
+#field-photo .local-photo img {
+  width: 100%;
+  height: 100%;
+  max-height: none;
+  object-fit: cover;
+}
+#field-photo figcaption {
+  position: absolute;
+  bottom: 0;
+  background: #0a1a21cc;
+  padding: 5px 12px;
+  color: #ddd;
+}
+#field-photo a {
+  color: inherit;
+}
+@media (max-width: 980px) {
+  #field-photo:not(:empty) {
+    height: 32vh;
+  }
+}
+#shift-kind {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  border: 0;
+  padding: 8px 0;
+}
+#shift-kind legend {
+  padding-top: 12px;
+  font-size: 12px;
+  color: #b8cbd0;
+}
+#officers #shift-kind input {
+  display: inline;
+  width: auto;
+  accent-color: #edb879;
+}
+#officers #shift-kind label {
+  padding: 9px 14px;
+  border: 1px solid #485f66;
+  border-radius: 4px;
+  cursor: pointer;
+}
+#officers #shift-kind label:has(:checked) {
+  background: #233e45;
+  color: #ffca90;
+}
+#station .workspace.map .stations {
+  margin: 0 0 10px;
+}
+#station .workspace.map .stations label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+#station .workspace.map .stations select {
+  margin: 0;
+}
+#station .workspace.map .travel {
+  overflow-wrap: anywhere;
+}
+#station .workspace.map .travel p {
+  margin: 5px 0;
+}
+#station .workspace.map .travel select {
+  max-width: 100%;
+}
+@media (min-width: 1050px) {
+  .workspace.map .heading h2 {
+    margin: 0;
+  }
+  .workspace.map .filters {
+    margin-bottom: 8px;
+  }
+  .workspace.map .travel {
+    max-height: calc(100cqh - 190px);
+    overflow: auto;
+    padding-right: 6px;
+  }
+  .workspace.map #atlas {
+    height: calc(100cqh - 235px);
+  }
+}
+#station .workspace.map .stations label {
+  white-space: nowrap;
+  overflow-wrap: normal;
+}
+#station .workspace.map .stations select {
+  flex: 1;
+  min-width: 0;
+}
+#station .workspace.map .heading h2 {
+  line-height: 1.05;
+}
+#station .workspace.map .stations {
+  margin-block: 0 6px;
+}
+#station .workspace.map .heading {
+  margin-block: 0 6px;
+}

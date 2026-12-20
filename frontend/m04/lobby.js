@@ -58,6 +58,7 @@ export function lobby({ api, start, notify, err, esc, opt, select }) {
   let rooms = [],
     busy = false;
   function enter(raw) {
+    $("#leave-list").click();
     const code = raw.trim();
     const room = rooms.find(
       (x) => x.sessionId.toLowerCase() === code.toLowerCase(),
@@ -143,39 +144,59 @@ export function lobby({ api, start, notify, err, esc, opt, select }) {
     if (e.key === "Enter") $("#join").click();
   };
   for (const id of ["sandbox", "coop", "tutorial", "road", "join"]) {
-    const button = $("#" + id);
-    button.onclick = async () => {
-      if (busy) return;
-      busy = button.disabled = true;
-      try {
-        const joining = id === "join";
-        const mode =
-          id === "coop" ||
-          (["tutorial", "road"].includes(id) && $("#shared-shift").checked)
-            ? "coop"
-            : "solo";
-        const pin = $(joining ? "#join-pin" : "#session-pin").value.trim();
-        if (pin && !/^\d{4,8}$/.test(pin))
-          throw Error("PIN musi mieć od 4 do 8 cyfr.");
-        await start(
-          id,
-          {
-            label: $("#session-label").value.trim(),
-            mode,
-            pin,
-            playerName: $("#name").value,
-          },
-          $("#incoming").dataset.id,
+    $("#" + id).onclick = () => {
+      if (["tutorial", "road"].includes(id)) return launch(id);
+      $("#coop-box").hidden = id !== "coop";
+      $("#shift-kind").hidden = id === "join";
+      $("#lobby").hidden = true;
+      $("#officers").hidden = false;
+      $("#confirm-officer").onclick = () => {
+        const duty = $("[name=duty]:checked").value;
+        return launch(
+          id === "join" || duty === "campaign" ? id : duty,
+          id === "coop",
         );
-        $("#session-pin").value = $("#join-pin").value = "";
-        if (!joining && mode === "coop")
-          notify("W panelu Zespół możesz skopiować link do pokoju.");
-      } catch (e) {
-        err(e);
-      } finally {
-        busy = button.disabled = false;
-      }
+      };
     };
+  }
+  $("#leave-list").onclick = () => {
+    $("#officers").hidden = true;
+    $("#lobby").hidden = false;
+  };
+  async function launch(id, shared = false) {
+    const button = $("#confirm-officer");
+    if (busy) return;
+    busy = button.disabled = true;
+    try {
+      const joining = id === "join";
+      const mode = shared || id === "coop" ? "coop" : "solo";
+      const pin = joining
+        ? $("#join-pin").value.trim()
+        : mode === "coop"
+          ? $("#session-pin").value.trim()
+          : "";
+      if (pin && !/^\d{4,8}$/.test(pin))
+        throw Error("PIN musi mieć od 4 do 8 cyfr.");
+      await start(
+        id,
+        {
+          label: mode === "coop" ? $("#session-label").value.trim() : "",
+          mode,
+          pin,
+          playerName:
+            $("#name").value.trim() ||
+            $(".officer[aria-pressed=true] .badge-id").textContent,
+        },
+        $("#incoming").dataset.id,
+      );
+      $("#session-pin").value = $("#join-pin").value = "";
+      if (!joining && mode === "coop")
+        notify("W panelu Zespół możesz skopiować link do pokoju.");
+    } catch (e) {
+      err(e);
+    } finally {
+      busy = button.disabled = false;
+    }
   }
   refresh()
     .then(() => {
@@ -193,6 +214,7 @@ export function lobby({ api, start, notify, err, esc, opt, select }) {
     .then((r) => (r.ok ? r.json() : null))
     .then((data) => {
       const completed = data?.cases?.filter((x) => x.closed) || [];
+      if (completed.length) $("#exclude").closest("details").hidden = false;
       if (completed.length)
         $("#exclude").parentNode.insertAdjacentHTML(
           "afterend",
