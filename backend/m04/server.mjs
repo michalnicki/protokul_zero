@@ -23,7 +23,8 @@ import {
   poi,
   config,
 } from "./world.mjs";
-import { view, command, reconsider } from "./engine.mjs";
+import { createSocial } from "./social.mjs";
+import { view as engineView, command, reconsider } from "./engine.mjs";
 const ui = fileURLToPath(new URL("../../frontend/m04/", import.meta.url));
 const require = createRequire(import.meta.url);
 const scenes = require("../../frontend/assets/scenes.js");
@@ -125,6 +126,10 @@ function persist(file, s) {
 }
 export function createServer(folder = dir + "saves") {
   fs.mkdirSync(folder, { recursive: true, mode: 0o700 });
+  const social = createSocial();
+  function view(s, p) {
+    return social.decorateState(s, engineView(s, p));
+  }
   const rooms = new Map();
   function load(id) {
     check(/^[0-9a-f-]{36}$/.test(id));
@@ -143,6 +148,7 @@ export function createServer(folder = dir + "saves") {
     return rooms.get(id);
   }
   function commit(r, s) {
+    social.record(s);
     s.revision++;
     persist(r.file, s);
     r.s = s;
@@ -200,6 +206,7 @@ export function createServer(folder = dir + "saves") {
         route = u.pathname,
         q = u.searchParams;
       if (route === "/scenes.json") return send(scenes);
+      if (req.method === "GET" && social.serve(route, res)) return;
       if (media.has(route)) {
         const [file, type] = media.get(route);
         res.writeHead(200, {
@@ -212,6 +219,7 @@ export function createServer(folder = dir + "saves") {
         [
           "/",
           "/app.js",
+          "/social.js",
           "/atlas.js",
           "/desk.js",
           "/paper.css",
@@ -304,10 +312,15 @@ export function createServer(folder = dir + "saves") {
       }
       const p = auth(s, req.headers.authorization?.replace(/^Bearer /, ""));
       if (!post && campaign?.[2] === "state") return send(view(s, p));
+      if (req.method === "GET" && route === "/api/social/feed")
+        return send(social.read(s, null, q));
+      const author = /^\/api\/social\/profile\/([\w-]+)$/.exec(route);
+      if (req.method === "GET" && author)
+        return send(social.read(s, author[1], q));
       if (!post && route === "/api/places") {
         const places = [...atlas.places, ...s.extra]
           .filter((x) => publicPlace(s, x.poi_id))
-          .map((x) => poi(s, x))
+          .map((x) => social.decorate(poi(s, x)))
           .filter(
             (x) =>
               (!q.get("city") || x.city === q.get("city")) &&
@@ -324,7 +337,10 @@ export function createServer(folder = dir + "saves") {
       }
       check(post && p.online, "Połącz się z dyżurką");
       const op = campaign?.[2] || route.slice(5);
-      const result = command(s, p, op, b);
+      const result =
+        op === "social/save-evidence"
+          ? social.save(s, b)
+          : command(s, p, op, b);
 
       commit(r, s);
       send({ state: view(s, p), result });

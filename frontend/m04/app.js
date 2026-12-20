@@ -1,3 +1,4 @@
+import { createPortal, placeFigure } from "./social.js";
 import { room, navigation, frame, threads, highlights } from "./desk.js";
 import { mount, unmount } from "./atlas.js";
 const $ = (q) => document.querySelector(q),
@@ -290,6 +291,20 @@ const laptop = () =>
   btn("page:4", "Intranet", tab === "Intranet" ? "primary" : "") +
   btn("page:6", "Rozmowy", tab === "Rozmowy" ? "primary" : "") +
   "</div>";
+const portal = createPortal({
+  api,
+  err,
+  notify,
+  async save(postId, caseId) {
+    const result = await post("social/save-evidence", { postId, caseId });
+    render(true);
+    return result;
+  },
+  open(id) {
+    docId = id;
+    return run("page:1");
+  },
+});
 function render(remote = false) {
   if (remote && moving) return;
   const wait = val("wait");
@@ -408,6 +423,7 @@ function render(remote = false) {
           "<p><time>" + date(x.date) + "</time><br>" + esc(x.text) + "</p>",
       )
       .join("");
+  if (remote && tab === "Po Drodze" && $("#social")) return portal.update(s, c);
   if (
     remote &&
     (["Akta", "Wniosek", "Instytucje", "Intranet", "Notatnik"].includes(tab) ||
@@ -456,6 +472,7 @@ function render(remote = false) {
       "</section>";
   } else {
     main.innerHTML = frame(index, top + screen());
+    if (index === 8) portal.mount($("#social"), s, c);
     if (scroll) $(".surface").scrollTop = scroll;
     if (index === 3) {
       if (keep[0] !== undefined && $("#actor")) {
@@ -569,7 +586,9 @@ function screen() {
       (d.template === "paragon_fiskalny" ? "receipt" : "") +
       '">' +
       esc(d.text) +
-      '</article><div class="sticky"><input id="label" placeholder="Własna etykieta" maxlength="180">' +
+      "</article>" +
+      placeFigure(d.photo, d.title) +
+      '<div class="sticky"><input id="label" placeholder="Własna etykieta" maxlength="180">' +
       btn("mark", "Zakreśl", "primary") +
       btn("pin", "Przypnij") +
       "</div><small>Zaznacz tekst i nadaj mu etykietę. Na tablicy · " +
@@ -807,20 +826,7 @@ function screen() {
           (r ? btn("force", "Wyślij mimo ryzyka") : ""))
     );
   }
-  if (tab === "Po Drodze")
-    return (
-      "<small>Wiadomości lokalne</small>" +
-      (s.newsFeed
-        .map(
-          (x) =>
-            "<article><time>" +
-            date(x.date) +
-            "</time><p>" +
-            esc(x.text) +
-            "</p></article>",
-        )
-        .join("") || "<p>Brak nowych wpisów.</p>")
-    );
+  if (tab === "Po Drodze") return '<div id="social"></div>';
   if (tab === "Mapa") return mapScreen();
 }
 function stationList() {
@@ -887,7 +893,8 @@ function mapScreen() {
         .join(""),
     ) +
     (dest
-      ? "<p>" +
+      ? placeFigure(dest.photo, dest.name) +
+        "<p>" +
         esc(dest.district) +
         " • " +
         esc(dest.bts_sector) +

@@ -687,6 +687,294 @@ dialog {
 .web .surface small {
   letter-spacing: 1px;
 }
+.web .surface:has(#social) {
+  background: #edf3f6;
+  scrollbar-color: #80adb4 transparent;
+}
+#social {
+  --ink: #133350;
+  --brand: #036a71;
+  --line: #d6e4ea;
+  --control: white;
+  font:
+    14px/1.45 "Segoe UI",
+    sans-serif;
+  color: var(--ink);
+}
+#social button,
+#social input,
+#social select {
+  margin: 0;
+  padding: 7px 9px;
+  border-radius: 10px;
+  font-size: 13px;
+}
+#social button {
+  border: 0;
+  background: transparent;
+  color: var(--brand);
+}
+#social button:hover {
+  background: #daf2ef;
+}
+#social :focus-visible {
+  outline: 2px solid #087c9d;
+  outline-offset: 1px;
+}
+#social .channels,
+#social .lookup,
+#social .facets,
+#social .counts {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+#social .channels {
+  border-bottom: 1px solid #ccdde4;
+  margin-bottom: 10px;
+}
+#social .channels button {
+  flex: 1;
+  border-radius: 0;
+  border-bottom: 3px solid transparent;
+}
+#social .channels [aria-pressed="true"] {
+  border-color: #05a6a2;
+}
+#social .lookup input {
+  flex: 1;
+}
+#social .lookup button,
+#social [data-more] {
+  background: var(--brand);
+  color: white;
+}
+#social .lookup button:hover,
+#social [data-more]:hover {
+  background: #0d5159;
+}
+#social .facets {
+  align-items: start;
+  position: relative;
+}
+#social .facets details {
+  width: 100%;
+  min-width: 0;
+}
+#social [data-clear] {
+  position: absolute;
+  right: 0;
+  font-size: 12px;
+}
+#social summary {
+  padding: 7px 0;
+  font-weight: 600;
+  color: var(--brand);
+  font-size: 13px;
+}
+#social .facet-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px;
+  margin-bottom: 10px;
+}
+#social label {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+  font:
+    12px "Segoe UI",
+    sans-serif;
+}
+#social select {
+  width: 100%;
+  padding: 6px;
+}
+#social .bio,
+#social article {
+  background: white;
+  border: 0;
+  border-radius: 14px;
+  padding: 12px;
+  box-shadow: 0 2px 6px #20364210;
+  margin: 7px 0 12px;
+}
+#social .bio {
+  background: linear-gradient(125deg, #d2f3ec, #fff 70%);
+  border-top: 5px solid #0da398;
+}
+#social .byline {
+  display: flex;
+  align-items: center;
+  text-align: left;
+  gap: 9px;
+  padding: 0;
+  width: 100%;
+  line-height: 1.3;
+  color: var(--ink);
+}
+#social .byline b {
+  font-size: 14px;
+}
+#social .byline i {
+  font-style: normal;
+  color: #0278c6;
+}
+#social .portrait {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  overflow: hidden;
+  color: white;
+  letter-spacing: 0.02em;
+  text-shadow: 0 1px 3px #16233487;
+}
+#social .portrait img {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+#social .bio .portrait {
+  width: 52px;
+  height: 52px;
+  font-size: 17px;
+}
+#social .meta,
+#social .byline span span,
+#social .counts,
+#social .result-total,
+#social .social-status {
+  display: block;
+  color: #506778;
+  font-size: 12px;
+  font-weight: 400;
+}
+#social .meta {
+  margin-top: 5px;
+}
+#social .group-link,
+#social [data-tag] {
+  font-size: 12px;
+  text-align: left;
+  padding: 2px 0;
+}
+#social [data-tag] {
+  color: #185ea4;
+  font-weight: 500;
+}
+#social p {
+  margin: 8px 0;
+  white-space: pre-line;
+}
+#social .people button {
+  margin: 5px 0;
+  padding: 6px;
+  background: white;
+}
+#social .people button:hover {
+  background: #d7f0ec;
+}
+#social .counts {
+  display: flex;
+  justify-content: space-between;
+  margin: 9px 0;
+  padding-bottom: 7px;
+  border-bottom: 1px solid var(--line);
+}
+#social .counts span:first-child {
+  color: #bc365b;
+}
+#social .responses div {
+  border-radius: 11px;
+  background: #eff5f9;
+  padding: 9px;
+  font-size: 13px;
+  margin: 6px 0;
+}
+#social .responses .portrait {
+  width: 27px;
+  height: 27px;
+  font-size: 11px;
+}
+#social .capture,
+#social [data-more] {
+  width: 100%;
+  margin-top: 4px;
+}
+#social .capture {
+  background: #e2f5ef;
+}
+#social .capture.saved {
+  color: #175b9e;
+  background: #e6f1ff;
+}
+#social .capture:hover {
+  background: #c9e8e4;
+}
+#social [hidden] {
+  display: none;
+}
+.local-photo {
+  margin: 10px 0;
+  max-width: 100%;
+}
+.surface .local-photo button,
+#social .local-photo button {
+  display: block;
+  cursor: zoom-in;
+  background: transparent;
+  padding: 0;
+  border: 0;
+  margin: 0;
+  width: 100%;
+}
+.local-photo img {
+  border-radius: 9px;
+  width: 100%;
+  display: block;
+  max-height: 270px;
+  object-fit: cover;
+}
+.travel .local-photo img {
+  height: 132px;
+}
+.docs .local-photo img {
+  object-fit: contain;
+}
+.local-photo figcaption,
+.photo-view figcaption {
+  margin: 5px 0;
+  font:
+    11px/1.35 "Segoe UI",
+    sans-serif;
+  overflow-wrap: anywhere;
+}
+.local-photo a,
+.photo-view a {
+  color: inherit;
+  text-underline-offset: 2px;
+}
+dialog.photo-view {
+  width: fit-content;
+  max-width: 94vw;
+  max-height: 94vh;
+  padding: 12px;
+}
+.photo-view img {
+  display: block;
+  max-width: 87vw;
+  max-height: 72vh;
+  object-fit: contain;
+}
+.photo-view button {
+  display: block;
+  margin: 0 0 10px auto;
+}
 .map .surface {
   left: 10%;
   width: 80%;
