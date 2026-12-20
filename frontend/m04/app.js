@@ -1,4 +1,5 @@
 import { createPortal, placeFigure } from "./social.js";
+import { createMonitoring } from "./dvr.js";
 import { room, navigation, frame, threads, highlights } from "./desk.js";
 import { mount, unmount } from "./atlas.js";
 const $ = (q) => document.querySelector(q),
@@ -68,9 +69,9 @@ const err = (e) => {
   clearTimeout(notice);
   notice = setTimeout(() => (el.hidden = true), 5000);
 };
-async function api(path, body) {
+async function api(path, body, method, raw = false) {
   const res = await fetch("/api/" + path, {
-    method: body ? "POST" : "GET",
+    method: method || (body ? "POST" : "GET"),
     headers: {
       "Content-Type": "application/json",
       Authorization: "Bearer " + session?.token,
@@ -78,6 +79,7 @@ async function api(path, body) {
     },
     body: body ? JSON.stringify(body) : undefined,
   });
+  if (raw && res.ok) return res;
   const j = await res.json();
   if (!res.ok) throw Error(j.error);
   return j;
@@ -148,8 +150,8 @@ $("#profile").onchange = () => {
 };
 for (const id of ["join", "tutorial", "road", "sandbox"])
   $("#" + id).onclick = () => start(id).catch(err);
-async function post(path, body = {}) {
-  const j = await api(path, { caseId: c.id, ...body });
+async function post(path, body = {}, method) {
+  const j = await api(path, { caseId: c.id, ...body }, method);
   if (j.state && j.state.revision >= s.revision) s = j.state;
   return j.result;
 }
@@ -289,6 +291,7 @@ function selectMaterial(key) {
 const laptop = () =>
   '<div class="laptop">' +
   btn("page:4", "Intranet", tab === "Intranet" ? "primary" : "") +
+  btn("monitor", "Monitoring", tab === "Monitoring" ? "primary" : "") +
   btn("page:6", "Rozmowy", tab === "Rozmowy" ? "primary" : "") +
   "</div>";
 const portal = createPortal({
@@ -303,6 +306,25 @@ const portal = createPortal({
   open(id) {
     docId = id;
     return run("page:1");
+  },
+});
+const monitor = createMonitoring({
+  api,
+  esc,
+  err,
+  notify,
+  placeFigure,
+  async write(path, body, method) {
+    const result = await post(path, body, method);
+    render(true);
+    return result;
+  },
+  openDoc(id) {
+    docId = id;
+    return run("page:1");
+  },
+  openLive() {
+    return run("monitor:live");
   },
 });
 function render(remote = false) {
@@ -424,6 +446,8 @@ function render(remote = false) {
       )
       .join("");
   if (remote && tab === "Po Drodze" && $("#social")) return portal.update(s, c);
+  if (remote && tab === "Monitoring" && $("#monitor") && monitor.update(c))
+    return;
   if (
     remote &&
     (["Akta", "Wniosek", "Instytucje", "Intranet", "Notatnik"].includes(tab) ||
@@ -431,10 +455,12 @@ function render(remote = false) {
     $("main").children.length
   )
     return;
-  const index = pages.indexOf(tab);
+  const index = tab === "Monitoring" ? 4 : pages.indexOf(tab);
   const main = $("main");
   const same =
-    main.dataset.page === String(index) && main.dataset.case === chosen;
+    main.dataset.page === String(index) &&
+    main.dataset.case === chosen &&
+    main.dataset.tab === tab;
   const scroll =
     same && (tab !== "Akta" || val("doc") === docId)
       ? $(".surface")?.scrollTop
@@ -444,7 +470,9 @@ function render(remote = false) {
       ? [val("actor"), $("#transit")?.checked, val("hours")]
       : [];
   unmount(!same);
+  monitor.dispose();
   main.dataset.page = index;
+  main.dataset.tab = tab;
   main.dataset.case = chosen;
   const top =
     '<div class="heading"><h2>' +
@@ -473,6 +501,13 @@ function render(remote = false) {
   } else {
     main.innerHTML = frame(index, top + screen());
     if (index === 8) portal.mount($("#social"), s, c);
+    if (index === 1 && $("#recordCopy"))
+      monitor.preview(
+        $("#recordCopy"),
+        c,
+        c.documents.find((x) => x.id === docId),
+      );
+    if (tab === "Monitoring") monitor.mount($("#monitor"), c);
     if (scroll) $(".surface").scrollTop = scroll;
     if (index === 3) {
       if (keep[0] !== undefined && $("#actor")) {
@@ -480,7 +515,8 @@ function render(remote = false) {
         $("#transit").checked = keep[1];
         $("#hours").value = keep[2];
       }
-      mount(map?.places || c.locations, placeId, (id) => {
+      const points = map?.places || c.locations;
+      monitor.map(points, placeId, mount, unmount, (id) => {
         placeId = id;
         render();
       });
@@ -499,6 +535,8 @@ function render(remote = false) {
   }
 }
 function screen() {
+  if (tab === "Monitoring")
+    return laptop() + '<section id="monitor"></section>';
   if (tab === "Notatnik")
     return (
       '<small>Prywatne zapiski</small><textarea rows="7" id="notes" placeholder="Zapisz własne spostrzeżenia…" maxlength="8000">' +
@@ -588,6 +626,7 @@ function screen() {
       esc(d.text) +
       "</article>" +
       placeFigure(d.photo, d.title) +
+      (d.capture ? '<div id="recordCopy"></div>' : "") +
       '<div class="sticky"><input id="label" placeholder="Własna etykieta" maxlength="180">' +
       btn("mark", "Zakreśl", "primary") +
       btn("pin", "Przypnij") +
@@ -643,7 +682,7 @@ function screen() {
       select("db", s.databases.map((x) => opt(x, x)).join("")) +
       '<input id="query" placeholder="Nazwisko, numer, firma lub hasło">' +
       btn("search", "Szukaj", "primary") +
-      '<div id="results"></div><hr><h3>Monitoring</h3><p>Wybierz miejsce na mapie i zleć sprawdzenie rejestratora. Po zakończeniu czynności znajdziesz tutaj meldunki z terenu.</p>' +
+      '<div id="results"></div><hr><h3>Meldunki z terenu</h3>' +
       btn("page:3", "Wybierz miejsce") +
       s.reports
         .filter((r) => /DVR|kamer|nagrań/i.test(r.text))
@@ -878,6 +917,7 @@ function mapScreen() {
     '">' +
     btn("places", "Szukaj") +
     btn("local", "Miejsca sprawy") +
+    '<label class="camera-switch"><input type="checkbox" id="liveLayer"> Kamery miejskie (LIVE)</label>' +
     "</div>" +
     '<div class="mapgrid"><div><div id="atlas"></div><div class="maptools"><label><input id="streets" type="checkbox"> Ulice online</label><small id="tileStatus"></small><button id="fit">Pokaż całość</button></div></div><div class="travel">' +
     select(
@@ -893,7 +933,7 @@ function mapScreen() {
         .join(""),
     ) +
     (dest
-      ? placeFigure(dest.photo, dest.name) +
+      ? '<div id="placePhoto"></div>' +
         "<p>" +
         esc(dest.district) +
         " • " +
@@ -910,6 +950,7 @@ function mapScreen() {
         btn("field:sirens", "Patrol na kogutach") +
         btn("field:inspect", "Oględziny") +
         btn("field:camera", "Sprawdź DVR") +
+        (dest.hasCamera ? btn("monitor:archive", "Archiwum DVR") : "") +
         btn("field:observe", "Obserwacja") +
         select(
           "hours",
@@ -1010,6 +1051,11 @@ async function run(action) {
   if (op === "case") {
     chosen = v;
     docId = inst = act = placeId = reply = null;
+    map = null;
+  }
+  if (op === "monitor") {
+    if (v === "archive") monitor.chooseArchive(placeId);
+    tab = "Monitoring";
     map = null;
   }
   if (op === "page") {

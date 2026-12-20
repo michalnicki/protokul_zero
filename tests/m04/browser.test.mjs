@@ -42,7 +42,23 @@ async function play(t, index) {
     }),
   );
   page.on("response", (r) => {
-    if (r.url().includes("/api/"))
+    const path = new URL(r.url()).pathname;
+    if (/^\/api\/places\/[\w-]+\/photo$/.test(path) && r.ok()) {
+      try {
+        if (r.status() !== 204) {
+          assert.equal(r.status(), 200);
+          assert.match(r.headers()["content-type"], /^image\/(jpeg|png|webp)$/);
+          assert.ok(Number(r.headers()["content-length"]) > 0);
+          safe(
+            JSON.parse(
+              decodeURIComponent(r.headers()["x-photo-credit"] || "{}"),
+            ),
+          );
+        }
+      } catch (e) {
+        errors.push(e.message);
+      }
+    } else if (path.startsWith("/api/"))
       pending.push(
         r
           .json()

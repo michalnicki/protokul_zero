@@ -16,4 +16,5 @@ node_modules
 # Private M04 media installed with the local campaign
 /frontend/assets/social/
 /frontend/assets/places/
+/frontend/assets/dvr/
 /scripts/16_fetch_trojmiasto_photos.py

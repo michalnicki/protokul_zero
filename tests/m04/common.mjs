@@ -29,8 +29,14 @@ export function safe(payload) {
 export async function setup(
   t,
   folder = fs.mkdtempSync(path.join(os.tmpdir(), "pz-")),
+  providers = {
+    auth: {},
+    request: async () => {
+      throw Error("Offline test");
+    },
+  },
 ) {
-  const server = createServer(folder).listen(0, "127.0.0.1");
+  const server = createServer(folder, providers).listen(0, "127.0.0.1");
   await once(server, "listening");
   const url = "http://127.0.0.1:" + server.address().port;
   const sockets = [];

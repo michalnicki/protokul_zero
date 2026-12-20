@@ -1,0 +1,311 @@
+.camera-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 650;
+}
+.camera-switch input {
+  accent-color: #076a79;
+}
+#atlas .pin.city-camera {
+  background: #005e70;
+  border: 2px solid #fff;
+  box-shadow: 0 1px 5px #031b30b0;
+  border-radius: 6px;
+  transform-origin: center;
+  color: white;
+  display: grid;
+  place-items: center;
+}
+#atlas .pin.city-camera:before {
+  content: "";
+  width: 11px;
+  height: 7px;
+  background: #fff;
+  clip-path: polygon(
+    0 0,
+    68% 0,
+    68% 35%,
+    100% 0,
+    100% 100%,
+    68% 65%,
+    68% 100%,
+    0 100%
+  );
+}
+#atlas .pin.city-camera:after {
+  display: none;
+}
+#placePhoto:empty {
+  display: none;
+}
+.camera .surface:has(#monitor) {
+  padding: 1.6% 3%;
+  background: radial-gradient(ellipse at 75% 0%, #1a3540, #0e181e 70%);
+  container-type: inline-size;
+}
+.camera .surface:has(#monitor) .heading {
+  margin-bottom: 5px;
+}
+#monitor {
+  --mint: #66dec4;
+  --shade: #060d11;
+  color: #e5efee;
+  line-height: 1.42;
+  font-size: 14px;
+}
+#monitor button,
+#monitor input,
+#monitor select {
+  font-size: 13px;
+  margin: 0;
+  padding: 8px 10px;
+}
+#monitor select {
+  max-width: 100%;
+  text-overflow: ellipsis;
+}
+#monitor .monitor-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  border-bottom: 1px solid #55707b;
+  margin: 10px 0 15px;
+}
+#monitor .monitor-tabs button {
+  border: none;
+  background: none;
+  border-radius: 0;
+  color: #a6bbc5;
+  border-bottom: 3px solid transparent;
+}
+#monitor .monitor-tabs button[aria-pressed="true"] {
+  color: var(--mint);
+  border-bottom-color: currentColor;
+}
+#monitor .live-grid {
+  display: grid;
+  grid-template-columns: 1.35fr 1fr;
+  gap: 18px;
+}
+#monitor .live-grid section {
+  min-width: 0;
+}
+#monitor .tuner,
+#monitor .gates form,
+#monitor .watch,
+#monitor .transport,
+.station-info {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 7px 0;
+}
+#monitor .watch,
+#monitor .transport,
+.station-info {
+  flex-wrap: wrap;
+}
+#monitor .tuner select,
+#monitor .gates input {
+  flex: 1;
+}
+#monitor .watch button {
+  background: #25444e;
+  color: #b1ebdf;
+  font: 13px monospace;
+  border-radius: 20px;
+  padding: 4px 10px;
+}
+#monitor .gates {
+  background: #0b1419a6;
+  padding: 12px;
+  border: 1px solid #34535b;
+  border-radius: 8px;
+}
+#monitor .gates small {
+  color: var(--mint);
+}
+#monitor .readings,
+#monitor .station-info,
+#monitor .source-note {
+  font-size: 12px;
+  color: #b2cad0;
+}
+#monitor .gate b {
+  color: #fff;
+  font-size: 14px;
+}
+#monitor .readings select,
+#monitor #feedCam,
+#monitor .archive-list select {
+  width: 100%;
+}
+#monitor .gate canvas,
+#monitor .gate img {
+  display: block;
+  width: 100%;
+  margin: 12px auto;
+  object-fit: contain;
+  max-height: 232px;
+}
+#monitor a {
+  color: var(--mint);
+}
+#monitor .signal,
+#monitor .raster {
+  position: relative;
+  display: grid;
+  place-items: center;
+  background: var(--shade);
+  overflow: hidden;
+  color: #f2bd6d;
+  aspect-ratio: 16/9;
+  width: 100%;
+  margin-top: 10px;
+  border: 1px solid #4d6067;
+  border-radius: 5px;
+  font: 13px monospace;
+}
+#monitor .signal img,
+#monitor iframe,
+#monitor .capture-media,
+#monitor .capture-media img,
+#monitor video {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  border: 0;
+  min-height: 0;
+}
+#monitor .signal img,
+#monitor iframe,
+.capture-media {
+  position: absolute;
+  inset: 0;
+}
+.capture-media {
+  display: grid;
+  place-items: center;
+}
+#monitor .raster {
+  margin: auto;
+  max-height: 46vh;
+  max-width: 82vh;
+}
+#monitor .reconstruction .capture-media img {
+  filter: saturate(0.54) contrast(1.13) brightness(0.91);
+}
+#monitor .reconstruction.night img {
+  filter: grayscale(1) contrast(1.65) brightness(0.8);
+}
+#monitor .reconstruction canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0.11;
+  pointer-events: none;
+  z-index: 1;
+  mix-blend-mode: screen;
+}
+#monitor .reconstruction:after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    repeating-linear-gradient(#0002 0 1px, transparent 1px 4px),
+    radial-gradient(transparent 46%, #0007);
+  pointer-events: none;
+}
+#monitor .hud,
+#monitor .motion {
+  position: absolute;
+  left: 2%;
+  right: 2%;
+  color: white;
+  text-shadow: 0 1px 3px black;
+  z-index: 1;
+  font:
+    600 clamp(11px, 1.8cqw, 17px) / 1.44 Consolas,
+    monospace;
+}
+#monitor .hud {
+  display: flex;
+  justify-content: space-between;
+  top: 3%;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+#monitor .hud b {
+  color: #ffc7a6;
+}
+#monitor .motion {
+  bottom: 4%;
+  background: #030b0edb;
+  padding: 7px 10px;
+  border-left: 3px solid #f4bd63;
+  font-size: clamp(11px, 1.6cqw, 14px);
+}
+#monitor .motion:empty {
+  display: none;
+}
+#monitor .archive-list p:empty {
+  display: none;
+}
+#monitor .track {
+  position: relative;
+  margin: 8px 7px 0;
+}
+#monitor .marks {
+  position: relative;
+  height: 18px;
+  background: repeating-linear-gradient(
+      90deg,
+      #52656a 0 1px,
+      transparent 1px 5%
+    )
+    bottom / 100% 7px no-repeat;
+}
+#monitor .marks button {
+  position: absolute;
+  transform: translateX(-50%);
+  padding: 0 5px;
+  height: 16px;
+  background: #f9af4d;
+  cursor: pointer;
+}
+#monitor .marks button:hover {
+  background: #fff;
+}
+#monitor input[type="range"] {
+  width: calc(100% + 14px);
+  max-width: none;
+  padding: 0;
+  accent-color: var(--mint);
+  cursor: ew-resize;
+  margin: 0 -7px;
+}
+#monitor .transport .primary,
+#monitor .gate .primary {
+  background: var(--mint);
+  color: #082024;
+}
+#monitor .transport .primary:hover,
+#monitor .gate .primary:hover {
+  background: white;
+}
+@container (max-width:670px) {
+  #monitor .live-grid {
+    grid-template-columns: 1fr;
+  }
+  #monitor .monitor-tabs button {
+    padding: 7px 5px;
+    font-size: 12px;
+  }
+  #monitor .raster {
+    max-height: none;
+  }
+}

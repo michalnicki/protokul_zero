@@ -24,6 +24,11 @@ import {
   config,
 } from "./world.mjs";
 import { createSocial } from "./social.mjs";
+import { createHmac } from "node:crypto";
+import { createPhotos, sendPicture } from "./places_photos.mjs";
+import { createCameras } from "./cameras.mjs";
+import { watch, hits, gatePhoto, saveHit } from "./anpr.mjs";
+import { preserve, archive, recording, stream, saveFrame } from "./dvr.mjs";
 import { view as engineView, command, reconsider } from "./engine.mjs";
 const ui = fileURLToPath(new URL("../../frontend/m04/", import.meta.url));
 const require = createRequire(import.meta.url);
@@ -124,11 +129,22 @@ function persist(file, s) {
   }
   fs.renameSync(tmp, file);
 }
-export function createServer(folder = dir + "saves") {
+export function createServer(folder = dir + "saves", providers = {}) {
   fs.mkdirSync(folder, { recursive: true, mode: 0o700 });
   const social = createSocial();
+  const cameras = createCameras(providers);
+  const photo = createPhotos(providers);
+  const mediaProof = (p, url) =>
+    createHmac("sha256", p.token).update(url).digest("hex");
   function view(s, p) {
-    return social.decorateState(s, engineView(s, p));
+    const state = social.decorateState(s, engineView(s, p));
+    for (const c of state.cases) {
+      const history = s.cases.find((x) => x.id === c.id).history;
+      for (const doc of c.documents)
+        if (doc.template === "monitoring")
+          doc.capture = history.find((d) => d.doc_id === doc.id)?.capture;
+    }
+    return state;
   }
   const rooms = new Map();
   function load(id) {
@@ -148,6 +164,7 @@ export function createServer(folder = dir + "saves") {
     return rooms.get(id);
   }
   function commit(r, s) {
+    preserve(s);
     social.record(s);
     s.revision++;
     persist(r.file, s);
@@ -192,7 +209,7 @@ export function createServer(folder = dir + "saves") {
     res.setHeader("X-Content-Type-Options", "nosniff");
     res.setHeader(
       "Content-Security-Policy",
-      "default-src 'self'; img-src 'self' data: https://tile.openstreetmap.org; connect-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'",
+      "default-src 'self'; img-src 'self' data: https://tile.openstreetmap.org; connect-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; frame-src 'self' https://www.gdansk.pl https://webcams.windy.com",
     );
     function send(data, status = 200) {
       const json = encode(data);
@@ -220,6 +237,8 @@ export function createServer(folder = dir + "saves") {
           "/",
           "/app.js",
           "/social.js",
+          "/dvr.js",
+          "/monitoring.css",
           "/atlas.js",
           "/desk.js",
           "/paper.css",
@@ -302,6 +321,25 @@ export function createServer(folder = dir + "saves") {
         rooms.set(s.campaignId, r);
         return send({ token: p.token, state: view(s, p) });
       }
+      const get = req.method === "GET";
+      // Native video range requests cannot set Authorization. Only this
+      // recording accepts its path-scoped proof, never the campaign token.
+      const mediaRoute = route.match(
+        /^\/api\/dvr\/media\/([\w-]+)\/([\w-]+)\/([\w-]+)$/,
+      );
+      if (get && mediaRoute) {
+        const [, room, caseId, poiId] = mediaRoute;
+        const s = load(room).s;
+        const proof = req.headers.cookie?.match(
+          /(?:^|;\s*)dvr=([a-f0-9]{64})(?:;|$)/,
+        )?.[1];
+        check(
+          proof && s.team.players.some((p) => mediaProof(p, route) === proof),
+        );
+        const index = Number(q.get("frame") ?? 0);
+        check(Number.isSafeInteger(index) && index >= 0);
+        return stream(req, res, recording(s, caseId, poiId), index);
+      }
       const r = load(campaign?.[1] || req.headers["x-campaign-id"]);
       // No await between snapshot, validation, durable write and broadcast.
       const s = structuredClone(r.s);
@@ -311,6 +349,44 @@ export function createServer(folder = dir + "saves") {
         return send({ token: p.token, state: view(s, p) });
       }
       const p = auth(s, req.headers.authorization?.replace(/^Bearer /, ""));
+      if (get) {
+        const loc = route.match(/^\/api\/places\/([\w-]+)\/photo$/);
+        if (loc) {
+          const point = [...atlas.places, ...s.extra].find(
+            (x) => x.poi_id === loc[1],
+          );
+          check(point && publicPlace(s, loc[1]), "Nieznane miejsce");
+          return sendPicture(res, await photo(point));
+        }
+        if (route === "/api/cameras/public") return send(await cameras.list(q));
+        const frame = route.match(
+          /^\/api\/cameras\/public\/tristar\/(\d+)\/frame$/,
+        );
+        if (frame) return sendPicture(res, await cameras.frame(frame[1]));
+        if (route === "/api/cameras/anpr/hits")
+          return send(hits(s, q.get("caseId")));
+        const gate = route.match(/^\/api\/cameras\/anpr\/([\w-]+)\/image$/);
+        if (gate) return sendPicture(res, gatePhoto(s, gate[1]));
+        if (route === "/api/dvr/archive")
+          return send(archive(s, q.get("caseId")));
+        if (route === "/api/dvr/recording") {
+          const caseId = q.get("caseId"),
+            poiId = q.get("poiId");
+          const { info } = recording(s, caseId, poiId);
+          if (info.kind !== "photo") {
+            info.mediaUrl =
+              "/api/dvr/media/" + s.campaignId + "/" + caseId + "/" + poiId;
+            res.setHeader(
+              "Set-Cookie",
+              "dvr=" +
+                mediaProof(p, info.mediaUrl) +
+                "; HttpOnly; SameSite=Strict; Path=" +
+                info.mediaUrl,
+            );
+          }
+          return send(info);
+        }
+      }
       if (!post && campaign?.[2] === "state") return send(view(s, p));
       if (req.method === "GET" && route === "/api/social/feed")
         return send(social.read(s, null, q));
@@ -335,12 +411,18 @@ export function createServer(folder = dir + "saves") {
           cities: [...new Set(atlas.places.map((x) => x.city))],
         });
       }
-      check(post && p.online, "Połącz się z dyżurką");
+      const remove =
+        req.method === "DELETE" &&
+        route.match(/^\/api\/cameras\/anpr\/watch\/([^/]+)$/);
+      check((post || remove) && p.online, "Połącz się z dyżurką");
       const op = campaign?.[2] || route.slice(5);
-      const result =
-        op === "social/save-evidence"
-          ? social.save(s, b)
-          : command(s, p, op, b);
+      let result;
+      if (remove) result = watch(s, decodeURIComponent(remove[1]), true);
+      else if (op === "cameras/anpr/watch") result = watch(s, b.plate);
+      else if (op === "cameras/anpr/save-hit") result = saveHit(s, b);
+      else if (op === "dvr/save-frame") result = saveFrame(s, b);
+      else if (op === "social/save-evidence") result = social.save(s, b);
+      else result = command(s, p, op, b);
 
       commit(r, s);
       send({ state: view(s, p), result });
