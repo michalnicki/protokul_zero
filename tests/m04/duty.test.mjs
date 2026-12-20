@@ -289,3 +289,59 @@ test("M04.8 • dwa okna gry, obecność, głosowanie, ponowne połączenie", as
   await b.waitForSelector(".field-view");
   assert.ok(await a.locator(".room").isVisible());
 });
+test("M04.8 • telefon aktualizuje wezwanie, po F5 można wrócić za lustro", async (t) => {
+  const { url } = await setup(t);
+  const browser = await chromium.launch({
+    executablePath: process.env.CHROMIUM_PATH || undefined,
+    args: ["--disable-gpu"],
+  });
+  t.after(() => browser.close());
+  const [page, guest] = await Promise.all([
+    browser.newPage(),
+    browser.newPage(),
+  ]);
+  for (const p of [page, guest]) p.setDefaultTimeout(6000);
+  const click = (p, op) =>
+    p
+      .locator('[data-do="' + op + '"]')
+      .first()
+      .click();
+  await page.goto(url);
+  await page.click("#coop");
+  await page.check("[name=duty][value=tutorial]");
+  await page.click("#confirm-officer");
+  await page.waitForSelector("#case");
+  await guest.goto(page.url());
+  await guest.click("#join");
+  await guest.locator(".officer").nth(1).click();
+  await guest.click("#confirm-officer");
+  await guest.waitForSelector("#case");
+  await click(page, "guide:skip");
+  await click(guest, "guide:skip");
+  await click(page, "phone");
+  const contacts = page.locator('#contacts [data-do^="summon:"]');
+  const before = await contacts.count();
+  await contacts.first().click();
+  await page.waitForFunction(() =>
+    document.querySelector("#contacts").textContent.includes("Stawi"),
+  );
+  assert.equal(await contacts.count(), before - 1);
+  await click(page, "cancel");
+  await click(page, "ready");
+  await click(guest, "vote:yes");
+  await page.waitForSelector("#vote", { state: "hidden" });
+  for (const p of [page, guest]) {
+    await click(p, "room:SALA");
+    await click(p, "page:6");
+    await p.locator('[data-do^="talk:"]').first().click();
+    await p.waitForSelector(".conversation");
+  }
+  await guest.waitForSelector('[data-do="suggest"]');
+  await guest.reload();
+  await click(guest, "activity");
+  await guest.waitForSelector('[data-do="suggest"]');
+  await click(guest, "abort");
+  await page.waitForSelector(".conversation");
+  await click(page, "close");
+  await page.waitForSelector(".active-task", { state: "hidden" });
+});

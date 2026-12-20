@@ -451,6 +451,8 @@ function render(remote = false) {
     tab,
     profiles.profiles.find((x) => x.id === s.profileId) || profiles.profiles[0],
   );
+  if ($("#modal[open] #contacts"))
+    $("#contacts").innerHTML = duty.contacts(s, c, true);
   if (remote && wait) $("#wait").value = wait;
   $("nav").innerHTML =
     navigation(pages, tab) +
@@ -1264,7 +1266,9 @@ async function run(action) {
           : "<h2>Telefon • " +
             esc(c.title) +
             "</h2>" +
+            '<div id="contacts">' +
             duty.contacts(s, c, true) +
+            "</div>" +
             btn("page:3", "Dyżurne placówki"));
     if (!box.open) box.showModal();
     if (op === "summon") render(true);
