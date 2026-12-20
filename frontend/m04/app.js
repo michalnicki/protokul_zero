@@ -1,3 +1,11 @@
+import {
+  lobby,
+  activeSession,
+  remember,
+  switchSession,
+  invite,
+  forget,
+} from "./lobby.js";
 import { createPortal, placeFigure, socialBadge } from "./social.js";
 import { createMonitoring } from "./dvr.js";
 import { room, navigation, frame, threads, highlights } from "./desk.js";
@@ -35,7 +43,7 @@ const date = (x) =>
   });
 let s,
   c,
-  session = JSON.parse(localStorage.getItem("m04") || "null"),
+  session = activeSession(),
   ws,
   tab = "Dyżurka",
   chosen,
@@ -75,7 +83,7 @@ async function api(path, body, method, raw = false) {
     headers: {
       "Content-Type": "application/json",
       Authorization: "Bearer " + session?.token,
-      "X-Campaign-Id": session?.campaignId || "",
+      "X-Session-Id": session?.sessionId || "",
     },
     body: body ? JSON.stringify(body) : undefined,
   });
@@ -86,26 +94,49 @@ async function api(path, body, method, raw = false) {
 }
 function connect() {
   const sock = (ws = new WebSocket(
-    location.origin.replace(/^http/, "ws") + "/ws",
+    location.origin.replace(/^http/, "ws") +
+      "/ws?sessionId=" +
+      encodeURIComponent(session.sessionId),
   ));
   sock.onopen = () => sock.send(JSON.stringify(session));
   sock.onmessage = (e) => {
     const v = JSON.parse(e.data);
+    if (sock !== ws || !session) return;
+    if (!s) {
+      session = {
+        token: session.token,
+        sessionId: v.sessionId,
+        campaignId: v.sessionId,
+      };
+      remember(session);
+    }
     if (!s || v.revision > s.revision) {
       s = v;
       if (!submitting) render(true);
     }
   };
   sock.onclose = (e) => {
-    if (session && e.code !== 1008) setTimeout(connect, 900);
-    else if (e.code === 1008) err(Error("Sesja niedostępna. Dołącz ponownie."));
+    if (!session || ws !== sock) return;
+    if (e.code === 1008) {
+      forget(session);
+      location.replace("/?lobby");
+      return;
+    }
+    setTimeout(async () => {
+      if (!session || ws !== sock) return;
+      try {
+        if ((await fetch("/api/profiles")).status === 401)
+          return location.reload();
+      } catch {}
+      if (session && ws === sock) connect();
+    }, 1000);
   };
 }
-async function start(id) {
+async function start(id, options, roomId) {
   const body = {
-    name: val("name"),
+    ...options,
     profileId: val("profile"),
-    sandbox: id === "sandbox",
+    sandbox: id === "sandbox" || id === "coop",
     tutorialEnabled: id === "tutorial",
     weather: val("weather"),
     events: [
@@ -124,11 +155,15 @@ async function start(id) {
     );
   }
   const j = await api(
-    id === "join" ? "campaigns/" + val("room").trim() + "/join" : "campaigns",
+    id === "join"
+      ? "sessions/" + encodeURIComponent(roomId) + "/join"
+      : id === "sandbox"
+        ? "campaigns"
+        : "sessions",
     body,
   );
-  session = { token: j.token, campaignId: j.state.campaignId };
-  localStorage.setItem("m04", JSON.stringify(session));
+  session = { token: j.token, campaignId: j.sessionId, sessionId: j.sessionId };
+  remember(session);
   s = j.state;
   render();
   connect();
@@ -148,8 +183,6 @@ $("#profile").onchange = () => {
       esc(profile.drawback)
     : "";
 };
-for (const id of ["join", "tutorial", "road", "sandbox"])
-  $("#" + id).onclick = () => start(id).catch(err);
 async function post(path, body = {}, method) {
   const j = await api(path, { caseId: c.id, ...body }, method);
   if (j.state && j.state.revision >= s.revision) s = j.state;
@@ -334,6 +367,7 @@ const monitor = createMonitoring({
 function render(remote = false) {
   if (remote && moving) return;
   const wait = val("wait");
+  $("#connecting").hidden = true;
   $("#station").hidden = false;
   $("#lobby").hidden = true;
   c =
@@ -379,9 +413,9 @@ function render(remote = false) {
     "</div>" +
     btn(
       "team",
-      "Zespół · " +
-        s.team.players.length +
-        "/8" +
+      (s.session.mode === "solo"
+        ? "Zespół · Solo"
+        : "Zespół · " + s.team.players.length + "/8") +
         (s.pendingActions.length
           ? "  •  " + s.pendingActions.length + " w toku"
           : ""),
@@ -400,7 +434,6 @@ function render(remote = false) {
     "afterbegin",
     btn("menu", "Narzędzia", "collapse"),
   );
-  const expanded = $("#right details")?.open;
   $("#right").innerHTML =
     btn("hide", "Zamknij ×", "dismiss") +
     "<h2>Zespół</h2><small>Pojazdy służbowe · " +
@@ -425,12 +458,13 @@ function render(remote = false) {
       ),
     ) +
     btn("afk", me?.afk ? "Wracam" : "Zaraz wracam") +
-    btn("out", "Zmień służbę") +
-    "<details " +
-    (expanded ? "open" : "") +
-    "><summary>Kod dołączenia</summary><p>" +
-    s.campaignId +
-    "</p></details><hr><small>W TOKU</small>" +
+    btn("out", "Przełącz sesję") +
+    (s.session.mode === "coop" ? btn("invite", "Kopiuj link do pokoju") : "") +
+    "<p>" +
+    esc(s.session.label) +
+    " · " +
+    esc(s.sessionId) +
+    "</p><hr><small>W TOKU</small>" +
     list(
       s.pendingActions.map(
         (a) =>
@@ -1045,12 +1079,12 @@ async function run(action) {
     $("#right").close();
     return;
   }
+  if (op === "invite") return invite(session.sessionId, notify);
   if (op === "out") {
-    localStorage.setItem("m04-previous", JSON.stringify(session));
+    const old = session;
     session = null;
-    localStorage.removeItem("m04");
     ws?.close();
-    location.reload();
+    switchSession(old);
     return;
   }
   if (op === "case") {
@@ -1243,45 +1277,10 @@ document.addEventListener("click", async (e) => {
   }
 });
 if (session) connect();
-else if (localStorage.getItem("m04-previous")) {
-  const button = document.createElement("button");
-  button.textContent = "Wznów poprzednią służbę";
-  button.onclick = () => {
-    localStorage.setItem("m04", localStorage.getItem("m04-previous"));
-    location.reload();
-  };
-  $("#lobby section").append(button);
-  const old = JSON.parse(localStorage.getItem("m04-previous"));
-  fetch("/api/campaigns/" + old.campaignId + "/state", {
-    headers: { Authorization: "Bearer " + old.token },
-  })
-    .then((r) => r.json())
-    .then((data) => {
-      const completed = data.cases?.filter((x) => x.closed) || [];
-      if (completed.length)
-        $("#exclude").parentNode.insertAdjacentHTML(
-          "afterend",
-          '<section id="exclusions">' +
-            completed
-              .map(
-                (x) =>
-                  "<label>" +
-                  esc(x.title) +
-                  select(
-                    x.id,
-                    opt("all", "Losuj ponownie") +
-                      opt("case", "Wyklucz sprawę", $("#exclude").checked) +
-                      (x.variantAvailable
-                        ? opt("variant", "Wyklucz rozegrany wariant")
-                        : ""),
-                  ) +
-                  "</label>",
-              )
-              .join("") +
-            "</section>",
-        );
-    })
-    .catch(err);
+else {
+  lobby({ api, start, notify, err, esc, opt, select });
+  $("#connecting").hidden = true;
+  $("#lobby").hidden = false;
 }
 
 let hideStatus;

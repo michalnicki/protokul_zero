@@ -9,50 +9,131 @@
     <link rel="stylesheet" href="/paper.css" />
     <link rel="stylesheet" href="/style.css" />
     <link rel="stylesheet" href="/monitoring.css" />
+    <link rel="stylesheet" href="/lobby.css" />
     <script defer src="/vendor/leaflet.js"></script>
     <script type="module" src="/app.js"></script>
   </head>
   <body>
-    <div id="lobby">
-      <section>
-        <small class="unit">Gdańsk &nbsp; / &nbsp; Wrzeszcz</small>
-        <h1>PROTOKÓŁ <span>ZERO</span></h1>
-        <p>Wydział Dochodzeniowo-Śledczy</p>
-        <label
-          >Podpis w aktach<input id="name" maxlength="42" value="Dyżurny"
-        /></label>
-        <label>Profil służbowy<select id="profile"></select></label>
-        <div id="role-info"></div>
-        <button id="sandbox" class="primary">Otwarta Piaskownica <span>1–8 osób</span></button>
-        <button id="tutorial" class="primary">
-          Dyżur 0 <span>Wprowadzenie</span>
-        </button>
-        <button id="road">Dyżur S-01 <span>Rozpocznij służbę</span></button>
-        <details>
-          <summary>Warunki służby</summary>
-          <label
-            >Pogoda<select id="weather">
-              <option value="CLEAR">Pogodnie</option>
-              <option value="HEAVY_RAIN">Ulewa</option>
-              <option value="STORM_BALTIC">Sztorm</option>
-              <option value="FROST_WINTER">Przymrozek</option>
-            </select></label
+    <div id="connecting">
+      <span>Łączenie z dyżurką…</span><a href="/?lobby">Przejdź do lobby</a>
+    </div>
+    <div id="lobby" hidden>
+      <div class="dispatch">
+        <div class="shift-brand">
+          <small class="unit">Gdańsk &nbsp; / &nbsp; Wrzeszcz</small>
+          <h1>PROTOKÓŁ <span>ZERO</span></h1>
+          <p>Wydział Dochodzeniowo-Śledczy</p>
+        </div>
+        <section class="signin">
+          <div class="shift-pair">
+            <label
+              >Podpis w aktach<input
+                id="name"
+                maxlength="42"
+                value="Dyżurny"
+                autocomplete="off"
+            /></label>
+            <label>Profil służbowy<select id="profile"></select></label>
+          </div>
+          <div id="role-info"></div>
+          <div id="incoming" hidden>
+            <small>Zaproszenie do pokoju</small>
+            <h2 id="room-title"></h2>
+            <label id="join-lock"
+              >PIN pokoju<input
+                id="join-pin"
+                type="password"
+                maxlength="8"
+                inputmode="numeric"
+                autocomplete="off"
+            /></label>
+            <button class="primary" id="join">Dołącz do służby</button>
+            <button id="cancel-join">Wróć do lobby</button>
+          </div>
+          <div id="new-session">
+            <div class="shift-pair">
+              <label
+                >Nazwa sesji<input
+                  id="session-label"
+                  maxlength="60"
+                  placeholder="Opcjonalna"
+                  autocomplete="off"
+              /></label>
+              <label
+                >PIN <span>· opcjonalny</span
+                ><input
+                  id="session-pin"
+                  inputmode="numeric"
+                  type="password"
+                  maxlength="8"
+                  placeholder="4–8 cyfr"
+                  autocomplete="new-password"
+              /></label>
+            </div>
+            <div class="shift-actions">
+              <button
+                id="sandbox"
+                class="primary"
+                aria-label="Nowa kampania Solo"
+              >
+                Nowa kampania Solo <b>↗</b>
+              </button>
+              <button id="coop" aria-label="Nowa kampania Kooperacja">
+                Nowa kampania Kooperacja <b>↗</b>
+              </button>
+            </div>
+            <div class="shift-pair extra-shifts">
+              <button id="tutorial">Dyżur 0 <span>Wprowadzenie</span></button>
+              <button id="road">Dyżur S-01 <span>Rozpocznij</span></button>
+            </div>
+            <details>
+              <summary>Warunki służby</summary>
+              <label
+                ><input type="checkbox" id="shared-shift" /> Dyżur 0 i S-01 w
+                kooperacji</label
+              >
+              <label
+                >Pogoda<select id="weather">
+                  <option value="CLEAR">Pogodnie</option>
+                  <option value="HEAVY_RAIN">Ulewa</option>
+                  <option value="STORM_BALTIC">Sztorm</option>
+                  <option value="FROST_WINTER">Przymrozek</option>
+                </select></label
+              >
+              <label><input type="checkbox" id="derby" /> Dzień meczowy</label>
+              <label
+                ><input type="checkbox" id="repair" /> Remont estakady</label
+              >
+              <label
+                ><input type="checkbox" id="exclude" checked /> Pomijaj
+                zakończone wątki i warianty</label
+              >
+            </details>
+          </div>
+        </section>
+      </div>
+      <aside class="shifts">
+        <div class="roster-head">
+          <h2>Wznów sesję</h2>
+          <button
+            id="reload-rooms"
+            aria-label="Odśwież listę sesji"
+            title="Odśwież"
           >
-          <label><input type="checkbox" id="derby" /> Dzień meczowy</label>
-          <label><input type="checkbox" id="repair" /> Remont estakady</label>
-          <label
-            ><input type="checkbox" id="exclude" checked /> Pomijaj zakończone
-            wątki i warianty</label
-          >
-        </details>
-        <details>
-          <summary>Dołącz do zespołu</summary>
-          <label
-            >Kod zespołu<input id="room" placeholder="Kod od prowadzącego"
-          /></label>
-          <button id="join">Dołącz do służby</button>
-        </details>
-      </section>
+            ↻
+          </button>
+        </div>
+        <form id="room-code">
+          <input
+            id="room"
+            aria-label="Kod pokoju"
+            autocomplete="off"
+            placeholder="Kod pokoju"
+            maxlength="36"
+          /><button>Dołącz</button>
+        </form>
+        <div id="roster" aria-live="polite"></div>
+      </aside>
     </div>
     <div id="station" hidden>
       <header></header>

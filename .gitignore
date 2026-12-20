@@ -9,6 +9,11 @@ test-results/
 .DS_Store
 
 server-data/
+/server-data/sessions/
+*.sqlite
+*.sqlite-journal
+*.sqlite-shm
+*.sqlite-wal
 
 .codex/
 node_modules

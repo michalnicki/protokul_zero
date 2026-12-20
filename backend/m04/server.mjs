@@ -10,8 +10,6 @@ import {
   publicProfiles,
   assignProfile,
   refill,
-  unlock,
-  templates,
   check,
   scale,
   dir,
@@ -21,8 +19,10 @@ import {
   atlas,
   norm,
   poi,
-  config,
 } from "./world.mjs";
+import { createSessions, makePIN, verifyPIN } from "./sessions.mjs";
+import { createAccess, configuredPasscode, origin } from "./access.mjs";
+export { migrate } from "./sessions.mjs";
 import { createSocial } from "./social.mjs";
 import { createHmac } from "node:crypto";
 import { createPhotos, sendPicture } from "./places_photos.mjs";
@@ -65,72 +65,19 @@ export function encode(x) {
     return v;
   });
 }
-export function migrate(s) {
-  check(
-    ["4.0", "4.1", "4.2"].includes(s.schemaVersion),
-    "Nieobsługiwana wersja zapisu",
+export function createServer(
+  folder = path.join(dir, "sessions"),
+  providers = {},
+) {
+  const legacy =
+    providers.legacyRoot ??
+    (path.basename(folder) === "sessions" ? path.dirname(folder) : null);
+  const sessions = createSessions(folder, legacy);
+  const access = createAccess(
+    folder,
+    providers.accessPasscode ?? configuredPasscode(),
   );
-  s.board.evidenceBlocks ??= [];
-  s.board.pinnedItems ??= [];
-  s.board.links ??= [];
-  s.world.usedInstitutionWarnings ??= [];
-  s.world.newsFeed ??= [];
-  s.world.districtTrust ??= {};
-  s.team.work ??= {};
-  s.revision ??= 0;
-  s.auditLog ??= [];
-  s.extra ??= [];
-  s.interviews ??= [];
-  s.reports ??= [];
-  s.config.disabledSeedIds ??= [];
-  s.config.disabledCaseIds ??= [];
-  s.config.useRealPoiNames =
-    config.useRealPoiNames === true || config.use_real_poi_names === true;
-  for (const p of Object.values(s.team.players)) p.online = p.ready = false;
-  if (!Array.isArray(s.cases)) s.cases = Object.values(s.cases);
-  if (!Array.isArray(s.team.players))
-    s.team.players = Object.values(s.team.players);
-  for (const p of s.team.players) if (!p.profileId) assignProfile(s, p);
-  for (const c of s.cases) {
-    if (s.schemaVersion === "4.2") continue;
-    const t = check(
-      templates.find((x) => x.case_id === c.id),
-      "Nieobsługiwany moduł zapisu",
-    );
-    if (t.truth_seeds && !c.selectedSeedId)
-      c.selectedSeedId = t.truth_seeds[0].seed_id;
-    c.excludedDocs ??= c.history
-      .filter((h) => c.dirty?.includes(h.index))
-      .map((h) => h.doc_id);
-    delete c.dirty;
-    unlock(c);
-    for (const h of c.history)
-      if (t.interviews?.[h.index]) {
-        const n = t.interviews[h.index];
-        unlock(c, "interview_done:" + n.npc_id, [n.npc_id]);
-        if (
-          n.clean_question &&
-          h.mode === "PRZESLUCHANIE_ART_233" &&
-          !c.excludedDocs.includes(h.doc_id)
-        )
-          c.flags.protocolId ??= h.doc_id;
-      }
-  }
-  s.schemaVersion = "4.2";
-  scale(s);
-  return s;
-}
-function persist(file, s) {
-  const tmp = file + "." + uuid();
-  fs.writeFileSync(tmp, JSON.stringify(s), { mode: 0o600, flush: true });
-  if (fs.existsSync(file)) {
-    fs.copyFileSync(file, tmp + ".bak");
-    fs.renameSync(tmp + ".bak", file + ".bak");
-  }
-  fs.renameSync(tmp, file);
-}
-export function createServer(folder = dir + "saves", providers = {}) {
-  fs.mkdirSync(folder, { recursive: true, mode: 0o700 });
+  const { load } = sessions;
   const social = createSocial();
   const cameras = createCameras(providers);
   const photo = createPhotos(providers);
@@ -138,6 +85,8 @@ export function createServer(folder = dir + "saves", providers = {}) {
     createHmac("sha256", p.token).update(url).digest("hex");
   function view(s, p) {
     const state = social.decorateState(s, engineView(s, p));
+    state.sessionId = s.campaignId;
+    state.session = sessions.meta(s);
     for (const c of state.cases) {
       const history = s.cases.find((x) => x.id === c.id).history;
       for (const doc of c.documents)
@@ -146,29 +95,10 @@ export function createServer(folder = dir + "saves", providers = {}) {
     }
     return state;
   }
-  const rooms = new Map();
-  function load(id) {
-    check(/^[0-9a-f-]{36}$/.test(id));
-    if (!rooms.has(id)) {
-      const file = path.join(folder, id + ".json");
-      check(fs.existsSync(file), "Nie znaleziono kampanii");
-      let data;
-      try {
-        data = JSON.parse(fs.readFileSync(file));
-      } catch {
-        data = JSON.parse(fs.readFileSync(file + ".bak"));
-        fs.renameSync(file, file + ".broken." + uuid());
-      }
-      rooms.set(id, { s: migrate(data), file, clients: new Map() });
-    }
-    return rooms.get(id);
-  }
   function commit(r, s) {
     preserve(s);
     social.record(s);
-    s.revision++;
-    persist(r.file, s);
-    r.s = s;
+    sessions.save(r, s);
     for (const [client, id] of r.clients)
       if (client.readyState === 1)
         client.send(
@@ -204,6 +134,64 @@ export function createServer(folder = dir + "saves", providers = {}) {
       "Brak dostępu",
     );
   }
+  let closing = false;
+  const streams = new Set();
+  function attach(r, token, client) {
+    const s = structuredClone(r.s),
+      p = auth(s, token);
+    check(p.online || active(s).length < 8);
+    p.online = true;
+    scale(s);
+    refill(s);
+    r.clients.set(client, p.id);
+    try {
+      commit(r, s);
+    } catch (e) {
+      r.clients.delete(client);
+      throw e;
+    }
+    return () => {
+      if (
+        !r.clients.delete(client) ||
+        closing ||
+        [...r.clients.values()].includes(p.id)
+      )
+        return;
+      const state = structuredClone(r.s),
+        who = auth(state, token);
+      who.online = who.ready = false;
+      for (const i of state.interviews)
+        if (i.participants.includes(who.id) && i.participants.length > 1)
+          i.participants = i.participants.filter((x) => x !== who.id);
+      scale(state);
+      reconsider(state);
+      try {
+        commit(r, state);
+      } catch {
+        console.error("M04 • Nie udało się zapisać rozłączenia.");
+      }
+    };
+  }
+  function events(req, res, r, token) {
+    const client = {
+      readyState: 1,
+      send: (json) => res.write("data: " + json + "\n\n"),
+    };
+    res.setHeader("Content-Type", "text/event-stream; charset=utf-8");
+    res.setHeader("Cache-Control", "no-cache, no-transform");
+    res.setHeader("Connection", "keep-alive");
+    res.setHeader("X-Accel-Buffering", "no");
+    const leave = attach(r, token, client);
+    streams.add(res);
+    const pulse = setInterval(() => res.write(": keep-alive\n\n"), 15000);
+    pulse.unref();
+    res.once("close", () => {
+      streams.delete(res);
+      clearInterval(pulse);
+      client.readyState = 3;
+      leave();
+    });
+  }
   const server = http.createServer(async (req, res) => {
     res.setHeader("Cache-Control", "no-store");
     res.setHeader("X-Content-Type-Options", "nosniff");
@@ -219,9 +207,12 @@ export function createServer(folder = dir + "saves", providers = {}) {
       res.end(json);
     }
     try {
-      const u = new URL(req.url, "http://localhost"),
+      const base = origin(req),
+        u = new URL(req.url, base),
         route = u.pathname,
         q = u.searchParams;
+      if (!access.allowed(req))
+        return await access.gate(req, res, u, base, send);
       if (route === "/scenes.json") return send(scenes);
       if (req.method === "GET" && social.serve(route, res)) return;
       if (media.has(route)) {
@@ -236,6 +227,8 @@ export function createServer(folder = dir + "saves", providers = {}) {
         [
           "/",
           "/app.js",
+          "/lobby.js",
+          "/lobby.css",
           "/social.js",
           "/dvr.js",
           "/monitoring.css",
@@ -259,8 +252,6 @@ export function createServer(folder = dir + "saves", providers = {}) {
       }
       if (!route.startsWith("/api/"))
         return send({ error: "Brak zasobu" }, 404);
-      if (req.headers.origin)
-        check(new URL(req.headers.origin).host === req.headers.host);
       let raw = "";
       req.setEncoding("utf8");
       for await (const part of req) {
@@ -272,11 +263,27 @@ export function createServer(folder = dir + "saves", providers = {}) {
       if (post)
         check(req.headers["content-type"]?.startsWith("application/json"));
       const campaign = route.match(
-        /^\/api\/campaigns\/([a-f0-9-]+)\/(join|state|ready)$/,
+        /^\/api\/(?:campaigns|sessions)\/([\w-]+)\/(join|state|ready|events)$/,
       );
-      if (!post && route === "/api/profiles")
+      const get = req.method === "GET";
+      const token = req.headers.authorization?.replace(/^Bearer /, "");
+      const selectors = [
+        req.headers["x-session-id"],
+        ...q.getAll("sessionId"),
+        req.headers["x-campaign-id"],
+      ];
+      const reply = (s, p) =>
+        send({
+          sessionId: s.campaignId,
+          inviteUrl: base + "/?session=" + s.campaignId,
+          token: p.token,
+          state: view(s, p),
+        });
+      if (get && route === "/api/profiles")
         return send({ profiles: publicProfiles });
-      if (post && route === "/api/campaigns") {
+      if (get && route === "/api/sessions")
+        return send({ sessions: sessions.list() });
+      if (post && (route === "/api/campaigns" || route === "/api/sessions")) {
         check(
           b.playerCount == null ||
             (Number.isInteger(b.playerCount) &&
@@ -311,17 +318,22 @@ export function createServer(folder = dir + "saves", providers = {}) {
               .map((x) => x.selectedSeedId),
           ];
         }
-        const s = fresh(b),
-          p = join(s, b),
-          r = {
-            clients: new Map(),
-            file: path.join(folder, s.campaignId + ".json"),
-          };
+        const modern = route === "/api/sessions";
+        const mode = b.mode ?? (modern ? "solo" : "coop");
+        const label = b.label ?? (modern ? b.name : null);
+        const pin = await makePIN(b.pin);
+        const s = fresh({
+          ...b,
+          sandbox: b.sandbox ?? (modern && b.tutorialEnabled == null),
+        });
+        const r = sessions.create(s, { mode, label }, pin);
+        const p = join(s, {
+          ...b,
+          name: b.playerName ?? (modern ? undefined : b.name),
+        });
         commit(r, s);
-        rooms.set(s.campaignId, r);
-        return send({ token: p.token, state: view(s, p) });
+        return reply(s, p);
       }
-      const get = req.method === "GET";
       // Native video range requests cannot set Authorization. Only this
       // recording accepts its path-scoped proof, never the campaign token.
       const mediaRoute = route.match(
@@ -329,7 +341,7 @@ export function createServer(folder = dir + "saves", providers = {}) {
       );
       if (get && mediaRoute) {
         const [, room, caseId, poiId] = mediaRoute;
-        const s = load(room).s;
+        const s = load(room, ...selectors).s;
         const proof = req.headers.cookie?.match(
           /(?:^|;\s*)dvr=([a-f0-9]{64})(?:;|$)/,
         )?.[1];
@@ -340,15 +352,46 @@ export function createServer(folder = dir + "saves", providers = {}) {
         check(Number.isSafeInteger(index) && index >= 0);
         return stream(req, res, recording(s, caseId, poiId), index);
       }
-      const r = load(campaign?.[1] || req.headers["x-campaign-id"]);
-      // No await between snapshot, validation, durable write and broadcast.
-      const s = structuredClone(r.s);
+      const r = load(campaign?.[1], ...selectors);
       if (post && campaign?.[2] === "join") {
-        const p = join(s, b);
+        const { pin, mode } = r.s.lobby;
+        const returning =
+          token && r.s.team.players.some((p) => p.token === token);
+        if (!returning && pin) {
+          const success = access.limiter(req, "pin:" + r.s.campaignId);
+          if (!(await verifyPIN(pin, b.pin)))
+            return send({ error: "Nieprawidłowy PIN sesji." }, 401);
+          success();
+        }
+        if (!returning && mode === "solo" && !pin)
+          return send(
+            { error: "Sesja solo jest dostępna na urządzeniu właściciela." },
+            403,
+          );
+        // Re-read after the asynchronous PIN check. Another join may have committed.
+        const s = structuredClone(r.s);
+        const p = returning
+          ? auth(s, token)
+          : mode === "solo"
+            ? s.team.players[0]
+            : join(s, { ...b, name: b.playerName ?? b.name });
+        check(p.online || active(s).length < 8, "Pełny skład");
+        p.online = true;
+        scale(s);
+        refill(s);
         commit(r, s);
-        return send({ token: p.token, state: view(s, p) });
+        return reply(s, p);
       }
-      const p = auth(s, req.headers.authorization?.replace(/^Bearer /, ""));
+      // Never await between a mutable snapshot and its commit.
+      const s = structuredClone(r.s);
+      const p = auth(s, token);
+      if (
+        get &&
+        (campaign?.[2] === "events" ||
+          route === "/api/sessions/events" ||
+          route === "/api/events")
+      )
+        return events(req, res, r, token);
       if (get) {
         const loc = route.match(/^\/api\/places\/([\w-]+)\/photo$/);
         if (loc) {
@@ -387,7 +430,8 @@ export function createServer(folder = dir + "saves", providers = {}) {
           return send(info);
         }
       }
-      if (!post && campaign?.[2] === "state") return send(view(s, p));
+      if (get && (campaign?.[2] === "state" || route === "/api/sessions/state"))
+        return send(view(s, p));
       if (req.method === "GET" && route === "/api/social/feed")
         return send(social.read(s, null, q, p));
       const author = /^\/api\/social\/profile\/([\w-]+)$/.exec(route);
@@ -415,7 +459,9 @@ export function createServer(folder = dir + "saves", providers = {}) {
         req.method === "DELETE" &&
         route.match(/^\/api\/cameras\/anpr\/watch\/([^/]+)$/);
       check((post || remove) && p.online, "Połącz się z dyżurką");
-      const op = campaign?.[2] || route.slice(5);
+      const op =
+        campaign?.[2] ||
+        (route === "/api/sessions/ready" ? "ready" : route.slice(5));
       let result;
       if (remove) result = watch(s, decodeURIComponent(remove[1]), true);
       else if (op === "cameras/anpr/watch") result = watch(s, b.plate);
@@ -431,11 +477,17 @@ export function createServer(folder = dir + "saves", providers = {}) {
       if (!e.client) console.error("M04", e.name, e.code || "");
       send(
         { error: e.client ? e.message : "Nie udało się wykonać czynności." },
-        400,
+        e.status || 400,
       );
     }
   });
   const ws = new WebSocketServer({ noServer: true, maxPayload: 4096 });
+  ws.on("headers", (headers) =>
+    headers.push(
+      "Cache-Control: no-cache, no-transform",
+      "X-Accel-Buffering: no",
+    ),
+  );
   const heartbeat = setInterval(() => {
     for (const socket of ws.clients) {
       if (socket.alive === false) {
@@ -448,49 +500,45 @@ export function createServer(folder = dir + "saves", providers = {}) {
   }, 30000);
   heartbeat.unref();
   server.on("upgrade", (req, socket, head) => {
-    if (
-      req.url !== "/ws" ||
-      (req.headers.origin &&
-        (!URL.canParse(req.headers.origin) ||
-          new URL(req.headers.origin).host !== req.headers.host))
-    )
-      return socket.destroy();
+    let selectors;
+    try {
+      const url = new URL(req.url, origin(req));
+      check(url.pathname === "/ws" && access.allowed(req));
+      selectors = [
+        req.headers["x-session-id"],
+        ...url.searchParams.getAll("sessionId"),
+        req.headers["x-campaign-id"],
+      ];
+    } catch {
+      return socket.end(
+        "HTTP/1.1 401 Unauthorized\r\nConnection: close\r\n\r\n",
+      );
+    }
     ws.handleUpgrade(req, socket, head, (client) => {
       client.on("pong", () => (client.alive = true));
       client.on("error", () => client.terminate());
       const timer = setTimeout(() => client.terminate(), 8000);
+      client.once("close", () => clearTimeout(timer));
       client.once("message", (raw) => {
         try {
-          const { campaignId, token } = JSON.parse(raw),
-            r = load(campaignId),
-            s = structuredClone(r.s),
-            p = auth(s, token);
-          check(p.online || active(s).length < 8);
+          const { campaignId, sessionId, token } = JSON.parse(raw);
+          const r = load(campaignId, sessionId, ...selectors);
           clearTimeout(timer);
-          p.online = true;
-          scale(s);
-          refill(s);
-          r.clients.set(client, p.id);
-          client.on("close", () => {
-            r.clients.delete(client);
-            if ([...r.clients.values()].includes(p.id)) return;
-            const state = structuredClone(r.s),
-              who = auth(state, token);
-            who.online = who.ready = false;
-            for (const i of state.interviews)
-              if (i.participants.includes(who.id) && i.participants.length > 1)
-                i.participants = i.participants.filter((x) => x !== who.id);
-            scale(state);
-            reconsider(state);
-            commit(r, state);
-          });
-          commit(r, s);
+          client.once("close", attach(r, token, client));
         } catch {
           client.close(1008);
         }
       });
     });
   });
+  // Upgraded sockets are not drained by http.Server.close().
+  const close = server.close.bind(server);
+  server.close = (callback) => {
+    closing = true;
+    for (const res of streams) res.end();
+    for (const socket of ws.clients) socket.terminate();
+    return close(callback);
+  };
   server.on("close", () => {
     social.close();
     clearInterval(heartbeat);
