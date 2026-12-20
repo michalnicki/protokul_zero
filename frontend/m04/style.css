@@ -729,6 +729,36 @@ dialog {
   align-items: center;
   gap: 5px;
 }
+.social-unread {
+  display: inline-grid;
+  place-items: center;
+  min-width: 19px;
+  padding: 0 5px;
+  border-radius: 20px;
+  background: #dd503e;
+  color: #fff;
+  font:
+    700 12px/19px "Segoe UI",
+    sans-serif;
+}
+#social select[name="scope"] {
+  margin-top: 7px;
+  background: #fff;
+  color: var(--ink);
+}
+#social [data-refresh] {
+  position: sticky;
+  top: 3px;
+  z-index: 3;
+  width: 100%;
+  margin-bottom: 8px;
+  background: #036a71;
+  color: white;
+  box-shadow: 0 3px 8px #0f353936;
+}
+#social [data-refresh]:hover {
+  background: #0d5159;
+}
 #social .channels {
   border-bottom: 1px solid #ccdde4;
   margin-bottom: 10px;

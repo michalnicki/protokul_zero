@@ -389,10 +389,10 @@ export function createServer(folder = dir + "saves", providers = {}) {
       }
       if (!post && campaign?.[2] === "state") return send(view(s, p));
       if (req.method === "GET" && route === "/api/social/feed")
-        return send(social.read(s, null, q));
+        return send(social.read(s, null, q, p));
       const author = /^\/api\/social\/profile\/([\w-]+)$/.exec(route);
       if (req.method === "GET" && author)
-        return send(social.read(s, author[1], q));
+        return send(social.read(s, author[1], q, p));
       if (!post && route === "/api/places") {
         const places = [...atlas.places, ...s.extra]
           .filter((x) => publicPlace(s, x.poi_id))
@@ -422,6 +422,7 @@ export function createServer(folder = dir + "saves", providers = {}) {
       else if (op === "cameras/anpr/save-hit") result = saveHit(s, b);
       else if (op === "dvr/save-frame") result = saveFrame(s, b);
       else if (op === "social/save-evidence") result = social.save(s, b);
+      else if (op === "social/mark-read") result = social.markRead(s, p, b);
       else result = command(s, p, op, b);
 
       commit(r, s);
@@ -491,6 +492,7 @@ export function createServer(folder = dir + "saves", providers = {}) {
     });
   });
   server.on("close", () => {
+    social.close();
     clearInterval(heartbeat);
     ws.close();
   });

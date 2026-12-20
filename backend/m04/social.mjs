@@ -1,10 +1,17 @@
 import fs from "node:fs";
 import path from "node:path";
-import { createHash } from "node:crypto";
+import {
+  openSocial,
+  queryPosts,
+  facets,
+  unread,
+  fold,
+  digest,
+} from "./social_db.mjs";
+import { emitSocial, actionSocial, outcome } from "./social_events.mjs";
 import { fileURLToPath } from "node:url";
-import { check, dir, iso, norm, now } from "./world.mjs";
+import { check, dir, iso, hour, now } from "./world.mjs";
 
-const source = "15_portal_spolecznosciowy_trojmiasto.json";
 const assets = fileURLToPath(
   new URL("../../frontend/assets/", import.meta.url),
 );
@@ -37,51 +44,12 @@ function imageType(file) {
   )
     return "image/webp";
 }
-const visibleTrigger = (c, trigger) => {
-  switch (trigger) {
-    case "on_start":
-    case "on_open":
-      return true;
-    case "on_strong":
-      return c.closed && c.result?.grade === "STRONG_INDICTMENT";
-    case "on_leak":
-      return c.flags.leaked_to_press_before_seizure === true;
-    default:
-      return false;
-  }
-};
-const publicId = (key, i) =>
-  "R_" +
-  createHash("sha256")
-    .update(key + "|" + i)
-    .digest("hex")
-    .slice(0, 20);
-function pageOf(rows, q) {
-  const page = Number(q.get("page") ?? 1),
-    limit = Number(q.get("limit") ?? 25);
-  check(
-    Number.isSafeInteger(page) &&
-      page >= 1 &&
-      Number.isInteger(limit) &&
-      limit >= 1 &&
-      limit <= 100,
-  );
-  const start = (page - 1) * limit;
-  return {
-    page,
-    limit,
-    total: rows.length,
-    hasMore: start + limit < rows.length,
-    posts: rows.slice(start, start + limit),
-  };
-}
-
 export function createSocial(
   root = dir,
   mediaRoot = assets,
   manifest = path.join(root, "places_photos_manifest.json"),
 ) {
-  const db = JSON.parse(fs.readFileSync(path.join(root, source), "utf8"));
+  const db = openSocial(root);
   const photos = readManifest(manifest);
   const images = new Map();
   function register(file) {
@@ -103,13 +71,43 @@ export function createSocial(
       /* Missing files are optional. */
     }
   }
-  for (const a of db.profiles) register(a.avatar_photo);
-  for (const p of [
-    ...db.posts,
-    ...Object.values(db.case_reactive_posts).flat(),
-  ])
-    register(p.image);
-  for (const meta of Object.values(photos)) register(meta?.file);
+  let version, authors, groups;
+  const dataVersion = db.prepare("PRAGMA data_version");
+  function refreshCatalog() {
+    const next = dataVersion.get().data_version;
+    if (version === next) return;
+    images.clear();
+    authors = new Map(
+      db
+        .prepare("SELECT * FROM profiles")
+        .all()
+        .map((a) => {
+          const tags = JSON.parse(a.tags_json);
+          return [
+            a.id,
+            {
+              ...a,
+              tags,
+              search: fold([a.name, a.handle, a.bio, ...tags].join(" ")),
+            },
+          ];
+        }),
+    );
+    groups = new Map(
+      db
+        .prepare("SELECT id,name,city FROM groups")
+        .all()
+        .map((g) => [g.id, g]),
+    );
+    for (const a of authors.values()) register(a.avatar_photo);
+    for (const p of db
+      .prepare("SELECT DISTINCT image FROM posts WHERE image IS NOT NULL")
+      .all())
+      register(p.image);
+    for (const meta of Object.values(photos)) register(meta?.file);
+    version = next;
+  }
+  refreshCatalog();
   const local = (file) => {
     const url = "/" + file,
       asset = images.get(url);
@@ -151,10 +149,15 @@ export function createSocial(
   }
   const decorate = (place) => ({ ...place, photo: placePhoto(place.poi_id) });
   function decorateState(s, state) {
-    state.portalRevision = 0;
+    const ctx = context(s);
+    state.portalRevision = ctx.revision;
+    state.unread_social_count = unread(
+      db,
+      ctx,
+      s.team.players.find((p) => p.id === state.playerId),
+    );
     for (const c of state.cases) {
       const source = s.cases.find((x) => x.id === c.id);
-      state.portalRevision += Object.keys(source.portalTimes ?? {}).length;
       c.locations = c.locations.map(decorate);
       const attachments = new Map(
         source.history
@@ -168,15 +171,6 @@ export function createSocial(
     }
     return state;
   }
-  const authors = new Map(db.profiles.map((x) => [x.id, x]));
-  const groups = new Map(
-    db.groups.map(({ id, name, city }) => [id, { id, name, city }]),
-  );
-  if (
-    authors.size !== db.profiles.length ||
-    new Set(db.posts.map((x) => x.id)).size !== db.posts.length
-  )
-    throw Error("M04 • Powtórzone identyfikatory portalu");
   function identity(id) {
     const a = authors.get(id);
     return {
@@ -201,56 +195,90 @@ export function createSocial(
       tags: a.tags,
     };
   }
-  // The short codes in the social pack are exact aliases, never prefix matches.
-  function events(c) {
-    const code = /^SIDE_S(\d{2})_/.exec(c.id);
-    const key = Object.hasOwn(db.case_reactive_posts, c.id)
-      ? c.id
-      : code
-        ? "S-" + code[1]
-        : null;
-    if (!key) return [];
-    return (db.case_reactive_posts[key] || []).flatMap((p, i) =>
-      visibleTrigger(c, p.trigger) ? [{ ...p, id: publicId(key, i) }] : [],
-    );
-  }
+  // Backfill older M04 saves from known facts only. Never infer escalation from
+  // c.events: that list includes checks skipped by unmet conditions.
   function record(s) {
-    for (const c of s.cases)
-      for (const post of events(c)) {
-        c.portalTimes ??= {};
-        c.portalTimes[post.id] ??= ["on_start", "on_open"].includes(
-          post.trigger,
-        )
-          ? c.start
-          : s.clock.isoNow;
+    for (const c of s.cases) {
+      const legacy = !c.socialEvents;
+      emitSocial(s, c, "on_open", c.start);
+      if (legacy) {
+        for (const trigger of c.triggers || []) {
+          const [kind, slot, code] = trigger.split(":");
+          if (kind === "field_action" && code) actionSocial(s, c, code, slot);
+          if (kind === "institution_action_completed") actionSocial(s, c, slot);
+        }
       }
+      const past = Object.values(c.portalTimes || {})
+        .filter((x) => x !== c.start)
+        .sort();
+      if (c.flags?.leaked_to_press_before_seizure)
+        emitSocial(s, c, "on_leak", past[0]);
+      if (c.closed) emitSocial(s, c, "on_close:" + outcome(c), past.at(-1));
+    }
   }
-  function rows(s) {
+  function context(s) {
+    refreshCatalog();
+    record(s);
     const start = Date.parse(s.cases[0].start);
-    const background = db.posts.map((p) => ({
-      p,
-      at: start + p.relative_hours * 3600000,
-    }));
-    const reactive = s.cases.flatMap((c) =>
-      events(c).map((p) => ({
-        p,
-        at: Date.parse(c.portalTimes?.[p.id] || c.start),
-      })),
-    );
-    return [...reactive, ...background]
-      .map(({ p, at }) => {
-        const a = authors.get(p.author_id);
-        return {
-          p,
-          at,
-          city: p.city || a.city,
-          district: p.district || a.district,
-          tags: p.tags || [],
-        };
-      })
-      .sort((a, b) => b.at - a.at || a.p.id.localeCompare(b.p.id));
+    const current = (now(s) - start) / hour;
+    const cases = [],
+      events = [];
+    for (const c of s.cases) {
+      const seed = c.selectedSeedId ?? null;
+      const code = /^SIDE_S(\d{2})_/.exec(c.id);
+      for (const id of code ? [c.id, "S-" + code[1]] : [c.id]) {
+        cases.push({ id, seed });
+        for (const [key, event] of Object.entries(c.socialEvents)) {
+          if (event.seed !== seed || event.triggered_at_hour > current)
+            continue;
+          const [kind, ...parts] = key.split(":");
+          if (kind === "on_close" && !c.closed) continue;
+          const type =
+            kind === "on_action" || kind === "on_leak"
+              ? "ON_PLAYER_ACTION"
+              : kind.toUpperCase();
+          const value =
+            kind === "on_leak" ? "on_leak" : parts.join(":") || null;
+          const row = {
+            id,
+            seed,
+            type,
+            value,
+            at: event.triggered_at_hour,
+            serial: event.serial,
+          };
+          events.push(row);
+          if (kind === "on_close") events.push({ ...row, value: null });
+        }
+      }
+    }
+    const conditions = [s.world.weather, ...s.world.activeCityEvents];
+    return {
+      start,
+      hour: current,
+      cases,
+      events,
+      conditions,
+      serial: s.socialSerial ?? 0,
+      revision: digest(
+        JSON.stringify([current, conditions, s.socialSerial, version]),
+      ),
+    };
   }
-  function project({ p, at, city, district, tags }) {
+  function markRead(s, p, body = {}) {
+    const ctx = context(s);
+    if (body.portalRevision && ctx.revision !== body.portalRevision)
+      return { marked: false };
+    p.socialRead = {
+      hour: ctx.hour,
+      serial: ctx.serial,
+      conditions: ctx.conditions,
+    };
+    return { marked: true };
+  }
+  function project(p, ctx) {
+    const at = ctx.start + Math.round(p.at * hour);
+    const { city, district, tags } = p;
     const img = local(p.image),
       credit = img ? null : placePhoto(p.poi_id);
     return {
@@ -267,80 +295,99 @@ export function createSocial(
       likes: p.likes ?? 0,
       shares: p.shares ?? 0,
       comments: p.comments.map((x) => ({
-        author: identity(x.author_id),
+        author: x.author_id
+          ? identity(x.author_id)
+          : {
+              name: x.author_name,
+              handle: "",
+              id: "",
+              initials: x.author_name.slice(0, 2),
+              color: "#256b73",
+            },
         text: x.text,
         at: iso(at + (x.offset_min ?? 0) * 60000),
       })),
     };
   }
-  function read(s, id, q) {
-    const visible = rows(s);
+  function read(s, id, q, player) {
+    const ctx = context(s);
     if (id !== null) check(authors.has(id), "Nie znaleziono profilu");
+    const page = Number(q.get("page") ?? 1),
+      limit = Number(q.get("limit") ?? 25);
+    check(
+      Number.isSafeInteger(page) &&
+        page >= 1 &&
+        Number.isInteger(limit) &&
+        limit >= 1 &&
+        limit <= 100 &&
+        Number.isSafeInteger(page * limit),
+    );
     const query = (q.get("q") || "").trim();
     check(query.length <= 160);
-    const words = query.split(/\s+/).map(norm).filter(Boolean);
-    const has = (...parts) => {
-      const text = norm(parts.join(" "));
-      return words.every((w) => text.includes(w));
-    };
+    const words = [...new Set(fold(query).split(" ").filter(Boolean))];
     const city = q.get("city"),
       district = q.get("district"),
       group = q.get("group"),
       tag = q.get("tag");
-    const filtered = visible.filter((x) => {
-      const p = x.p,
-        a = authors.get(p.author_id);
-      if (
-        (id && a.id !== id) ||
-        (city && city !== x.city) ||
-        (district && district !== x.district) ||
-        (group && group !== p.group_id) ||
-        (tag && !x.tags.some((t) => norm(t) === norm(tag)))
-      )
-        return false;
-      return (
-        !words.length ||
-        has(
-          a.name,
-          a.handle,
-          a.bio,
-          ...a.tags,
-          p.content,
-          x.city,
-          x.district,
-          groups.get(p.group_id)?.name,
-          ...x.tags,
-          ...p.comments.flatMap((y) => [
-            y.text,
-            authors.get(y.author_id)?.name,
-          ]),
-        )
+    const scope = q.get("scope") || "all";
+    check(["all", "shift", "archive"].includes(scope));
+    let cursor;
+    if (q.has("cursor")) {
+      const token = q.get("cursor");
+      check(token.length <= 1024);
+      try {
+        cursor = JSON.parse(Buffer.from(token, "base64url").toString());
+      } catch {
+        check(false);
+      }
+      check(
+        Array.isArray(cursor) &&
+          Number.isFinite(cursor[0]) &&
+          typeof cursor[1] === "string",
       );
+    }
+    const { rows, ...meta } = queryPosts(db, ctx, {
+      words,
+      scope,
+      author: id,
+      city,
+      district,
+      group,
+      tag,
+      limit,
+      page,
+      cursor,
     });
-    const data = pageOf(filtered, q);
-    data.posts = data.posts.map(project);
-    data.now = s.clock.isoNow;
+    const data = {
+      ...meta,
+      posts: rows.map((p) => project(p, ctx)),
+      page,
+      limit,
+      now: s.clock.isoNow,
+      currentHour: ctx.hour,
+      portalRevision: ctx.revision,
+      unread_social_count: unread(db, ctx, player),
+    };
     if (id) return { ...data, profile: profile(id) };
-    if (data.page === 1) {
+    if (page === 1) {
+      const options = facets(db, ctx, city);
       data.filters = {
-        cities: unique(visible.map((x) => x.city)),
-        districts: unique(
-          visible
-            .filter((x) => !city || x.city === city)
-            .map((x) => x.district),
-        ),
+        cities: unique(options.cities),
+        districts: unique(options.districts),
         groups: [...groups.values()],
-        tags: unique(visible.flatMap((x) => x.tags)),
+        tags: unique(options.tags),
       };
       data.profileCount = authors.size;
       if (words.length && !group && !tag)
-        data.people = db.profiles
-          .filter(
-            (a) =>
-              (!city || city === a.city) &&
-              (!district || district === a.district) &&
-              has(a.name, a.handle, a.bio, ...a.tags),
-          )
+        data.people = [...authors.values()]
+          .filter((a) => {
+            if (
+              (city && city !== a.city) ||
+              (district && district !== a.district)
+            )
+              return false;
+            return words.every((w) => a.search.includes(w));
+          })
           .slice(0, 8)
           .map((a) => identity(a.id));
     }
@@ -354,14 +401,16 @@ export function createSocial(
         : active.find((x) => x.id === caseId),
       "Sprawa niedostępna",
     );
+    check(typeof postId === "string" && postId);
+    const ctx = context(s);
     const row = check(
-      rows(s).find((x) => x.p.id === postId),
+      queryPosts(db, ctx, { postId }).rows[0],
       "Wpis niedostępny",
     );
     const docId = "PORTAL_" + postId;
     if (c.history.some((d) => d.doc_id === docId))
       return { docId, created: false };
-    const post = project(row);
+    const post = project(row, ctx);
     const stamp = (at) =>
       new Date(at).toLocaleString("pl-PL", {
         timeZone: "Europe/Warsaw",
@@ -399,5 +448,14 @@ export function createSocial(
     });
     return { docId, created: true };
   }
-  return { serve, decorate, decorateState, read, save, record };
+  return {
+    serve,
+    decorate,
+    decorateState,
+    read,
+    save,
+    record,
+    markRead,
+    close: () => db.close(),
+  };
 }

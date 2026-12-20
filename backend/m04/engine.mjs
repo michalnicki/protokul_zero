@@ -35,6 +35,7 @@ import {
   distance,
   fatigue,
 } from "./world.mjs";
+import { actionSocial, emitSocial } from "./social_events.mjs";
 const modes = systems.E_mechanika_przesluchan.modes.map((x) => x.mode);
 const db = systems.B_intranet_policyjny;
 function visibleDocument(s, d) {
@@ -377,6 +378,7 @@ function finish(s, a) {
     const chosen = check(spec(c).choices.find((x) => x.id === a.choiceId));
     mutate(s, chosen.node_impact);
     c.resolution = chosen.outcome;
+    actionSocial(s, c, a.choiceId);
     report(s, chosen.outcome);
     closeCase(s, c);
     return;
@@ -389,6 +391,7 @@ function finish(s, a) {
     }
     if (a.protocolId && c.excludedDocs.includes(a.protocolId)) return;
     c.flags[code] = true;
+    actionSocial(s, c, code);
     if (code.startsWith("PROK_")) {
       c.flags.formal = true;
       if (c.warning !== 2) c.deadline = null;
@@ -493,6 +496,7 @@ function finish(s, a) {
     report(s, records.join("\n") || "Brak kamer w zasięgu.");
   }
   if (a.slot) unlock(c, "field_action:" + a.slot + ":" + code);
+  actionSocial(s, c, code, a.slot);
   report(s, a.label + " • czynność zakończona.");
 }
 function ready(s, p, b) {
@@ -876,6 +880,7 @@ function submit(s, c, p, b) {
       ? "Biuro prasowe potwierdza skierowanie wniosku."
       : "Rodzina oczekuje wyjaśnień po decyzji prokuratury.",
   );
+  if (collapse && correct && !c.flags.lost) emitSocial(s, c, "on_close:weak");
   closeCase(s, c);
 }
 export function command(s, p, path, b) {
@@ -1017,10 +1022,12 @@ export function command(s, p, path, b) {
     return submit(s, c, p, b);
   }
   if (path === "statement") {
+    actionSocial(s, c, b.family ? "family" : "statement");
     if (b.family) c.flags.family = true;
     else {
       if (!c.flags.PROK_ZAJECIE_POJAZDU_EDR)
         c.flags.leaked_to_press_before_seizure = true;
+      if (c.flags.leaked_to_press_before_seizure) emitSocial(s, c, "on_leak");
       news(
         s,
         "Policja potwierdza czynności • " + spec(c).title,

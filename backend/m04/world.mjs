@@ -1,4 +1,5 @@
 import fs from "node:fs";
+import { emitSocial, outcome } from "./social_events.mjs";
 import { randomUUID, randomInt } from "node:crypto";
 import { fileURLToPath } from "node:url";
 export const dir = fileURLToPath(
@@ -448,6 +449,7 @@ export function dispatch(s, tier, optional = false) {
     closed: false,
   };
   s.cases.push(c);
+  emitSocial(s, c, "on_open", c.start);
   unlock(c);
   news(
     s,
@@ -475,6 +477,7 @@ export function refill(s) {
 }
 export function closeCase(s, c) {
   c.closed = true;
+  emitSocial(s, c, "on_close:" + outcome(c));
   s.pendingActions = s.pendingActions.filter((a) => a.caseId !== c.id);
   for (const x of c.slots) delete s.world.lockedPois[x.id];
   if (s.config.excludeCompleted) {
@@ -514,6 +517,9 @@ export function advanceWorld(s) {
         (e.condition_met && !c.flags[e.condition_met])
       )
         continue;
+      const eventTime = Date.parse(c.start) + h * hour;
+      emitSocial(s, c, "on_escalation", eventTime);
+      emitSocial(s, c, "on_escalation:" + (e.event_id || h), eventTime);
       if (t === road) {
         if (e.condition_not_met) c.flags.lost = true;
         else if (!c.flags.PROK_ZAJECIE_POJAZDU_EDR) {

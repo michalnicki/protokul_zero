@@ -1,4 +1,4 @@
-import { createPortal, placeFigure } from "./social.js";
+import { createPortal, placeFigure, socialBadge } from "./social.js";
 import { createMonitoring } from "./dvr.js";
 import { room, navigation, frame, threads, highlights } from "./desk.js";
 import { mount, unmount } from "./atlas.js";
@@ -298,6 +298,10 @@ const portal = createPortal({
   api,
   err,
   notify,
+  async markRead(portalRevision) {
+    await post("social/mark-read", { portalRevision });
+    render(true);
+  },
   async save(postId, caseId) {
     const result = await post("social/save-evidence", { postId, caseId });
     render(true);
@@ -391,6 +395,7 @@ function render(remote = false) {
     '<button id="reports" data-do="reports"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 5h20v14H2zM2 5l10 8L22 5"/></svg>Meldunki</button>';
   for (const id of [2, 5, 6, 9]) $('nav [data-do="page:' + id + '"]')?.remove();
   $("nav [data-do='page:4']").lastChild.textContent = "Laptop";
+  socialBadge(s.unread_social_count);
   $("nav").insertAdjacentHTML(
     "afterbegin",
     btn("menu", "Narzędzia", "collapse"),
@@ -445,7 +450,7 @@ function render(remote = false) {
           "<p><time>" + date(x.date) + "</time><br>" + esc(x.text) + "</p>",
       )
       .join("");
-  if (remote && tab === "Po Drodze" && $("#social")) return portal.update(s, c);
+  if (tab === "Po Drodze" && $("#social")) return portal.update(s, c);
   if (remote && tab === "Monitoring" && $("#monitor") && monitor.update(c))
     return;
   if (

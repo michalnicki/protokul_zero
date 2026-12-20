@@ -94,7 +94,15 @@ function filters(data, query) {
     select("tag", "Tag", data.tags)
   );
 }
-export function createPortal({ api, save, open, err, notify }) {
+export function socialBadge(count) {
+  if (!count) return;
+  const badge = document.createElement("span");
+  badge.className = "social-unread";
+  badge.textContent = count > 99 ? "99+" : String(count);
+  badge.setAttribute("aria-label", "Nieprzeczytane wpisy: " + count);
+  document.querySelector('nav [data-do="page:8"]')?.append(badge);
+}
+export function createPortal({ api, save, open, err, notify, markRead }) {
   let root,
     current,
     seq = 0,
@@ -120,7 +128,11 @@ export function createPortal({ api, save, open, err, notify }) {
   }
   function update(s, c) {
     current = c;
-    if (revision !== s.portalRevision) find("[data-refresh]").hidden = false;
+    const refresh = find("[data-refresh]");
+    if (revision !== s.portalRevision) refresh.hidden = false;
+    refresh.textContent = s.unread_social_count
+      ? "Odśwież · Nowe wpisy (" + s.unread_social_count + ")"
+      : "Odśwież";
     revision = s.portalRevision;
     sync();
     find(".local-news").innerHTML =
@@ -150,7 +162,12 @@ export function createPortal({ api, save, open, err, notify }) {
   async function load(id = "", page = 1) {
     const token = ++seq,
       view = id ? find(".profile-view") : feed;
-    const search = new URLSearchParams({ ...(id ? {} : query), page });
+    const search = new URLSearchParams({
+      ...(id ? { scope: query.scope || "all" } : query),
+      page,
+    });
+    if (page > 1 && view.dataset.cursor)
+      search.set("cursor", view.dataset.cursor);
     const status = find(".social-status");
     status.textContent = "Wczytywanie…";
     const more = view.querySelector("[data-more]");
@@ -171,8 +188,9 @@ export function createPortal({ api, save, open, err, notify }) {
             find("[data-refresh]").hidden = true;
           find(".facet-grid").innerHTML = filters(data.filters, query);
           find("[name=q]").value = query.q || "";
+          find("[name=scope]").value = query.scope || "all";
           const count = Object.keys(query).filter(
-            (k) => k !== "q" && query[k],
+            (k) => !["q", "scope"].includes(k) && query[k],
           ).length;
           find("form summary").textContent =
             "Filtry" + (count ? " · " + count : "");
@@ -201,8 +219,16 @@ export function createPortal({ api, save, open, err, notify }) {
           .join(""),
       );
       more.hidden = !data.hasMore;
+      view.dataset.cursor = data.nextCursor || "";
       more.dataset.more = page + 1;
       sync();
+      if (
+        !id &&
+        page === 1 &&
+        data.unread_social_count > 0 &&
+        data.portalRevision === revision
+      )
+        await markRead(data.portalRevision);
     } catch (error) {
       if (token === seq) err(error);
     } finally {
@@ -232,7 +258,11 @@ export function createPortal({ api, save, open, err, notify }) {
       return;
     }
     if ("clear" in d || d.tag || d.group) {
-      query = d.tag ? { tag: d.tag } : d.group ? { group: d.group } : {};
+      query = d.tag
+        ? { tag: d.tag, scope: query.scope || "all" }
+        : d.group
+          ? { group: d.group, scope: query.scope || "all" }
+          : {};
       feed.dataset.scroll = 0;
       find("form details").open = !!(d.tag || d.group);
       return load();
@@ -260,9 +290,14 @@ export function createPortal({ api, save, open, err, notify }) {
     const stream =
       '<div class="result-total"></div><div class="post-list"></div><button hidden data-more="2">Załaduj więcej</button>';
     root.innerHTML = `<div class="channels"><button data-home aria-pressed="true">Wpisy</button><button data-news>Wiadomości</button></div>
-      <button data-refresh hidden>Nowe wpisy · Odśwież</button>
+      <button data-refresh hidden>Odśwież</button>
       <div class="social-status" aria-live="polite"></div>
       <div class="feed"><form><div class="lookup"><input name="q" type="search" maxlength="160" placeholder="Osoby, firmy, wpisy" aria-label="Szukaj w portalu"><button type="submit">Szukaj</button></div>
+      <select name="scope" aria-label="Zakres czasu">
+        <option value="all">Wszystkie</option>
+        <option value="shift">Nowe z tego dyżuru (od startu)</option>
+        <option value="archive">Archiwum sprzed dyżuru</option>
+      </select>
       <div class="facets"><details><summary>Filtry</summary><div class="facet-grid"></div></details><button type="button" data-clear>Wyczyść</button></div></form>
       <div class="people"></div>${stream}</div>
       <div class="profile-view" hidden><div class="bio"></div>${stream}</div><div class="local-news" hidden></div>`;
