@@ -293,15 +293,8 @@ export function migrate(root = socialDir, files = defaultPacks(root)) {
         offset,
       );
     }
-    db.function("folded", { deterministic: true }, indexText);
-    db.exec(`DELETE FROM posts_fts;
- INSERT INTO posts_fts(rowid,content,comments,authors,district,metadata)
- SELECT p.rowid,folded(p.content),
- folded((SELECT group_concat(coalesce(c.author_name,'')||' '||c.text,' ') FROM comments c WHERE c.post_id=p.id)),
- folded(a.name||' '||a.handle),folded(p.district),
- folded(p.city||' '||g.name||' '||p.tags_json||' '||a.bio||' '||a.tags_json)
- FROM posts p JOIN profiles a ON a.id=p.author_id JOIN groups g ON g.id=p.group_id;
- COMMIT;`);
+    indexPosts(db);
+    db.exec("COMMIT");
     return Object.fromEntries(
       [...Object.keys(rows), "posts_fts"].map((k) => [
         k,
@@ -314,6 +307,20 @@ export function migrate(root = socialDir, files = defaultPacks(root)) {
   } finally {
     db.close();
   }
+}
+// Append inside a batch transaction, or rebuild the complete index at the end.
+export function indexPosts(db, after = 0) {
+  db.function("folded", { deterministic: true }, indexText);
+  if (!after) db.exec("DELETE FROM posts_fts");
+  db.prepare(
+    `
+ INSERT INTO posts_fts(rowid,content,comments,authors,district,metadata)
+ SELECT p.rowid,folded(p.content),
+ folded((SELECT group_concat(coalesce(c.author_name,'')||' '||c.text,' ') FROM comments c WHERE c.post_id=p.id)),
+ folded(a.name||' '||a.handle),folded(p.district),
+ folded(p.city||' '||g.name||' '||p.tags_json||' '||a.bio||' '||a.tags_json)
+ FROM posts p JOIN profiles a ON a.id=p.author_id JOIN groups g ON g.id=p.group_id WHERE p.rowid>?`,
+  ).run(after);
 }
 export function openSocial(root) {
   const file = path.join(root, databaseName);

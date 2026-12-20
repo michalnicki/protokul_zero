@@ -393,7 +393,13 @@ test("Biuro, mapa bez sieci, notatnik i układ dotykowy", async (t) => {
   assert.ok(
     (await p.locator("#dest option:checked").innerText()).startsWith(placeName),
   );
+  // The previous search may already have populated every option. Wait for
+  // the new response before reload discards its body in Chromium.
+  const refreshed = p.waitForResponse(
+    (r) => new URL(r.url()).pathname === "/api/places",
+  );
   await g.click("places");
+  assert.ok((await refreshed).ok());
   await p.waitForFunction(
     () => document.querySelectorAll("#dest option").length >= 52,
   );
