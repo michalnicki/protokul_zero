@@ -1,10 +1,11 @@
 @echo off
 setlocal
 cd /d "%~dp0"
+if exist "runtime\node.exe" set "PATH=%~dp0runtime;%PATH%"
 where node >nul 2>nul || goto :runtime
 node -e "if (+process.versions.node.split('.')[0] < 22) process.exit(1)" || goto :runtime
-if not exist "server-data\08" (
- echo Brak prywatnego katalogu server-data z pakietu M04.
+for %%P in (10 11 12) do if not exist "server-data\%%P*.json" (
+ echo Brak pakietu %%P w server-data dla M04.2.
  pause
  exit /b 1
 )

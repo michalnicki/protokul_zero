@@ -232,7 +232,7 @@ test("07 / zapis po restarcie, migracja, odzyskanie kopii", async (t) => {
   await two.connect(p);
   const snap = await two.api("campaigns/" + id + "/state", null, p);
   assert.equal(snap.clock.isoNow, old.clock.isoNow);
-  assert.equal(JSON.parse(fs.readFileSync(file)).schemaVersion, "4.1");
+  assert.equal(JSON.parse(fs.readFileSync(file)).schemaVersion, "4.2");
   fs.writeFileSync(file, "{");
   const three = await setup(t, folder);
   assert.equal(
@@ -311,6 +311,12 @@ test("Decyzja o ryzyku, sankcja i jednorazowe ostrzeżenie", () => {
     p = { online: true, id: "x" },
     caseId = s.cases[0].id;
   s.team.players.push(p);
+  const site = view(s, p).institutions[0].site;
+  const visit = { caseId, code: "quiet", poiId: site };
+  assert.equal(view(s, p).institutions[0].actions.length, 0);
+  command(s, p, "field", visit);
+  command(s, p, "ready", {});
+  assert.equal(p.location, site);
   const i = view(s, p).institutions[0],
     a = i.actions.find((x) => x.visibility === "OVERT" && x.required === 2);
   const d = view(s, p).cases[0].documents[0];

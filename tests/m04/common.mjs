@@ -4,18 +4,24 @@ import os from "node:os";
 import path from "node:path";
 import { once } from "node:events";
 import { createServer } from "../../backend/m04/server.mjs";
-import { slice } from "../../backend/m04/world.mjs";
+import { templates } from "../../backend/m04/world.mjs";
 export function safe(payload) {
   const raw = JSON.stringify(payload);
   assert.ok(
-    !/"(truth_seeds|selectedSeedId|server_truth|culprit|hidden_evidence_anchors|matchedAnchorId|is_red_herring|win_chain|outcomes|meaning|prosecutor_validation|unlock_condition|required_anchor|contaminatedTopics|exact_span_text)"\s*:/.test(
+    !/"(truth_seeds|seed_documents|seed_interviews_overrides|valid_culprit_aliases|charge_keywords|twist|node_impact|selectedSeedId|server_truth|culprit|hidden_evidence_anchors|matchedAnchorId|is_red_herring|win_chain|outcomes|meaning|prosecutor_validation|unlock_condition|required_anchor|contaminatedTopics|exact_span_text)"\s*:/.test(
       raw,
     ),
     "Private field on wire",
   );
-  for (const t of slice.modules) {
-    assert.ok(!raw.includes(t.server_truth.summary));
-    for (const d of t.documents)
+  for (const t of templates) {
+    for (const seed of t.truth_seeds || [])
+      if (seed.summary) assert.ok(!raw.includes(seed.summary));
+    if (t.server_truth?.summary)
+      assert.ok(!raw.includes(t.server_truth.summary));
+    for (const d of [
+      ...(t.documents || []),
+      ...(t.truth_seeds || []).flatMap((x) => x.seed_documents),
+    ])
       for (const a of d.hidden_evidence_anchors)
         assert.ok(!raw.includes(a.anchor_id), "Private reference on wire");
   }

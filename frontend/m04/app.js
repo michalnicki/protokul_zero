@@ -101,6 +101,8 @@ function connect() {
 async function start(id) {
   const body = {
     name: val("name"),
+    profileId: val("profile"),
+    sandbox: id === "sandbox",
     tutorialEnabled: id === "tutorial",
     weather: val("weather"),
     events: [
@@ -128,7 +130,22 @@ async function start(id) {
   render();
   connect();
 }
-for (const id of ["join", "tutorial", "road"])
+const profiles = await api("profiles");
+$("#profile").innerHTML =
+  opt("", "Przydziel wolny profil") +
+  profiles.profiles.map((x) => opt(x.id, x.title)).join("");
+$("#profile").onchange = () => {
+  const profile = profiles.profiles.find((x) => x.id === val("profile"));
+  $("#role-info").innerHTML = profile
+    ? "<p>" +
+      esc(profile.bio) +
+      "</p><b>" +
+      esc(profile.advantage) +
+      "</b><br>" +
+      esc(profile.drawback)
+    : "";
+};
+for (const id of ["join", "tutorial", "road", "sandbox"])
   $("#" + id).onclick = () => start(id).catch(err);
 async function post(path, body = {}) {
   const j = await api(path, { caseId: c.id, ...body });
@@ -147,18 +164,153 @@ const slot = (id, title) =>
   "</label>";
 let seenReports = 0;
 const list = (x) => x.map((t) => "<p>" + esc(t) + "</p>").join("");
+const boardItems = () =>
+  [...s.board.pinnedItems, ...blocks()].filter((x) => x.caseId === c.id);
+const boardLinks = () => {
+  const ids = new Set(boardItems().map((x) => x.id));
+  return s.board.links.filter((l) => ids.has(l.from) && ids.has(l.to));
+};
+let moving = false,
+  layout;
+function mountCards() {
+  layout?.disconnect();
+  const grid = $(".pins .grid");
+  if (!grid) return;
+  const items = boardItems(),
+    links = boardLinks(),
+    cards = [...grid.querySelectorAll("article")];
+  const clamp = (x) => Math.min(1, Math.max(0, x));
+  const position = (node, x, y) => {
+    node.style.left = x * (grid.clientWidth - node.offsetWidth) + "px";
+    node.style.top = y * (grid.clientHeight - node.offsetHeight) + "px";
+  };
+  function arrange() {
+    if (moving) return;
+    const cols = Math.max(1, Math.floor(grid.clientWidth / 215));
+    const h = Math.max(142, ...cards.map((x) => x.offsetHeight + 24));
+    grid.style.height =
+      Math.max(270, Math.ceil(cards.length / cols) * h + 28) + "px";
+    cards.forEach((card, j) => {
+      const item = items[j];
+      position(
+        card,
+        item.x ?? (cols === 1 ? 0 : (j % cols) / (cols - 1)),
+        item.y ??
+          (12 + h * Math.floor(j / cols)) /
+            (grid.clientHeight - card.offsetHeight),
+      );
+    });
+  }
+  arrange();
+  threads(links);
+  const elements = new Map(cards.map((x) => [x.dataset.item, x]));
+  function draw() {
+    grid.querySelectorAll("line").forEach((line, j) => {
+      const link = links[j];
+      for (const [key, num] of [
+        ["from", 1],
+        ["to", 2],
+      ]) {
+        const node = elements.get(link[key]);
+        line.setAttribute("x" + num, node.offsetLeft + node.offsetWidth / 2);
+        line.setAttribute("y" + num, node.offsetTop + 2);
+      }
+    });
+  }
+  layout = new ResizeObserver(() => {
+    arrange();
+    draw();
+  });
+  layout.observe(grid);
+  for (const card of cards) {
+    if (c.closed) continue;
+    card.onpointerdown = (e) => {
+      if (moving || submitting || e.button !== 0 || e.target.closest("button"))
+        return;
+      e.preventDefault();
+      const bounds = card.getBoundingClientRect(),
+        dx = e.clientX - bounds.left,
+        dy = e.clientY - bounds.top;
+      let point;
+      moving = true;
+      card.classList.add("held");
+      card.setPointerCapture(e.pointerId);
+      card.onpointermove = (ev) => {
+        const area = grid.getBoundingClientRect();
+        point = {
+          x: clamp(
+            (ev.clientX - area.left - dx) /
+              Math.max(1, grid.clientWidth - card.offsetWidth),
+          ),
+          y: clamp(
+            (ev.clientY - area.top - dy) /
+              Math.max(1, grid.clientHeight - card.offsetHeight),
+          ),
+        };
+        position(card, point.x, point.y);
+        draw();
+      };
+      card.onpointerup = card.onpointercancel = async (ev) => {
+        card.onpointermove = card.onpointerup = card.onpointercancel = null;
+        card.classList.remove("held");
+        try {
+          if (point && ev.type === "pointerup")
+            await post("board/move", { id: card.dataset.item, ...point });
+        } catch (e) {
+          err(e);
+        } finally {
+          moving = false;
+          if (grid.isConnected) {
+            const item = boardItems().find((x) => x.id === card.dataset.item);
+            if (item)
+              Object.assign(
+                items.find((x) => x.id === item.id),
+                item,
+              );
+            arrange();
+            draw();
+          }
+        }
+      };
+    };
+  }
+}
+function selectMaterial(key) {
+  const box = $("#show");
+  if (!box) return;
+  if (key) box.value = key;
+  for (const tile of document.querySelectorAll("[data-material]"))
+    tile.setAttribute(
+      "aria-pressed",
+      String(tile.dataset.material === box.value),
+    );
+}
+const laptop = () =>
+  '<div class="laptop">' +
+  btn("page:4", "Intranet", tab === "Intranet" ? "primary" : "") +
+  btn("page:6", "Rozmowy", tab === "Rozmowy" ? "primary" : "") +
+  "</div>";
 function render(remote = false) {
+  if (remote && moving) return;
   const wait = val("wait");
   $("#station").hidden = false;
   $("#lobby").hidden = true;
-  c = s.cases.find((x) => x.id === chosen) || s.cases.at(-1);
+  c =
+    s.cases.find((x) => x.id === chosen) ||
+    (s.sandbox ? s.cases.find((x) => !x.closed) : null) ||
+    s.cases.at(-1);
   chosen = c.id;
   const me = s.team.players.find((x) => x.id === s.playerId);
   const [day, hour] = date(s.clock.isoNow).split(", ");
   $("header").innerHTML =
     '<div class="brand"><b>PROTOKÓŁ <span>ZERO</span></b><small>Gdańsk / Wrzeszcz</small></div>' +
     '<div class="case">' +
-    select("case", s.cases.map((x) => opt(x.id, x.title, c === x)).join("")) +
+    select(
+      "case",
+      s.cases
+        .map((x) => opt(x.id, (x.closed ? "✓ " : "") + x.title, c === x))
+        .join(""),
+    ) +
     "</div>" +
     '<div class="clock"><time>' +
     esc(hour) +
@@ -200,6 +352,12 @@ function render(remote = false) {
   $("nav").innerHTML =
     navigation(pages, tab) +
     '<button id="reports" data-do="reports"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 5h20v14H2zM2 5l10 8L22 5"/></svg>Meldunki</button>';
+  for (const id of [2, 5, 6, 9]) $('nav [data-do="page:' + id + '"]')?.remove();
+  $("nav [data-do='page:4']").lastChild.textContent = "Laptop";
+  $("nav").insertAdjacentHTML(
+    "afterbegin",
+    btn("menu", "Narzędzia", "collapse"),
+  );
   const expanded = $("#right details")?.open;
   $("#right").innerHTML =
     btn("hide", "Zamknij ×", "dismiss") +
@@ -208,7 +366,8 @@ function render(remote = false) {
     "</small>" +
     list(
       s.team.players.map(
-        (p) => (p.afk ? "○ " : p.ready ? "✓ " : "• ") + p.name,
+        (p) =>
+          (p.afk ? "○ " : p.ready ? "✓ " : "• ") + p.name + " · " + p.profile,
       ),
     ) +
     list(
@@ -230,7 +389,16 @@ function render(remote = false) {
     "><summary>Kod dołączenia</summary><p>" +
     s.campaignId +
     "</p></details><hr><small>W TOKU</small>" +
-    list(s.pendingActions.map((a) => a.label + " · " + date(a.endIso))) +
+    list(
+      s.pendingActions.map(
+        (a) =>
+          (s.cases.find((x) => x.id === a.caseId)?.title || "") +
+          " · " +
+          a.label +
+          " · " +
+          date(a.endIso),
+      ),
+    ) +
     '<hr><small id="messages">MELDUNKI</small>' +
     (s.reports.length ? "" : "<p>Brak nowych meldunków.</p>") +
     s.reports
@@ -242,9 +410,7 @@ function render(remote = false) {
       .join("");
   if (
     remote &&
-    (["Akta", "Wniosek", "Instytucje", "Intranet", "Mapa", "Notatnik"].includes(
-      tab,
-    ) ||
+    (["Akta", "Wniosek", "Instytucje", "Intranet", "Notatnik"].includes(tab) ||
       (tab === "Tablica" && val("link"))) &&
     $("main").children.length
   )
@@ -304,7 +470,9 @@ function render(remote = false) {
     }
   }
   highlights(blocks(), docId);
-  threads(s.board.links);
+  mountCards();
+  selectMaterial();
+  if ($(".dialogue")) $(".dialogue").scrollTop = $(".dialogue").scrollHeight;
   if (!same) {
     main.scrollTop = 0;
     $("nav [aria-current]")?.scrollIntoView({
@@ -326,19 +494,48 @@ function screen() {
       "<h3>" +
       esc(c.title) +
       "</h3>" +
+      '<p class="dates">' +
+      esc(c.phase) +
+      " · " +
+      date(c.start) +
+      (c.deadline ? " · Termin " + date(c.deadline) : "") +
+      "</p>" +
       (c.intro ? "<blockquote>" + esc(c.intro) + "</blockquote>" : "") +
       btn("page:1", "Otwórz akta", "primary") +
       btn("page:9", "Notatnik") +
-      (c.tier === "TUTORIAL" && !c.closed
-        ? ""
-        : "<hr><h3>Kolejne zgłoszenie</h3>" +
-          (c.tier === "TUTORIAL" && c.closed
-            ? btn("dispatch:SLICE", "Rozpocznij S-01", "primary")
-            : "") +
-          btn("dispatch:MAIN", "Główne") +
-          btn("dispatch:SIDE", "Poboczne") +
-          btn("dispatch:MICRO", "Mikrointerwencja")) +
-      (c.tier === "MICRO" ? btn("micro", "Podejmij interwencję") : "") +
+      (s.sandbox
+        ? "<h3>Sprawy zespołu</h3>" +
+          s.cases
+            .filter((x) => !x.closed)
+            .map((x) =>
+              btn(
+                "case:" + x.id,
+                x.title + (x.deadline ? " · " + date(x.deadline) : ""),
+              ),
+            )
+            .join("")
+        : c.tier === "TUTORIAL" && !c.closed
+          ? ""
+          : "<hr><h3>Kolejne zgłoszenie</h3>" +
+            (c.tier === "TUTORIAL" && c.closed
+              ? btn("dispatch:SLICE", "Rozpocznij S-01", "primary")
+              : "") +
+            btn("dispatch:MAIN", "Główne") +
+            btn("dispatch:SIDE", "Poboczne") +
+            btn("dispatch:MICRO", "Mikrointerwencja")) +
+      (c.micro
+        ? "<article><p>" +
+          esc(c.micro.brief) +
+          "</p><small>" +
+          c.micro.minutes +
+          " min</small>" +
+          (c.micro.resolution
+            ? "<p>" + esc(c.micro.resolution) + "</p>"
+            : c.micro.choices
+                .map((x, j) => btn("micro:" + j, x.label))
+                .join("") || "<p>Interwencja w toku</p>") +
+          "</article>"
+        : "") +
       "<hr><h3>Komunikacja</h3>" +
       btn("statement", "Przekaż komunikat prasie") +
       btn("family", "Powiadom rodzinę") +
@@ -381,7 +578,7 @@ function screen() {
     );
   }
   if (tab === "Tablica") {
-    const items = [...s.board.pinnedItems, ...s.board.evidenceBlocks],
+    const items = boardItems(),
       name = (b) => b?.playerLabel || b?.title,
       find = (id) => name(items.find((x) => x.id === id));
     const options = items.map((x) => opt(x.id, name(x))).join("");
@@ -410,7 +607,7 @@ function screen() {
         ? ""
         : "<h3>Powiązania</h3>" +
           list(
-            s.board.links.map(
+            boardLinks().map(
               (x) => find(x.from) + " ↔ " + find(x.to) + " • " + x.label,
             ),
           ) +
@@ -422,6 +619,7 @@ function screen() {
   }
   if (tab === "Intranet")
     return (
+      laptop() +
       "<small>Wyszukiwanie w rejestrach</small>" +
       select("db", s.databases.map((x) => opt(x, x)).join("")) +
       '<input id="query" placeholder="Nazwisko, numer, firma lub hasło">' +
@@ -441,15 +639,15 @@ function screen() {
         .join("")
     );
   if (tab === "Instytucje") {
-    const i = s.institutions.find((x) => x.id === inst) || s.institutions[0],
-      a = i.actions.find((x) => x.id === act) || i.actions[0];
-    inst = i.id;
+    const i = c.institutions.find((x) => x.id === inst);
+    if (!i?.present) return btn("page:3", "Wybierz placówkę na mapie");
+    const a = i.actions.find((x) => x.id === act) || i.actions[0];
     act = a.id;
     return (
-      select(
-        "inst",
-        s.institutions.map((x) => opt(x.id, x.name, i === x)).join(""),
-      ) +
+      "<h3>" +
+      esc(i.name) +
+      "</h3>" +
+      btn("page:3", "Mapa") +
       "<p>" +
       esc(i.description) +
       "</p>" +
@@ -491,8 +689,12 @@ function screen() {
   }
   if (tab === "Rozmowy") {
     const i = s.interview;
+    if (i && i.caseId !== c.id)
+      return laptop() + btn("page:6", "Wróć do rozmowy");
     if (!i)
       return (
+        laptop() +
+        (!c.people.length ? "<p>Brak dostępnych rozmówców.</p>" : "") +
         (reply ? "<blockquote>" + esc(reply) + "</blockquote>" : "") +
         c.people
           .map(
@@ -508,31 +710,75 @@ function screen() {
           )
           .join("")
       );
+    const materials = [
+      ...blocks().map((x) => [x.id, x.playerLabel, x.quote]),
+      ...c.documents.map((x) => ["doc:" + x.id, x.title, x.text]),
+    ];
     return (
-      "<small>" +
-      esc(i.mode) +
-      " • " +
+      laptop() +
+      '<section class="conversation"><h3>' +
+      esc(i.name) +
+      "</h3><small>" +
+      (i.mode === "ROZPYTANIE" ? "Rozpytanie" : "Protokół • art. 233 KK") +
+      " · " +
+      (i.trust < 0
+        ? "Nieufność"
+        : i.trust === 0
+          ? "Dystans"
+          : i.trust === 1
+            ? "Ostrożność"
+            : "Otwartość") +
+      " · " +
       i.participants.length +
-      "/2</small><blockquote>" +
-      list(i.lines) +
-      "</blockquote>" +
+      '/2</small><div class="dialogue">' +
+      i.lines
+        .map(
+          (line, j) =>
+            '<p class="' +
+            (i.speakers?.[j] === "officer" ? "said" : "heard") +
+            '"><b>' +
+            (i.speakers?.[j] === "officer" ? "Zespół" : esc(i.name)) +
+            "</b>" +
+            esc(line) +
+            "</p>",
+        )
+        .join("") +
+      "</div></section>" +
       (i.mode === "ROZPYTANIE"
         ? btn("switch-mode", "Do protokołu • art. 233")
         : "") +
       '<div class="stack">' +
       i.options.map((x, j) => btn("ask:" + j, x)).join("") +
+      '</div><div class="materials">' +
+      materials
+        .map(
+          ([id, label, body]) =>
+            '<button type="button" data-material="' +
+            esc(id) +
+            '"><b>' +
+            esc(label) +
+            "</b><span>" +
+            esc(body?.slice(0, 105)) +
+            "</span></button>",
+        )
+        .join("") +
       "</div>" +
-      select(
-        "show",
-        blockOpts() +
-          c.documents.map((x) => opt("doc:" + x.id, x.title)).join(""),
-      ) +
+      select("show", materials.map(([id, label]) => opt(id, label)).join("")) +
       btn("present", "Wyłóż kartę", "primary") +
       btn("close", "Zakończ rozmowę")
     );
   }
   if (tab === "Wniosek") {
     const r = c.result;
+    if (c.micro) return btn("page:10", "Otwórz zgłoszenie");
+    if (
+      !c.closed &&
+      !c.institutions.find((x) => x.id === "INST_PROKURATURA")?.present
+    )
+      return (
+        "<p>Złożenie wniosku wymaga obecności w prokuraturze.</p>" +
+        btn("page:3", "Mapa")
+      );
     return (
       (r
         ? '<article id="decision"><small>' +
@@ -577,11 +823,37 @@ function screen() {
     );
   if (tab === "Mapa") return mapScreen();
 }
+function stationList() {
+  const i = c.institutions.find((x) => x.id === inst);
+  return (
+    '<section class="stations"><label>Placówka' +
+    select(
+      "inst",
+      opt("", "Wybierz instytucję") +
+        c.institutions.map((x) => opt(x.id, x.name, x === i)).join(""),
+    ) +
+    "</label>" +
+    (i
+      ? "<div><small>" +
+        esc(i.present ? "Na miejscu" : "Punkt obsługi · symulacja") +
+        "</small>" +
+        (i.present
+          ? btn("page:5", "Czynności na miejscu", "primary") +
+            (i.id === "INST_PROKURATURA"
+              ? btn("page:7", "Wniosek końcowy")
+              : "")
+          : btn("travel", "Jedź do placówki", "primary")) +
+        "</div>"
+      : "") +
+    "</section>"
+  );
+}
 function mapScreen() {
   const points = map?.places || c.locations;
   const dest = points.find((p) => p.poi_id === placeId) || points[0];
   placeId = dest?.poi_id;
   return (
+    stationList() +
     '<div class="filters">' +
     select(
       "city",
@@ -675,15 +947,25 @@ document.addEventListener("change", (e) => {
       item.value = e.target.checked ? "case" : "all";
     return;
   }
+  if (id === "show") return selectMaterial();
   if (id === "case") {
+    inst = act = placeId = docId = null;
     chosen = v;
     tab = "Dyżurka";
     map = null;
     reply = null;
   } else if (id === "doc") docId = v;
-  else if (id === "dest") placeId = v;
-  else if (id === "inst") {
+  else if (id === "dest") {
+    placeId = v;
+    inst = null;
+  } else if (id === "inst") {
     inst = v;
+    const site = c.institutions.find((i) => i.id === inst)?.site;
+    if (site) {
+      placeId = site;
+      map = { ...map, places: map.all.filter((x) => x.poi_id === site) };
+      unmount(true);
+    }
     act = null;
   } else if (id === "act") act = v;
   else return;
@@ -693,6 +975,11 @@ async function run(action) {
   const previousReports = s.reports.length;
   const [op, v] = action.split(":"),
     me = s.team.players.find((x) => x.id === s.playerId);
+  if (op === "menu") {
+    $("nav").classList.toggle("expanded");
+    return;
+  }
+  $("nav").classList.remove("expanded");
   if (op === "team" || op === "reports") {
     seenReports = s.reports.length;
     $(".team").classList.remove("new");
@@ -713,11 +1000,18 @@ async function run(action) {
     location.reload();
     return;
   }
+  if (op === "case") {
+    chosen = v;
+    docId = inst = act = placeId = reply = null;
+    map = null;
+  }
   if (op === "page") {
-    map =
-      pages[v] === "Mapa"
-        ? { ...(await api("places")), places: c.locations }
-        : null;
+    if (pages[v] === "Mapa") {
+      const data = await api("places");
+      map = { ...data, all: data.places, places: c.locations };
+      placeId = null;
+      inst = null;
+    } else map = null;
     tab = pages[v];
     reply = null;
     if (tab === "Rozmowy" && s.interview) chosen = s.interview.caseId;
@@ -779,7 +1073,7 @@ async function run(action) {
     return;
   }
   if (op === "request" || op === "ack") {
-    const warning = s.institutions.find((x) => x.id === inst).warning;
+    const warning = c.institutions.find((x) => x.id === inst).warning;
     if (op === "request" && warning) {
       $("#modal").innerHTML =
         "<small>IWONA MAJER</small><p>" +
@@ -808,15 +1102,29 @@ async function run(action) {
   if (op === "loc") placeId = v;
   if (op === "places") {
     const f = { city: val("city"), category: val("category"), q: val("q") };
-    map = { ...(await api("places?" + new URLSearchParams(f))), ...f };
+    inst = null;
+    map = {
+      all: map.all,
+      ...(await api("places?" + new URLSearchParams(f))),
+      ...f,
+    };
   }
+  if (op === "local") inst = null;
   if (op === "local")
     map = { ...map, places: c.locations, q: "", city: "", category: "" };
   if (["local", "places"].includes(op)) unmount(true);
-  if (op === "field" || op === "micro")
+  if (op === "micro")
+    await post("micro/choose", { choiceId: c.micro.choices[+v].id });
+  if (op === "travel")
     await post("field", {
-      code: v || "micro",
-      poiId: v ? placeId : "ANC_GDA_WRZ_HQ",
+      code: "quiet",
+      poiId: c.institutions.find((x) => x.id === inst).site,
+      transit: $("#transit")?.checked,
+    });
+  if (op === "field")
+    await post("field", {
+      code: v,
+      poiId: placeId,
       delegate: val("actor"),
       hours: +val("hours"),
       transit: $("#transit")?.checked,
@@ -849,6 +1157,8 @@ async function run(action) {
     notify("Nowy meldunek · otwórz panel zespołu");
 }
 document.addEventListener("click", async (e) => {
+  const tile = e.target.closest("[data-material]");
+  if (tile) return selectMaterial(tile.dataset.material);
   const el = e.target.closest("[data-do]");
   if (!el || submitting) return;
   submitting = true;
@@ -860,6 +1170,7 @@ document.addEventListener("click", async (e) => {
       person: "Osoba przypięta",
       link: "Zapisano powiązanie",
       notes: "Zapisano notatkę",
+      travel: "Wyjazd zaplanowany. Potwierdź gotowość.",
       field: "Zlecono czynność. Wybierz Gotowość, aby przesunąć czas.",
       ack: "Wysłano wniosek",
       request: "Wysłano wniosek",

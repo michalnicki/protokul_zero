@@ -5,18 +5,84 @@ export const dir = fileURLToPath(
   new URL("../../server-data/", import.meta.url),
 );
 const read = (name) => JSON.parse(fs.readFileSync(dir + name));
-export const [staff, catalog, systems, pool, slice, atlas, context, config] = [
+function package42(prefix) {
+  const files = fs
+    .readdirSync(dir)
+    .filter((name) => name.startsWith(prefix) && /\.json$/i.test(name));
+  if (files.length !== 1) throw Error("Niejednoznaczny pakiet " + prefix);
+  const data = read(files[0]);
+  if (data.schema_version !== "4.2")
+    throw Error("Nieobsługiwany schemat " + prefix);
+  return data;
+}
+export const [staff, catalog, systems, atlas, context, config] = [
   "01",
   "02",
   "03",
-  "05",
-  "08",
   "places_trojmiasto.json",
   "context.json",
   "config.json",
 ].map(read);
-export const [tutorial, road] = slice.modules,
+export const { profiles } = package42("10");
+const main = package42("11"),
+  side = package42("12");
+export const tutorial = main.modules.find((x) => x.tier === "TUTORIAL"),
+  road = side.side_cases.find((x) => x.case_id.startsWith("SIDE_S01_")),
+  pool = { ...side, main_cases: main.modules.filter((x) => x.tier === "MAIN") },
+  templates = [
+    ...main.modules,
+    ...side.side_cases,
+    ...side.micro_interventions,
+  ],
   weather = systems.D_presja_pogoda_korki_media.weather_and_city_modifiers;
+const matches = (list, ids, key) =>
+  list.length === ids.length &&
+  ids.every(
+    (prefix) => list.filter((x) => x[key]?.startsWith(prefix)).length === 1,
+  );
+const series = (n) => Array.from({ length: n }, (_, i) => i + 1);
+if (
+  !tutorial ||
+  !road ||
+  profiles.length !== 8 ||
+  new Set(profiles.map((x) => x.profile_id)).size !== 8 ||
+  profiles.some((x) => !x.modifiers || !x.profile_id) ||
+  !matches(
+    main.modules,
+    ["TUT_00_", ...[..."ABCDEF"].map((x) => "MAIN_" + x + "_")],
+    "case_id",
+  ) ||
+  !matches(
+    side.side_cases,
+    series(9).map((x) => "SIDE_S0" + x + "_"),
+    "case_id",
+  ) ||
+  !matches(
+    side.micro_interventions,
+    series(6).map((x) => "M0" + x + "_"),
+    "case_id",
+  )
+)
+  throw Error("Niespójne pakiety M04.2");
+export const modifiers = (p) =>
+  profiles.find((x) => x.profile_id === p?.profileId)?.modifiers || {};
+export function assignProfile(s, p, id) {
+  const free = profiles.filter(
+    (x) => !s.team.players.some((y) => y !== p && y.profileId === x.profile_id),
+  );
+  const choice = id ? free.find((x) => x.profile_id === id) : free[0];
+  check(choice, "Profil niedostępny. Wybierz inny profil.");
+  p.profileId = choice.profile_id;
+}
+export const publicProfiles = profiles.map(
+  ({
+    profile_id: id,
+    title,
+    bio,
+    advantage_label: advantage,
+    drawback_label: drawback,
+  }) => ({ id, title, bio, advantage, drawback }),
+);
 export const uuid = randomUUID,
   now = (s) => Date.parse(s.clock.isoNow),
   iso = (ms) => {
@@ -67,13 +133,95 @@ export function distance(a, b) {
     )
   );
 }
-export const templates = [
-  ...slice.modules,
-  ...pool.main_cases,
-  ...pool.side_cases.filter((x) => x.case_id !== road.case_id),
-  ...pool.micro_interventions.map((x) => ({ ...x, case_id: x.id })),
-];
-export const spec = (c) => templates.find((x) => x.case_id === c.id);
+// Resolve from the persisted variant only. No campaign mutates the source.
+const variants = new Map();
+for (const t of templates) {
+  const options = new Map();
+  variants.set(t.case_id, options);
+  for (const seed of t.truth_seeds || []) {
+    const overrides = new Map(
+      seed.seed_interviews_overrides.map((x) => [x.npc_id, x]),
+    );
+    if (!seed.seed_id || options.has(seed.seed_id))
+      throw Error("Niepoprawny wariant");
+    options.set(seed.seed_id, {
+      ...t,
+      documents: [...t.documents, ...seed.seed_documents],
+      interviews: t.interviews.map((n) => ({
+        ...n,
+        ...overrides.get(n.npc_id),
+      })),
+      prosecutor_validation: seed.prosecutor_validation,
+      server_truth: { culprit: seed.culprit, summary: seed.summary },
+    });
+  }
+}
+export function spec(c) {
+  const base = templates.find((x) => x.case_id === c.id);
+  if (!base?.truth_seeds) return check(base);
+  return check(
+    variants.get(c.id).get(c.selectedSeedId),
+    "Brak wariantu w pakiecie",
+  );
+}
+export function available(c, item) {
+  return (
+    !!item &&
+    (item.unlocked_at_start === true ||
+      c.grants?.includes(item.npc_id || item.slot_key || item.doc_id) ||
+      !!item.unlock_condition
+        ?.split(" OR ")
+        .some((k) => c.triggers?.includes(k)))
+  );
+}
+export function unlock(c, key, grants = []) {
+  c.triggers ??= [];
+  c.grants ??= [];
+  for (const grant of grants)
+    if (!c.grants.includes(grant)) c.grants.push(grant);
+  const add = (k) => {
+    if (k && !c.triggers.includes(k)) c.triggers.push(k);
+  };
+  add(key);
+  for (const id of c.docs) add("doc_unlocked:" + id);
+  const docs = spec(c).documents || [];
+  let count;
+  do {
+    count = c.docs.length;
+    for (const d of docs)
+      if (!c.docs.includes(d.doc_id) && available(c, d)) {
+        c.docs.push(d.doc_id);
+        add("doc_unlocked:" + d.doc_id);
+      }
+  } while (count !== c.docs.length);
+}
+export function knownSlot(c, slot) {
+  return available(
+    c,
+    spec(c).slot_requirements?.find((x) => x.slot_key === slot.key),
+  );
+}
+export function publicPlace(s, id) {
+  return !s.cases.some(
+    (c) => !c.closed && c.slots.some((x) => x.id === id && !knownSlot(c, x)),
+  );
+}
+// Service desks share municipal sites. They do not claim new street addresses.
+export const sites = {
+  INST_PROKURATURA: "ANC_GDA_PROK_REJ",
+  INST_LAB_KWP: "ANC_GDA_KWP",
+  INST_MEDYCYNA_SOR: "ANC_GDA_UCK",
+  INST_PATROLE: "ANC_GDA_WRZ_HQ",
+  INST_CBSP: "ANC_GDA_KWP",
+  INST_CBZC: "ANC_GDA_KWP",
+  INST_KAS: "ANC_GDA_BALTIC_HUB",
+  INST_STRAZ_GRANICZNA: "ANC_GDA_MOSG",
+  INST_GIIF_AML: "ANC_GDA_PROK_REJ",
+  INST_CBA_UOKIK: "ANC_GDA_PROK_REJ",
+  INST_WIOS_PIP_MOPS: "ANC_GDA_WIOS",
+  INST_INTERPOL_EUROPOL: "ANC_GDA_KWP",
+  INST_PRASA: "ANC_GDA_WRZ_HQ",
+};
 export const place = (s, id) =>
   s.extra.find((x) => x.poi_id === id) ||
   atlas.places.find((x) => x.poi_id === id);
@@ -106,7 +254,10 @@ function resolve(s, t) {
   const slots = [];
   for (const req of t.slot_requirements ?? []) {
     const free = atlas.places.filter(
-      (p) => !p.locked_by_case && !s.world.lockedPois[p.poi_id],
+      (p) =>
+        !Object.values(sites).includes(p.poi_id) &&
+        !p.locked_by_case &&
+        !s.world.lockedPois[p.poi_id],
     );
     const f = req.fallback || req;
     let p = free.find((x) => x.poi_id === req.preferred_anchor);
@@ -251,100 +402,88 @@ export function news(s, headline, echo) {
     ].map((text) => ({ text, date: s.clock.isoNow })),
   );
 }
-export function dispatch(s, tier) {
+export function dispatch(s, tier, optional = false) {
   const open = s.cases.filter((c) => !c.closed);
-  const tags = open.flatMap((c) => spec(c).collision_tags || []);
+  const tags = new Set(open.flatMap((c) => spec(c).collision_tags || []));
   const seeds = (t) =>
-    (
-      t.truth_seeds ||
-      t.mini_seeds?.map((text) => ({ seed_id: text.split(" ")[0] })) ||
-      []
-    ).filter((x) => !s.config.disabledSeedIds.includes(x.seed_id));
-  const type = (t) =>
-    t.tier || (t.id ? "MICRO" : t.truth_seeds ? "MAIN" : "SIDE");
-  const main = tier === "MAIN";
-  if (tier !== "TUTORIAL")
-    check(
-      open.filter((c) => (c.tier === "MAIN") === main).length <
-        s.team.limits[main ? 0 : 1],
-      "Zajęte zespoły",
+    (t.truth_seeds || []).filter(
+      (x) => !s.config.disabledSeedIds.includes(x.seed_id),
     );
-  const pool = templates.filter(
+  const main = tier === "MAIN";
+  if (
+    tier !== "TUTORIAL" &&
+    open.filter((c) => (c.tier === "MAIN") === main).length >=
+      s.team.limits[main ? 0 : 1]
+  ) {
+    if (optional) return;
+    check(false, "Zajęte zespoły");
+  }
+  const eligible = templates.filter(
     (t) =>
-      type(t) === tier &&
+      (tier === "SLICE" ? t === road : t.tier === tier) &&
+      (t !== road || now(s) === Date.parse(road.start_iso)) &&
       !s.config.disabledCaseIds.includes(t.case_id) &&
       !s.cases.some((c) => c.id === t.case_id) &&
-      !t.collision_tags?.some((x) => tags.includes(x)) &&
-      (!(t.truth_seeds || t.mini_seeds) || seeds(t).length),
+      !t.collision_tags?.some((x) => tags.has(x)) &&
+      (!t.truth_seeds || seeds(t).length),
   );
-  const wet = pool.find((x) => x.case_id.startsWith("SIDE_S06"));
-  if (wet && s.world.weather === "HEAVY_RAIN") pool.push(wet, wet, wet);
-  const t = check(
-    tier === "SLICE"
-      ? poolForSlice(s)
-      : choose(
-          s,
-          pool.filter(
-            (x) => x !== road || now(s) === Date.parse(road.start_iso),
-          ),
-        ),
-    "Brak dostępnych zgłoszeń",
-  );
-  const intro =
-    t === tutorial
-      ? t.iwona_intro
-      : t === road
-        ? context.alerts[1]
-        : t.truth_seeds
-          ? context.mainIntros[
-              templates.filter((x) => x.truth_seeds).indexOf(t)
-            ]
-          : t.id
-            ? t.title
-            : context.sideIntros[Number(t.case_id.slice(6, 8)) - 1];
+  if (!eligible.length && optional) return;
+  const wet = eligible.find((x) => x.case_id.startsWith("SIDE_S06"));
+  if (wet && s.world.weather === "HEAVY_RAIN") eligible.push(wet, wet, wet);
+  const t = check(choose(s, eligible), "Brak dostępnych zgłoszeń");
   const c = {
-    intro,
+    intro: t.iwona_intro,
     id: t.case_id,
-    tier: type(t),
+    tier: t.tier,
     start: s.clock.isoNow,
-    selectedSeedId: choose(s, seeds(t))?.seed_id || null,
+    selectedSeedId: t.truth_seeds ? choose(s, seeds(t)).seed_id : null,
     slots: resolve(s, t),
     phase: "SYGNAŁ",
     docs: [],
     flags: {},
-    dirty: [],
+    excludedDocs: [],
     silenced: [],
     events: [],
     history: [],
     closed: false,
   };
   s.cases.push(c);
-  for (const d of t.documents || [])
-    if (d.unlocked_at_start) c.docs.push(d.doc_id);
+  unlock(c);
   news(
     s,
-    context.alerts[slice.modules.indexOf(t)] ||
-      "Dyżurny przyjął zgłoszenie • " + t.title,
+    "Dyżurny przyjął zgłoszenie • " + t.title,
     "Biuro prasowe prosi o przekazywanie materiałów z miejsca zdarzenia bez publikowania wizerunków.",
   );
   return c;
 }
-function poolForSlice(s) {
-  return (
-    !s.config.disabledCaseIds.includes(road.case_id) &&
-    !s.cases.some((x) => x.id === road.case_id) &&
-    road
-  );
+export function refill(s) {
+  if (!s.config.sandbox) return;
+  for (let i = 0; i < s.team.limits[0]; i++)
+    if (!dispatch(s, "MAIN", true)) break;
+  for (let i = 0; i < s.team.limits[1]; i++) {
+    const count = s.cases.filter((x) => !x.closed && x.tier !== "MAIN").length;
+    const micro =
+      count >= 2 ||
+      (s.cases.some((x) => x.closed && x.tier === "SIDE") &&
+        !s.cases.some((x) => !x.closed && x.tier === "MICRO"));
+    if (
+      !dispatch(s, micro ? "MICRO" : "SIDE", true) &&
+      !dispatch(s, micro ? "SIDE" : "MICRO", true)
+    )
+      break;
+  }
 }
 export function closeCase(s, c) {
   c.closed = true;
+  s.pendingActions = s.pendingActions.filter((a) => a.caseId !== c.id);
   for (const x of c.slots) delete s.world.lockedPois[x.id];
   if (s.config.excludeCompleted) {
     s.config.disabledCaseIds.push(c.id);
     if (c.selectedSeedId) s.config.disabledSeedIds.push(c.selectedSeedId);
   }
+  refill(s);
 }
-export function pressure(s, c, i) {
+export function pressure(s, c, i, p) {
   if (c.flags["press" + i]) return;
   c.flags["press" + i] = true;
   s.team.naczelnikPressureLevel++;
@@ -352,7 +491,9 @@ export function pressure(s, c, i) {
     s,
     systems.D_presja_pogoda_korki_media.naczelnik_pressure_events[i].message,
   );
-  c.deadline = now(s) + [48, 24, 6][i] * hour;
+  c.deadline =
+    now(s) +
+    [48, 24, 6][i] * hour * (modifiers(p).naczelnik_deadline_mult ?? 1);
   c.warning = i;
 }
 export function advanceWorld(s) {
@@ -363,17 +504,8 @@ export function advanceWorld(s) {
       c.flags.weathered = true;
     for (const e of t.escalation_clock || []) {
       let h = e.hours_from_start ?? e.hours;
-      if (
-        c.selectedSeedId?.startsWith("B") &&
-        h === 36 &&
-        !c.selectedSeedId.startsWith("B2")
-      )
-        continue;
-      if (
-        c.selectedSeedId?.startsWith("B2") &&
-        h === 36 &&
-        s.world.weather === "STORM_BALTIC"
-      )
+      if (e.seed_filter && e.seed_filter !== c.selectedSeedId) continue;
+      if (e.seed_filter && h === 36 && s.world.weather === "STORM_BALTIC")
         h += 12;
       if (age < h || c.events.includes(e.event_id || h)) continue;
       c.events.push(e.event_id || h);
@@ -390,48 +522,25 @@ export function advanceWorld(s) {
             if (a.caseId === c.id && a.code === "PROK_ZAJECIE_POJAZDU_EDR")
               a.endIso = iso(Date.parse(a.endIso) + 18 * hour);
         }
-      } else if (c.tier === "MAIN") {
-        if (
-          c.selectedSeedId.startsWith("A") &&
-          h === 48 &&
-          !c.selectedSeedId.startsWith("A3")
-        )
-          continue;
-        if (
-          c.selectedSeedId.startsWith("D") &&
-          h === 12 &&
-          c.flags.KAS_WAZENIE_PLOMBA
-        )
-          continue;
-        if (
-          c.selectedSeedId.startsWith("A") &&
-          h === 1.5 &&
-          (c.flags.PATROL_ZABEZPIECZ || c.flags.PRASA_SPROSTOWANIE)
-        )
-          continue;
+      } else {
+        if (e.set_flag) c.flags[e.set_flag] = true;
+        if (e.node_impact) mutate(s, e.node_impact);
+        if (e.report_text) report(s, t.title + " • " + e.report_text);
         c.phase = c.phase === "SYGNAŁ" ? "ESKALACJA" : "PUNKT KRYTYCZNY";
       }
     }
     if (c.tier === "MAIN" && age >= 120 && !c.flags.formal) pressure(s, c, 0);
-    if (!t.documents && c.tier === "SIDE") {
-      if (age >= 24) c.phase = "ESKALACJA";
-      if (age >= 72) c.phase = "PUNKT KRYTYCZNY";
-    }
     if (c.deadline && now(s) >= c.deadline) {
       if (c.warning === 0) s.team.suspendedUntil = c.deadline + 48 * hour;
       else mutate(s, { zasoby_wydzialu: -1 });
       c.deadline = null;
-    }
-    if (!t.documents && age >= 168) {
-      c.phase = "ROZWIĄZANIE BEZ GRACZA";
-      mutate(s, { [t.city_node_impacts?.[0] || "zaufanie_dzielnic"]: -1 });
-      closeCase(s, c);
     }
   }
   scale(s);
 }
 export function fresh(o) {
   const start =
+    o.sandbox === true ||
     o.tutorialEnabled === false ||
     (Array.isArray(o.disabledCaseIds) &&
       o.disabledCaseIds.includes(tutorial.case_id))
@@ -443,13 +552,14 @@ export function fresh(o) {
   const list = (a) =>
     Array.isArray(a) ? a.filter((x) => typeof x === "string") : [];
   const s = {
-    schemaVersion: "4.1",
+    schemaVersion: "4.2",
     campaignId: uuid(),
     createdAtReal: new Date().toISOString(),
     revision: 0,
     random: rngSeed,
     rngSeed,
     config: {
+      sandbox: o.sandbox === true,
       useRealPoiNames:
         config.useRealPoiNames === true || config.use_real_poi_names === true,
       disabledCaseIds: list(o.disabledCaseIds),
@@ -492,13 +602,17 @@ export function fresh(o) {
     auditLog: [],
   };
   scale(s);
-  dispatch(
-    s,
-    start === tutorial
-      ? "TUTORIAL"
-      : s.config.disabledCaseIds.includes(road.case_id)
-        ? "MAIN"
-        : "SLICE",
-  );
+  if (s.config.sandbox) {
+    refill(s);
+    check(s.cases.length, "Brak dostępnych zgłoszeń");
+  } else
+    dispatch(
+      s,
+      start === tutorial
+        ? "TUTORIAL"
+        : s.config.disabledCaseIds.includes(road.case_id)
+          ? "MAIN"
+          : "SLICE",
+    );
   return s;
 }

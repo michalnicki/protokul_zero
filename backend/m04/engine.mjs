@@ -12,7 +12,13 @@ import {
   systems,
   weather,
   catalog,
-  slice,
+  available,
+  unlock,
+  knownSlot,
+  publicPlace,
+  modifiers,
+  sites,
+  publicProfiles,
   context,
   tutorial,
   road,
@@ -31,23 +37,20 @@ import {
 } from "./world.mjs";
 const modes = systems.E_mechanika_przesluchan.modes.map((x) => x.mode);
 const db = systems.B_intranet_policyjny;
-const moduleIndex = (c) => slice.modules.indexOf(spec(c));
-// Keep server and browser UTF-16 ranges identical even after editorial changes.
 function visibleDocument(s, d) {
   const edit = (text) =>
     (s.config.useRealPoiNames ? [] : context.overrides).reduce(
       (v, [from, to]) => v.replaceAll(from, to),
-      clean(text),
+      text,
     );
   const raw_text = edit(d.raw_text);
-  const hidden_evidence_anchors = d.hidden_evidence_anchors?.map((a) => {
-    const start_offset = raw_text.indexOf(a.exact_span_text);
+  const hidden_evidence_anchors = d.hidden_evidence_anchors.map((a) => {
+    const span = edit(a.exact_span_text);
+    let start_offset = edit(d.raw_text.slice(0, a.start_offset)).length;
+    if (!raw_text.startsWith(span, start_offset))
+      start_offset = raw_text.indexOf(span);
     check(start_offset >= 0);
-    return {
-      ...a,
-      start_offset,
-      end_offset: start_offset + a.exact_span_text.length,
-    };
+    return { ...a, start_offset, end_offset: start_offset + span.length };
   });
   return { ...d, title: edit(d.title), raw_text, hidden_evidence_anchors };
 }
@@ -62,14 +65,6 @@ const doc = (s, c, id) =>
     documents(s, c).find((x) => x.doc_id === id),
     "Brak dokumentu w aktach",
   );
-const unlock = (c, key) => {
-  for (const d of spec(c).documents || [])
-    if (
-      d.unlock_condition?.split(" OR ").includes(key) &&
-      !c.docs.includes(d.doc_id)
-    )
-      c.docs.push(d.doc_id);
-};
 const block = (s, c, id) =>
   check(
     s.board.evidenceBlocks.find((b) => b.caseId === c.id && b.id === id),
@@ -78,22 +73,31 @@ const block = (s, c, id) =>
 function clean(text) {
   return text
     .replace(/\s*\[KONIEC ROZMOWY[^\]]*\]/g, "")
-    .replace(/w poniedziałek o (06:00|szóstej rano)/g, "w sobotę o 19:30")
-    .replace(/do poniedziałku/g, "do soboty wieczorem")
     .replace(
       / \(potwierdza alibi[^)]*\)|Brak związku z żadną aktywną sprawą.| — brak związku ze sprawą|Zupełnie przypadkowy sąsiad z tej samej klatki co świadek — /gi,
       "",
     )
     .trim();
 }
-function query(s, b) {
+function query(s, c, b) {
   check(db.databases.includes(b.database));
   const q = norm(line(b.query));
   check(q.length >= 2);
+  const t = spec(c);
+  const keys = [
+    ...(t.interviews || []),
+    ...(t.slot_requirements || []),
+    ...(t.documents || []),
+  ]
+    .flatMap((x) => x.unlock_condition?.split(" OR ") || [])
+    .filter((x) => x.startsWith("intranet_queried:"));
+  for (const key of keys)
+    if (norm(key.slice(key.indexOf(":") + 1)) === q) unlock(c, key);
+  const hidden = (t.interviews || [])
+    .filter((n) => !available(c, n))
+    .map((n) => norm(n.name));
   const entries = [
-    ...slice.modules
-      .flatMap((t) => t.intranet_records)
-      .filter((x) => x.db === b.database),
+    ...(t.intranet_records || []).filter((x) => x.db === b.database),
     ...(db.sample_records[b.database] || []),
     ...context.supplement
       .filter((x) => x[0] === b.database)
@@ -125,6 +129,8 @@ function query(s, b) {
           .filter(Boolean)
           .join(" · "),
     );
+    if (hidden.some((h) => h && norm([name, details].join(" ")).includes(h)))
+      continue;
     if (!norm([name, ...(x.query_keys || []), details].join(" ")).includes(q))
       continue;
     const key = b.database === "ARCHIWUM_DYZURKI" ? details : name;
@@ -137,54 +143,75 @@ function query(s, b) {
         found.set(r.text, { name: r.date, details: r.text });
   return [...found.values()].sort((a, b) => a.name.localeCompare(b.name, "pl"));
 }
-function cards(s) {
+function cards(s, c, p) {
+  const t = spec(c);
+  const custom = [...(t.custom_institution_actions || [])];
+  if (
+    t === road ||
+    t.documents?.some((d) =>
+      d.unlock_condition
+        ?.split(" OR ")
+        .includes("institution_action_completed:PROK_BANK"),
+    )
+  )
+    custom.push({
+      institution_id: "INST_PROKURATURA",
+      action_id: "PROK_BANK",
+      label: "Dane transakcji bankowej",
+      visibility: "COVERT",
+      duration_hours: [2, 4],
+      requires_evidence_count: 1,
+      false_alarm_penalty: { prokuratura_rejonowa: -1 },
+    });
   return catalog.institutions.map((i) => {
-    const extra =
-      i === catalog.institutions[0]
-        ? [
-            ["PROK_STACJA_CCTV", "Zabezpieczenie monitoringu stacji paliw"],
-            ["PROK_BANK", "Dane transakcji bankowej"],
-          ].map(([action_id, label]) => ({
-            action_id,
-            label,
-            visibility: "COVERT",
-            duration_hours: [2, 4],
-            requires_evidence_count: action_id === "PROK_STACJA_CCTV" ? 2 : 1,
-            false_alarm_penalty: { prokuratura_rejonowa: -1 },
-          }))
-        : [];
+    const extra = custom.filter((a) => a.institution_id === i.id);
+    const site = sites[i.id];
+    const present =
+      p.location === site && !s.pendingActions.some((x) => x.actorId === p.id);
     return {
       id: i.id,
+      site,
+      present,
       name: i.name,
       description: i.what_it_is + " " + i.when_to_use,
       warning: s.world.usedInstitutionWarnings.includes(i.id)
         ? null
         : i.first_use_warning_iwona,
-      actions: [...i.actions, ...extra].map((a) => {
-        const node =
-          {
-            INST_PROKURATURA: "prokuratura_rejonowa",
-            INST_MEDYCYNA_SOR: "sor_i_medycyna",
-            INST_KAS: "port_i_transport",
-            INST_CBSP: "port_i_transport",
-            INST_STRAZ_GRANICZNA: "port_i_transport",
-            INST_WIOS_PIP_MOPS: "urzedy_i_samorzad",
-            INST_CBA_UOKIK: "urzedy_i_samorzad",
-            INST_PRASA: "redakcja_lokalna",
-            INST_PATROLE: "zaufanie_dzielnic",
-          }[i.id] || "zasoby_wydzialu";
-        const n = s.world.cityNodes[node] || 0;
-        const factor =
-          n < 0 ? 1 + Math.min(1, 0.25 - 0.25 * n) : n > 0 ? 0.8 : 1;
-        return {
-          id: a.action_id,
-          label: a.label,
-          range: a.duration_hours.map((x) => Math.ceil(x * factor * 60) / 60),
-          visibility: a.visibility,
-          required: a.requires_evidence_count,
-          penalty: a.false_alarm_penalty,
-        };
-      }),
+      actions: !present
+        ? []
+        : [...i.actions, ...extra].map((a) => {
+            const node =
+              {
+                INST_PROKURATURA: "prokuratura_rejonowa",
+                INST_MEDYCYNA_SOR: "sor_i_medycyna",
+                INST_KAS: "port_i_transport",
+                INST_CBSP: "port_i_transport",
+                INST_STRAZ_GRANICZNA: "port_i_transport",
+                INST_WIOS_PIP_MOPS: "urzedy_i_samorzad",
+                INST_CBA_UOKIK: "urzedy_i_samorzad",
+                INST_PRASA: "redakcja_lokalna",
+                INST_PATROLE: "zaufanie_dzielnic",
+              }[i.id] || "zasoby_wydzialu";
+            const n = s.world.cityNodes[node] || 0;
+            const factor =
+              n < 0 ? 1 + Math.min(1, 0.25 - 0.25 * n) : n > 0 ? 0.8 : 1;
+            return {
+              id: a.action_id,
+              label: a.label,
+              range: a.duration_hours.map(
+                (x) =>
+                  Math.ceil(
+                    x *
+                      factor *
+                      (modifiers(p).institution_time_mult?.[i.id] ?? 1) *
+                      60,
+                  ) / 60,
+              ),
+              visibility: a.visibility,
+              required: a.requires_evidence_count,
+              penalty: a.false_alarm_penalty,
+            };
+          }),
     };
   });
 }
@@ -202,8 +229,9 @@ function addAction(s, c, type, label, minutes, info = {}) {
   s.pendingActions.push(a);
   return a;
 }
-function request(s, c, b) {
-  const i = check(cards(s).find((x) => x.id === b.institutionId));
+function request(s, c, p, b) {
+  const i = check(cards(s, c, p).find((x) => x.id === b.institutionId));
+  check(i.present, "Najpierw dotrzyj do placówki.");
   const a = check(i.actions.find((x) => x.id === b.actionId)),
     code = a.id;
   check(!i.warning || b.ack === true, "Przeczytaj ostrzeżenie Iwony");
@@ -213,14 +241,16 @@ function request(s, c, b) {
     !s.pendingActions.some((x) => x.caseId === c.id && x.code === code),
     "Wniosek w toku",
   );
-  if (code === "LAB_EDR_POJAZD")
+  if (code === "LAB_EDR_POJAZD" && spec(c) === road)
     check(
       c.flags.PROK_ZAJECIE_POJAZDU_EDR,
       "Potrzebne postanowienie o zabezpieczeniu pojazdu",
     );
   if (code === "MED_RETROSPEKCJA")
     check(
-      c.flags.protocol && c.flags.receipt,
+      c.flags.protocolId &&
+        !c.excludedDocs.includes(c.flags.protocolId) &&
+        c.flags.receipt,
       "Do opinii wymagane są protokół świadka i dokument sprzedaży",
     );
   if (i.warning) s.world.usedInstitutionWarnings.push(i.id);
@@ -232,20 +262,16 @@ function request(s, c, b) {
   const submitted = new Set(
     evidence.map((x) => x.matchedAnchorId).filter(Boolean),
   );
-  const compare = code === "PROK_STACJA_CCTV" && spec(c) === tutorial;
-  const invalid =
+  const custom = spec(c).custom_institution_actions?.find(
+    (x) => x.institution_id === i.id && x.action_id === code,
+  );
+  const refused =
     submitted.size < a.required ||
-    (compare &&
-      !spec(c).prosecutor_validation.slot3_valid_anchors.every((id) =>
-        submitted.has(id),
-      ));
-  const innocent = context.people[moduleIndex(c)]
-    ?.slice(1)
-    .some((x) => norm(target) === norm(x));
-  const refused = !!invalid || !!(a.visibility === "OVERT" && innocent);
+    evidence.some((x) => c.excludedDocs.includes(x.docId)) ||
+    !!custom?.required_anchors_all?.some((id) => !submitted.has(id));
   if (code === "PATROL_ZABEZPIECZ") c.flags.sirens = true;
 
-  if (a.visibility === "OVERT" && refused) pressure(s, c, 2);
+  if (a.visibility === "OVERT" && refused) pressure(s, c, 2, p);
   if (a.visibility === "OVERT" && !refused) c.flags.visible = true;
   addAction(
     s,
@@ -254,10 +280,18 @@ function request(s, c, b) {
     i.name + " • " + a.label,
     minutes +
       (code === "PROK_ZAJECIE_POJAZDU_EDR" && c.flags.relocated ? 1080 : 0),
-    { code, refused, penalty: a.penalty, target },
+    {
+      code,
+      refused,
+      penalty: a.penalty,
+      target,
+      protocolId: code === "MED_RETROSPEKCJA" ? c.flags.protocolId : null,
+      grant: custom?.unlocks_doc,
+    },
   );
 }
 function field(s, c, p, b) {
+  check(publicPlace(s, b.poiId));
   const dest = check(place(s, b.poiId)),
     actorId = b.delegate || p.id;
   const npc =
@@ -272,21 +306,15 @@ function field(s, c, p, b) {
     "Najpierw zakończ bieżącą czynność",
   );
   const code = check(
-    [
-      "quiet",
-      "sirens",
-      "inspect",
-      "camera",
-      "observe",
-      "rest",
-      "owner",
-      "micro",
-    ].find((x) => x === b.code),
+    ["quiet", "sirens", "inspect", "camera", "observe", "rest", "owner"].find(
+      (x) => x === b.code,
+    ),
   );
   const slot = c.slots.find((x) => x.id === dest.poi_id);
+  if (slot) check(knownSlot(c, slot));
   if (code === "owner")
     check(spec(c) === tutorial && slot?.key === "LOC_MAGAZYN");
-  if (code === "micro") check(c.tier === "MICRO");
+
   check(!npc || !["owner", "micro", "sirens"].includes(code));
   const from =
     place(s, npc ? s.team[npc.id] : p.location) || place(s, "ANC_GDA_WRZ_HQ");
@@ -294,36 +322,40 @@ function field(s, c, p, b) {
     s.pendingActions.filter((x) => x.car).length < s.team.fieldVehiclesTotal &&
     !b.transit;
   const district = dest.district + " " + dest.poi_id;
-  const modifiers = [s.world.weather, ...s.world.activeCityEvents];
+  const traffic = [s.world.weather, ...s.world.activeCityEvents];
   let minutes =
     Math.ceil(distance(from.coords, dest.coords) / (car ? 550 : 330)) +
     (car ? 5 : 15);
-  if (modifiers.includes("STORM_BALTIC")) minutes += 15;
+  const base = minutes,
+    mod = npc ? {} : modifiers(p);
+  if (traffic.includes("STORM_BALTIC")) minutes += 15;
   if (
-    modifiers.includes("DERBY_MATCH_DAY") &&
+    traffic.includes("DERBY_MATCH_DAY") &&
     /Nowy Port|Letnica|Brzeźno/.test(district)
   )
     minutes += 25;
   if (
-    modifiers.includes("ESTAKADA_REPAIR") &&
+    traffic.includes("ESTAKADA_REPAIR") &&
     /Oksywie|Obłuże|BCT/.test(district)
   )
     minutes += 25;
+  minutes = Math.ceil(
+    base * (mod.travel_time_mult ?? 1) +
+      (minutes - base) * (mod.traffic_penalty_mult ?? 1),
+  );
   if (code === "sirens") c.flags.sirens = true;
   const duration =
     code === "rest"
       ? 480
-      : code === "micro"
-        ? spec(c).duration_min
-        : minutes +
-          (code === "observe"
-            ? Math.max(1, Math.min(16, Number(b.hours) || 1)) * 60
-            : 15);
+      : minutes +
+        (code === "observe"
+          ? Math.max(1, Math.min(16, Number(b.hours) || 1)) * 60
+          : Math.ceil(15 * (mod.field_action_time_mult?.[code] ?? 1)));
   addAction(
     s,
     c,
     "field",
-    dest.public_alias + " · " + (car ? "auto" : "komunikacja"),
+    poi(s, dest).name + " · " + (car ? "auto" : "komunikacja"),
     duration,
     {
       code,
@@ -332,6 +364,7 @@ function field(s, c, p, b) {
       slot: slot?.key,
       poiId: dest.poi_id,
       npc: !!npc,
+      dvr: mod.dvr_voluntary_threshold_bonus || 0,
       duration,
     },
   );
@@ -340,30 +373,32 @@ function finish(s, a) {
   const c = s.cases.find((x) => x.id === a.caseId),
     code = a.code;
   if (c.closed) return;
+  if (a.type === "micro") {
+    const chosen = check(spec(c).choices.find((x) => x.id === a.choiceId));
+    mutate(s, chosen.node_impact);
+    c.resolution = chosen.outcome;
+    report(s, chosen.outcome);
+    closeCase(s, c);
+    return;
+  }
   if (a.type === "institution") {
     if (a.refused) {
       mutate(s, a.penalty);
       report(s, a.label + " • brak podstaw do dalszych czynności. " + a.target);
       return;
     }
+    if (a.protocolId && c.excludedDocs.includes(a.protocolId)) return;
     c.flags[code] = true;
     if (code.startsWith("PROK_")) {
       c.flags.formal = true;
       if (c.warning !== 2) c.deadline = null;
     }
     if (code === "PRASA_SPROSTOWANIE" && c.warning === 2) c.deadline = null;
-    if (code === "PROK_BANK") {
+    if (code === "PROK_BANK" && spec(c) === road) {
       unlock(c, "interview_kelner_or_bank_query");
       c.flags.receipt = true;
     }
-    if (code === "MED_RETROSPEKCJA" && c.dirty.length) {
-      report(
-        s,
-        "ZMS • materiał z przesłuchania nie pozwala na wydanie opinii.",
-      );
-      return;
-    }
-    unlock(c, "institution_action_completed:" + code);
+    unlock(c, "institution_action_completed:" + code, a.grant ? [a.grant] : []);
     const loc = place(s, c.slots[0]?.id);
     let note = "";
     if (code === "PROK_BTS_BILING" && loc) {
@@ -410,11 +445,6 @@ function finish(s, a) {
     unlock(c, "ask_marek_bin");
     report(s, context.reports[1]);
   }
-  if (code === "micro") {
-    mutate(s, spec(c).node_impact);
-    report(s, spec(c).twist.split("Testuje")[0]);
-    closeCase(s, c);
-  }
   if (code === "inspect" && a.slot === "LOC_LAKIERNIA") {
     if (c.flags.lost) {
       c.flags.learned = true;
@@ -437,7 +467,9 @@ function finish(s, a) {
   if (code === "camera") {
     if (
       (s.world.districtTrust[dest.district] ||
-        s.world.cityNodes.zaufanie_dzielnic) < 0 &&
+        s.world.cityNodes.zaufanie_dzielnic) +
+        (a.dvr || 0) <
+        0 &&
       !c.flags.PROK_PRZESZUKANIE
     )
       return report(s, "Administrator odmówił dobrowolnego wydania nagrań.");
@@ -445,6 +477,7 @@ function finish(s, a) {
       dest.poi_id,
     ];
     const records = cameras
+      .filter((id) => publicPlace(s, id))
       .map((id) => place(s, id))
       .filter((x) => x.cctv.has_camera)
       .map(
@@ -459,6 +492,7 @@ function finish(s, a) {
       );
     report(s, records.join("\n") || "Brak kamer w zasięgu.");
   }
+  if (a.slot) unlock(c, "field_action:" + a.slot + ":" + code);
   report(s, a.label + " • czynność zakończona.");
 }
 function ready(s, p, b) {
@@ -513,7 +547,9 @@ function advance(s, until) {
   s.auditLog.push({ from: iso(before), to: s.clock.isoNow });
 }
 function npc(c, index) {
-  return check(spec(c).interviews?.[index]);
+  const n = spec(c).interviews?.[index];
+  check(Number.isInteger(index) && available(c, n), "Osoba niedostępna");
+  return n;
 }
 function choices(n) {
   return (
@@ -548,10 +584,13 @@ function finishTalk(s, c, i, n) {
     index: i.index,
   });
   s.interviews = s.interviews.filter((x) => x.id !== i.id);
+  unlock(c, "interview_done:" + n.npc_id);
+  if (i.contaminatedTopics?.length) c.excludedDocs.push(i.id);
   if (n.clean_question) {
     unlock(c, "interview_kelner_or_bank_query");
     c.flags.receipt = true;
-    if (i.mode === modes[1] && i.asked) c.flags.protocol = true;
+    if (i.mode === modes[1] && i.asked && !c.excludedDocs.includes(i.id))
+      c.flags.protocolId = i.id;
   }
   report(s, title);
 }
@@ -572,6 +611,12 @@ function talk(s, c, p, path, b) {
       i.participants.push(p.id);
       return;
     }
+    const mod = modifiers(p),
+      district = place(s, p.location)?.district;
+    const bonus = (n.npc_tags || []).reduce(
+      (sum, k) => sum + (mod.interview_start_trust_bonus?.[k] || 0),
+      0,
+    );
     i = {
       caseId: c.id,
       index: b.index,
@@ -580,11 +625,12 @@ function talk(s, c, p, path, b) {
       participants: [p.id],
       lines: [],
       presentedAnchorIds: [],
-      trust: 1,
+      speakers: ["person"],
+      trust: 1 + bonus + (mod.district_trust_bonus?.[district] || 0),
     };
     i.lines.push(opening(n, i, c));
     s.interviews.push(i);
-    if (spec(c) === road && b.index === 0 && !c.flags.formal) pressure(s, c, 1);
+
     return;
   }
   const i = check(
@@ -594,6 +640,10 @@ function talk(s, c, p, path, b) {
     "Rozmowa zakończona lub brak dostępu",
   );
   const n = npc(c, i.index);
+  i.speakers ??= i.lines.map(() => "person");
+  const stop = () => {
+    if (i.trust <= -2) finishTalk(s, c, i, n);
+  };
   if (op === "close") {
     finishTalk(s, c, i, n);
     return;
@@ -601,7 +651,7 @@ function talk(s, c, p, path, b) {
   if (op === "switch-mode") {
     check(i.mode === modes[0]);
     i.mode = modes[1];
-    i.trust--;
+    i.trust -= modifiers(p).switch_mode_trust_penalty ?? 1;
     i.note = {
       doc_id: uuid(),
       title: "Notatka • " + n.name,
@@ -610,23 +660,28 @@ function talk(s, c, p, path, b) {
       index: i.index,
     };
     i.lines = ["Pouczenie • art. 233 § 1 KK", opening(n, i, c)];
+    i.speakers = ["officer", "person"];
+    if (i.contaminatedTopics?.length) c.excludedDocs.push(i.note.doc_id);
+    delete i.contaminatedTopics;
     i.asked = false;
+    stop();
     return;
   }
   if (op === "ask") {
     check(!i.asked && Number.isInteger(b.option));
     i.lines.push(check(choices(n)[b.option]));
     i.asked = true;
+    i.speakers.push("officer", "person");
     if (n.clean_question) {
-      if (b.option === 1 && !c.dirty.includes(i.index)) {
-        c.dirty.push(i.index);
-        i.contaminatedTopics = ["CONTAMINATED"];
-      }
+      if (b.option === 1) i.contaminatedTopics = ["CONTAMINATED"];
       i.lines.push(context.answers[b.option]);
     } else {
-      const result = n.options[b.option].result;
-      if (b.option === 0) {
-        i.lines.push(result.split(" (+")[0]);
+      const o = n.options[b.option];
+      i.lines.push(clean(o.result.split(" (+")[0]));
+      i.trust += o.trust_delta || 0;
+      if (o.contaminates) i.contaminatedTopics = ["CONTAMINATED"];
+      unlock(c, null, o.unlocks);
+      if (spec(c) === road && b.option === 0) {
         c.flags.refusal = true;
         addAction(
           s,
@@ -636,18 +691,18 @@ function talk(s, c, p, path, b) {
           360,
           { code: "delay", target: n.name },
         );
-        finishTalk(s, c, i, n);
-      } else if (
-        s.world.cityNodes.polswiatek_informatorzy < 0 ||
-        c.flags.refusal
-      ) {
-        i.lines.push("Mówiłem już. Przynieście papier.");
-      } else {
-        c.flags.access = true;
-        mutate(s, { polswiatek_informatorzy: 1 });
-        i.lines.push(clean(result));
+        return finishTalk(s, c, i, n);
+      }
+      if (spec(c) === road) {
+        if (s.world.cityNodes.polswiatek_informatorzy < 0 || c.flags.refusal)
+          i.lines[i.lines.length - 1] = "Mówiłem już. Przynieście papier.";
+        else if (!c.flags.access) {
+          c.flags.access = true;
+          mutate(s, { polswiatek_informatorzy: 1 });
+        }
       }
     }
+    stop();
     return;
   }
   check(op === "present");
@@ -661,6 +716,11 @@ function talk(s, c, p, path, b) {
   );
   const type = reaction?.reaction_type || "PREMATURE_BLUFF_PENALTY";
   i.presentedAnchorIds.push(...ids);
+  const title = b.blockId
+    ? block(s, c, b.blockId).quote
+    : doc(s, c, b.docId).title;
+  i.lines.push("Przedstawiam materiał • " + title);
+  i.speakers.push("officer", "person");
   const answer = clean(reaction?.text || "Nie mam nic więcej do powiedzenia.");
   i.lines.push(
     s.config.useRealPoiNames
@@ -674,13 +734,18 @@ function talk(s, c, p, path, b) {
   }
   if (type === "SHIFT_BLAME" || type === "DEFENSIVE_PIVOT") i.trust--;
   if (type === "RIGHT_TO_SILENCE_ART_175") c.silenced.push(i.index);
-  if (["RIGHT_TO_SILENCE_ART_175", "PREMATURE_BLUFF_PENALTY"].includes(type)) {
-    i.trust = -2;
-    finishTalk(s, c, i, n);
+  if (type === "PREMATURE_BLUFF_PENALTY") {
+    if (modifiers(p).free_first_bluff_buffer && !i.bufferUsed) {
+      i.bufferUsed = true;
+      i.trust++;
+    }
+    i.trust--;
   }
+  if (type === "RIGHT_TO_SILENCE_ART_175" || i.trust <= -2)
+    finishTalk(s, c, i, n);
   return { reaction: type };
 }
-function submit(s, c, b) {
+function submit(s, c, p, b) {
   const t = spec(c),
     v = check(
       t.prosecutor_validation,
@@ -698,19 +763,20 @@ function submit(s, c, b) {
   const [a, d, bonus] = slots.map((id, j) =>
     j === 2 && !id ? null : block(s, c, id),
   );
-  const index = moduleIndex(c);
-  const correct =
-    norm(name) === norm(context.people[index][0]) &&
-    v.required_culprit === t.server_truth.culprit;
-  const relevant = context.charges[index].some((x) =>
-    norm(charge).includes(norm(x)),
+  const correct = v.valid_culprit_aliases.some(
+    (x) => norm(x) && norm(name) === norm(x),
   );
+  const relevant = v.charge_keywords.some((x) => {
+    const term = norm(x);
+    return /^\d+$/.test(term)
+      ? charge.split(/\D+/).includes(term)
+      : term && norm(charge).includes(term);
+  });
   const valid = (x, list) =>
-    list?.includes(x.matchedAnchorId) &&
-    !c.dirty.includes(doc(s, c, x.docId).index);
+    list?.includes(x.matchedAnchorId) && !c.excludedDocs.includes(x.docId);
   const hard =
     valid(a, v.slot2_valid_anchors) && valid(d, v.slot3_valid_anchors);
-  const ready = hard && relevant && !c.dirty.length;
+  const ready = hard && relevant && a.id !== d.id;
   const strong = correct && ready && !c.flags.lost;
   const collapse =
     !correct ||
@@ -729,19 +795,27 @@ function submit(s, c, b) {
     : strong
       ? v.zalewska_success ||
         (c.flags.MED_RETROSPEKCJA && plus
-          ? outcome.zalewska_line
+          ? outcome?.zalewska_line || "Zatwierdzam zarzuty."
           : "Zatwierdzam zarzuty. Materiał pozwala obalić linię obrony.")
       : !relevant
         ? "Doprecyzuj czyn i jego kwalifikację."
-        : c.dirty.length
+        : [a, d].some((x) => c.excludedDocs.includes(x.docId))
           ? "Pytanie sugerujące podważa zeznanie. Wniosek do poprawy."
           : !valid(a, v.slot2_valid_anchors)
             ? "Brakuje samodzielnego, procesowego dowodu obecności lub czynu."
             : "Przedłożony materiał nie obala alibi.";
   c.result = { grade, message: why, balances: [] };
   if (!strong && !collapse) {
-    if (!c.flags.returned)
-      mutate(s, outcome?.node_mutations || { prokuratura_rejonowa: -1 });
+    if (!c.flags.returned) {
+      const factor = modifiers(p).prosecutor_pushback_penalty_mult ?? 1;
+      const penalty = outcome?.node_mutations || { prokuratura_rejonowa: -1 };
+      mutate(
+        s,
+        Object.fromEntries(
+          Object.entries(penalty).map(([k, v]) => [k, v < 0 ? v * factor : v]),
+        ),
+      );
+    }
     c.flags.returned = true;
     return;
   }
@@ -757,7 +831,7 @@ function submit(s, c, b) {
           }),
   );
   const full =
-    strong && c.flags.MED_RETROSPEKCJA && plus && outcome.five_balances;
+    strong && c.flags.MED_RETROSPEKCJA && plus && outcome?.five_balances;
   c.result.balances = [
     ["Fakty", full?.fakty || (strong ? [a.quote, d.quote].join(" • ") : why)],
     [
@@ -811,7 +885,7 @@ export function command(s, p, path, b) {
     return;
   }
   if (path === "ready") return ready(s, p, b);
-  if (path === "intranet/query") return query(s, b);
+
   if (path === "dispatch") {
     check(
       !s.cases.some((x) => x.tier === "TUTORIAL" && !x.closed),
@@ -831,9 +905,44 @@ export function command(s, p, path, b) {
     return;
   }
   const c = check(
-    s.cases.find((x) => x.id === b.caseId && !x.closed),
+    s.cases.find(
+      (x) =>
+        (x.id === b.caseId ||
+          (!b.caseId && path === "intranet/query" && s.cases.length === 1)) &&
+        !x.closed,
+    ),
     "Sprawa niedostępna",
   );
+  if (path === "intranet/query") return query(s, c, b);
+  if (path === "micro/choose") {
+    const t = spec(c);
+    check(
+      c.tier === "MICRO" &&
+        !c.committed &&
+        t.choices.some((x) => x.id === b.choiceId),
+    );
+    check(
+      !s.pendingActions.some((x) => x.actorId === p.id) &&
+        !s.interviews.some((i) => i.participants.includes(p.id)),
+    );
+    c.committed = true;
+    addAction(s, c, "micro", t.title, t.duration_min, {
+      actorId: p.id,
+      choiceId: b.choiceId,
+    });
+    return;
+  }
+  if (path === "board/move") {
+    const item = check(
+      [...s.board.pinnedItems, ...s.board.evidenceBlocks].find(
+        (x) => x.caseId === c.id && x.id === b.id,
+      ),
+    );
+    check([b.x, b.y].every((x) => Number.isFinite(x) && x >= 0 && x <= 1));
+    item.x = b.x;
+    item.y = b.y;
+    return;
+  }
   if (path === "board/evidence-blocks") {
     const { docId, startOffset: l, endOffset: r, quote } = b,
       d = doc(s, c, docId);
@@ -879,9 +988,12 @@ export function command(s, p, path, b) {
     const items = [...s.board.pinnedItems, ...s.board.evidenceBlocks];
     check(
       b.from !== b.to &&
-        [b.from, b.to].every((id) => items.some((x) => x.id === id)),
+        [b.from, b.to].every((id) =>
+          items.some((x) => x.caseId === c.id && x.id === id),
+        ),
     );
     s.board.links.push({
+      caseId: c.id,
       id: uuid(),
       from: b.from,
       to: b.to,
@@ -889,7 +1001,7 @@ export function command(s, p, path, b) {
     });
     return;
   }
-  if (path === "institutions/request") return request(s, c, b);
+  if (path === "institutions/request") return request(s, c, p, b);
   if (path === "field") return field(s, c, p, b);
   if (path.startsWith("interviews/")) return talk(s, c, p, path, b);
   if (path === "cases/" + c.id + "/submit-indictment") {
@@ -897,7 +1009,12 @@ export function command(s, p, path, b) {
       !s.interviews.some((i) => i.caseId === c.id),
       "Zamknij rozmowę i dołącz zapis do akt",
     );
-    return submit(s, c, b);
+    check(
+      p.location === sites.INST_PROKURATURA &&
+        !s.pendingActions.some((x) => x.actorId === p.id),
+      "Najpierw dotrzyj do placówki.",
+    );
+    return submit(s, c, p, b);
   }
   if (path === "statement") {
     if (b.family) c.flags.family = true;
@@ -909,7 +1026,7 @@ export function command(s, p, path, b) {
         "Policja potwierdza czynności • " + spec(c).title,
         "Redakcja czeka na odpowiedź rzecznika.",
       );
-      pressure(s, c, 2);
+      pressure(s, c, 2, p);
     }
     return;
   }
@@ -921,6 +1038,9 @@ export function view(s, p) {
     revision: s.revision,
     campaignId: s.campaignId,
     playerId: p.id,
+    sandbox: !!s.config.sandbox,
+    profileId: p.profileId,
+    limits: s.team.limits,
     notes: p.notes || "",
     clock: s.clock,
     weather: weather.find((x) => x.state === w.weather).label,
@@ -930,19 +1050,23 @@ export function view(s, p) {
     newsFeed: w.newsFeed,
     reports: s.reports,
     team: {
-      players: active(s).map(({ id, name, ready, afk, location }) => ({
-        id,
-        name,
-        ready,
-        afk,
-        location,
-      })),
+      players: active(s).map(
+        ({ id, name, ready, afk, location, profileId }) => ({
+          profile: publicProfiles.find((x) => x.id === profileId)?.title,
+          id,
+          name,
+          ready,
+          afk,
+          location: publicPlace(s, location) ? location : null,
+        }),
+      ),
       fieldVehiclesTotal: t.fieldVehiclesTotal,
       npcSupport: t.npcSupport,
       pressure: t.naczelnikPressureLevel,
     },
     pendingActions: s.pendingActions.map(
-      ({ id, label, startIso, endIso, actorId }) => ({
+      ({ id, label, startIso, endIso, actorId, caseId }) => ({
+        caseId,
         id,
         label,
         startIso,
@@ -958,7 +1082,25 @@ export function view(s, p) {
       variantAvailable: c.closed && !!c.selectedSeedId,
       result: c.result,
       intro: c.intro,
-      locations: c.slots.map((x) => poi(s, place(s, x.id))),
+      phase: c.phase,
+      start: c.start,
+      deadline: c.deadline ? iso(c.deadline) : null,
+      institutions: cards(s, c, p),
+      micro:
+        c.tier === "MICRO"
+          ? {
+              brief: spec(c).brief_doc,
+              minutes: spec(c).duration_min,
+              choices:
+                c.committed || c.closed
+                  ? []
+                  : spec(c).choices.map(({ id, label }) => ({ id, label })),
+              resolution: c.resolution,
+            }
+          : undefined,
+      locations: c.slots
+        .filter((x) => knownSlot(c, x))
+        .map((x) => poi(s, place(s, x.id))),
       documents: documents(s, c).map(
         ({ doc_id, title, template, raw_text }) => ({
           id: doc_id,
@@ -967,11 +1109,13 @@ export function view(s, p) {
           text: raw_text,
         }),
       ),
-      people: (spec(c).interviews || []).map((x, index) => ({
-        index,
-        name: x.name,
-        closed: c.silenced.includes(index),
-      })),
+      people: (spec(c).interviews || [])
+        .map((x, index) => ({
+          index,
+          name: x.name,
+          closed: c.silenced.includes(index),
+        }))
+        .filter((x) => available(c, spec(c).interviews[x.index])),
     })),
     interview: s.interviews
       .filter((x) => x.participants.includes(p.id))
@@ -980,6 +1124,12 @@ export function view(s, p) {
         caseId: i.caseId,
         mode: i.mode,
         lines: i.lines,
+        trust: i.trust,
+        speakers: i.speakers,
+        name: npc(
+          s.cases.find((x) => x.id === i.caseId),
+          i.index,
+        ).name,
         participants: i.participants,
         options: i.asked
           ? []
@@ -991,8 +1141,23 @@ export function view(s, p) {
             ),
       }))[0],
     board: {
-      links: board.links,
-      pinnedItems: board.pinnedItems,
+      links: board.links.map(({ caseId, id, from, to, label }) => ({
+        caseId,
+        id,
+        from,
+        to,
+        label,
+      })),
+      pinnedItems: board.pinnedItems.map(
+        ({ caseId, id, title, docId, x, y }) => ({
+          caseId,
+          id,
+          title,
+          docId,
+          x,
+          y,
+        }),
+      ),
       evidenceBlocks: board.evidenceBlocks.map(
         ({
           id,
@@ -1003,6 +1168,8 @@ export function view(s, p) {
           endOffset,
           quote,
           playerLabel,
+          x,
+          y,
         }) => ({
           id,
           caseId,
@@ -1012,10 +1179,12 @@ export function view(s, p) {
           endOffset,
           quote,
           playerLabel,
+          x,
+          y,
         }),
       ),
     },
     databases: db.databases,
-    institutions: cards(s),
+    institutions: cards(s, s.cases[0], p),
   };
 }

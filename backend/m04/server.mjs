@@ -6,6 +6,12 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { WebSocketServer } from "ws";
 import {
   active,
+  publicPlace,
+  publicProfiles,
+  assignProfile,
+  refill,
+  unlock,
+  templates,
   check,
   scale,
   dir,
@@ -43,7 +49,7 @@ const media = new Map([
     .map((name) => ["/fonts/" + name, [ui + "fonts/" + name, "font/woff2"]]),
 ]);
 const banned = new Set(
-  "truth_seeds selectedSeedId server_truth culprit hidden_evidence_anchors matchedAnchorId is_red_herring win_chain outcomes".split(
+  "truth_seeds selectedSeedId seed_documents seed_interviews_overrides valid_culprit_aliases charge_keywords prosecutor_validation unlock_condition required_anchor contaminatedTopics exact_span_text twist choices_private server_truth culprit hidden_evidence_anchors matchedAnchorId is_red_herring win_chain outcomes".split(
     " ",
   ),
 );
@@ -55,7 +61,7 @@ export function encode(x) {
 }
 export function migrate(s) {
   check(
-    ["4.0", "4.1"].includes(s.schemaVersion),
+    ["4.0", "4.1", "4.2"].includes(s.schemaVersion),
     "Nieobsługiwana wersja zapisu",
   );
   s.board.evidenceBlocks ??= [];
@@ -78,7 +84,33 @@ export function migrate(s) {
   if (!Array.isArray(s.cases)) s.cases = Object.values(s.cases);
   if (!Array.isArray(s.team.players))
     s.team.players = Object.values(s.team.players);
-  s.schemaVersion = "4.1";
+  for (const p of s.team.players) if (!p.profileId) assignProfile(s, p);
+  for (const c of s.cases) {
+    if (s.schemaVersion === "4.2") continue;
+    const t = check(
+      templates.find((x) => x.case_id === c.id),
+      "Nieobsługiwany moduł zapisu",
+    );
+    if (t.truth_seeds && !c.selectedSeedId)
+      c.selectedSeedId = t.truth_seeds[0].seed_id;
+    c.excludedDocs ??= c.history
+      .filter((h) => c.dirty?.includes(h.index))
+      .map((h) => h.doc_id);
+    delete c.dirty;
+    unlock(c);
+    for (const h of c.history)
+      if (t.interviews?.[h.index]) {
+        const n = t.interviews[h.index];
+        unlock(c, "interview_done:" + n.npc_id, [n.npc_id]);
+        if (
+          n.clean_question &&
+          h.mode === "PRZESLUCHANIE_ART_233" &&
+          !c.excludedDocs.includes(h.doc_id)
+        )
+          c.flags.protocolId ??= h.doc_id;
+      }
+  }
+  s.schemaVersion = "4.2";
   scale(s);
   return s;
 }
@@ -136,8 +168,10 @@ export function createServer(folder = dir + "saves") {
       afk: false,
       location: "ANC_GDA_WRZ_HQ",
     };
+    assignProfile(s, p, b.profileId);
     s.team.players.push(p);
     scale(s);
+    refill(s);
     return p;
   }
   function auth(s, token) {
@@ -213,6 +247,8 @@ export function createServer(folder = dir + "saves") {
       const campaign = route.match(
         /^\/api\/campaigns\/([a-f0-9-]+)\/(join|state|ready)$/,
       );
+      if (!post && route === "/api/profiles")
+        return send({ profiles: publicProfiles });
       if (post && route === "/api/campaigns") {
         check(
           b.playerCount == null ||
@@ -220,6 +256,10 @@ export function createServer(folder = dir + "saves") {
               b.playerCount >= 1 &&
               b.playerCount <= 8),
         );
+        // Only exclusions derived from an authenticated save may constrain the draw.
+        delete b.disabledCaseIds;
+        delete b.disabledSeedIds;
+        delete b.rngSeed;
         if (b.previous) {
           const old = load(b.previous.campaignId).s;
           auth(old, b.previous.token);
@@ -266,6 +306,7 @@ export function createServer(folder = dir + "saves") {
       if (!post && campaign?.[2] === "state") return send(view(s, p));
       if (!post && route === "/api/places") {
         const places = [...atlas.places, ...s.extra]
+          .filter((x) => publicPlace(s, x.poi_id))
           .map((x) => poi(s, x))
           .filter(
             (x) =>
@@ -284,7 +325,7 @@ export function createServer(folder = dir + "saves") {
       check(post && p.online, "Połącz się z dyżurką");
       const op = campaign?.[2] || route.slice(5);
       const result = command(s, p, op, b);
-      if (op === "intranet/query") return send({ result });
+
       commit(r, s);
       send({ state: view(s, p), result });
     } catch (e) {
@@ -329,6 +370,7 @@ export function createServer(folder = dir + "saves") {
           clearTimeout(timer);
           p.online = true;
           scale(s);
+          refill(s);
           r.clients.set(client, p.id);
           client.on("close", () => {
             r.clients.delete(client);

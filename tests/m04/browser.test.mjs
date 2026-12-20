@@ -2,7 +2,14 @@ import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
 import { setup, safe } from "./common.mjs";
-import { slice, context, hour } from "../../backend/m04/world.mjs";
+import {
+  tutorial,
+  road,
+  catalog,
+  config,
+  context,
+  hour,
+} from "../../backend/m04/world.mjs";
 let browser;
 before(async () => {
   browser = await chromium.launch({
@@ -52,22 +59,42 @@ async function play(t, index) {
     assert.deepEqual(errors, []);
     assert.ok(frames > 0 && responses > 1);
   });
-  const module = slice.modules[index],
+  const module = index ? road : tutorial,
     id = module.case_id;
   const click = (op) =>
     page
       .locator('[data-do="' + op + '"]')
       .first()
       .click();
-  const tab = (i) => click("page:" + i);
+  const tab = async (i) => {
+    if ([2, 9].includes(i)) {
+      if (!(await page.locator(".room").count())) await click("page:0");
+      return page.locator('.hot[data-do="page:' + i + '"]').click();
+    }
+    if (i === 6) await tab(4);
+    if (i === 5) return click("page:5");
+    const nav = page.locator('nav [data-do="page:' + i + '"]');
+    if (
+      i !== 6 &&
+      !(await nav.isVisible()) &&
+      (await page.locator("nav .collapse").isVisible())
+    )
+      await click("menu");
+    return click("page:" + i);
+  };
   const choose = (key, value) => page.selectOption("#" + key, value);
   async function action(op) {
-    const response = page.waitForResponse(
-      (r) => r.request().method() === "POST" && r.url().includes("/api/"),
-    );
-    if (op[0] === "#") await page.click(op);
-    else await click(op);
-    const r = await response,
+    const response = page
+      .waitForResponse(
+        (r) => r.request().method() === "POST" && r.url().includes("/api/"),
+      )
+      .catch(() => {
+        throw Error("Brak odpowiedzi na " + op.split(":")[0]);
+      });
+    const [r] = await Promise.all([
+        response,
+        op[0] === "#" ? page.click(op) : click(op),
+      ]),
       j = await r.json();
     assert.equal(r.status(), 200, op + " " + j.error);
     if (j.state) s = j.state;
@@ -81,7 +108,26 @@ async function play(t, index) {
   await page.locator("header b").waitFor();
   const current = () => s.cases.find((x) => x.id === id);
   const ready = async () => action("ready");
+  const lookup = async (item) => {
+    for (const trigger of item.unlock_condition?.split(" OR ") || []) {
+      if (!trigger.startsWith("intranet_queried:")) continue;
+      const key = trigger.split(":")[1];
+      const record = module.intranet_records.find((x) =>
+        x.query_keys.includes(key),
+      );
+      if (!record) continue;
+      await tab(4);
+      await choose("db", record.db);
+      await page.fill("#query", key);
+      await action("search");
+      return;
+    }
+  };
   const visit = async (n, op) => {
+    if (current().locations.length <= n) {
+      for (const slot of module.slot_requirements.slice(0, n + 1))
+        await lookup(slot);
+    }
     await tab(3);
     await choose("dest", current().locations[n].poi_id);
     await action("field:" + op);
@@ -92,10 +138,12 @@ async function play(t, index) {
     await tab(1);
     await choose("doc", d.doc_id);
     const paper = page.locator("#paper");
-    const expected = context.overrides.reduce(
-      (text, [a, b]) => text.replaceAll(a, b),
-      d.raw_text.replace("w poniedziałek o 06:00", "w sobotę o 19:30"),
-    );
+    const edit = (text) =>
+      (config.useRealPoiNames ? [] : context.overrides).reduce(
+        (v, [from, to]) => v.replaceAll(from, to),
+        text,
+      );
+    const expected = edit(d.raw_text);
     assert.equal(await paper.textContent(), expected);
     assert.equal(await paper.locator("*").count(), 0);
     assert.doesNotMatch(
@@ -105,7 +153,7 @@ async function play(t, index) {
     const quote =
       k < 0
         ? expected.slice(0, 12)
-        : d.hidden_evidence_anchors[k].exact_span_text;
+        : edit(d.hidden_evidence_anchors[k].exact_span_text);
     await paper.evaluate((e, q) => {
       const a = e.textContent.indexOf(q),
         r = document.createRange();
@@ -124,12 +172,28 @@ async function play(t, index) {
     assert.equal(b.playerLabel, label);
     return b.id;
   };
+  const arrive = async (id) => {
+    await tab(3);
+    await choose("inst", id);
+    const here = () => current().institutions.find((i) => i.id === id);
+    if (!here().present) {
+      await action("travel");
+      assert.ok(!here().present);
+      await ready();
+    }
+    assert.ok(here().present);
+    return here();
+  };
   const request = async (code, blocks) => {
+    const id =
+      module.custom_institution_actions?.find((x) => x.action_id === code)
+        ?.institution_id ||
+      catalog.institutions.find((x) =>
+        x.actions.some((a) => a.action_id === code),
+      )?.id ||
+      "INST_PROKURATURA";
+    const inst = await arrive(id);
     await tab(5);
-    const inst = s.institutions.find((x) =>
-      x.actions.some((a) => a.id === code),
-    );
-    await choose("inst", inst.id);
     await choose("act", code);
     await page.fill("#target", current().locations.at(-1).name);
     for (const bid of blocks)
@@ -144,14 +208,47 @@ async function play(t, index) {
     await ready();
   };
   const begin = async (j) => {
+    const interview = module.interviews[j];
+    if (!current().people.some((x) => x.index === j)) await lookup(interview);
+    if (!current().people.some((x) => x.index === j)) {
+      const field = interview.unlock_condition
+        .split(" OR ")
+        .find((x) => x.startsWith("field_action:"));
+      assert.ok(field);
+      const [, slot, op] = field.split(":");
+      const at = module.slot_requirements.findIndex((x) => x.slot_key === slot);
+      await lookup(module.slot_requirements[at]);
+      await visit(at, op);
+    }
     await tab(6);
     await action("talk:" + j);
   };
   const show = async (bid) => {
+    const tile = page.locator('[data-material="' + bid + '"]');
+    await tile.click();
+    assert.equal(await page.inputValue("#show"), bid);
+    const alternate = await page
+      .locator("#show option")
+      .evaluateAll(
+        (nodes, bid) => nodes.find((x) => x.value !== bid)?.value,
+        bid,
+      );
+    assert.ok(alternate);
+    await choose("show", alternate);
+    assert.equal(await tile.getAttribute("aria-pressed"), "false");
+    assert.equal(
+      await page
+        .locator("[data-material][aria-pressed=true]")
+        .getAttribute("data-material"),
+      alternate,
+    );
     await choose("show", bid);
+    assert.equal(await tile.getAttribute("aria-pressed"), "true");
+    assert.ok(await page.locator(".dialogue .heard").count());
     return (await action("present")).result.reaction;
   };
   const submit = async (a, b, d, grade, wrong = false) => {
+    await arrive("INST_PROKURATURA");
     await tab(7);
     await page.fill("#person", context.people[index][wrong ? 1 : 0]);
     await page.fill(
@@ -221,9 +318,23 @@ test("03 / rzeczywista mysz, nitka i odświeżenie przeglądarki", async (t) => 
   await g.choose("to", g.state().board.evidenceBlocks[0].id);
   await p.fill("#link", "Moja hipoteza");
   await g.action("link");
+  const card = p.locator(".grid article").first(),
+    line = p.locator(".grid line");
+  const rect1 = await card.boundingBox(),
+    x = await line.getAttribute("x1");
+  await p.mouse.move(rect1.x + 15, rect1.y + 14);
+  await p.mouse.down();
+  await p.mouse.move(rect1.x + 72, rect1.y + 76, { steps: 6 });
+  const moved = await line.getAttribute("x1");
+  assert.notEqual(moved, x);
+  const saved = p.waitForResponse((r) => r.url().endsWith("/board/move"));
+  await p.mouse.up();
+  assert.ok((await saved).ok());
   await g.readResponses();
   await p.reload();
+  await p.locator("header b").waitFor();
   await g.tab(2);
+  assert.equal(await line.getAttribute("x1"), moved);
   assert.match(await p.innerText("main"), /Moja hipoteza/);
   assert.equal(await p.locator(".grid svg line").count(), 1);
 });
@@ -249,7 +360,19 @@ test("Biuro, mapa bez sieci, notatnik i układ dotykowy", async (t) => {
   await p.route("https://tile.openstreetmap.org/**", (r) => r.abort());
   await p.click("#streets");
   await p.getByText("Brak kafli", { exact: false }).first().waitFor();
-  await p.locator("#atlas .pin:not(.chosen)").first().click();
+  await g.click("places");
+  const pins = p.locator("#atlas .pin:not(.chosen)");
+  await pins.first().waitFor();
+  const target = await pins.evaluateAll((nodes) =>
+    nodes.findIndex((n) => {
+      const r = n.getBoundingClientRect();
+      return (
+        document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2) === n
+      );
+    }),
+  );
+  assert.ok(target >= 0);
+  await pins.nth(target).click();
   const placeName = await p.locator("#atlas .chosen").getAttribute("title");
   assert.ok(
     (await p.locator("#dest option:checked").innerText()).startsWith(placeName),
@@ -264,7 +387,11 @@ test("Biuro, mapa bez sieci, notatnik i układ dotykowy", async (t) => {
   assert.equal(await p.inputValue("#notes"), "Wpis kontrolny");
   await p.setViewportSize({ width: 390, height: 844 });
   for (const n of [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]) {
-    await p.locator('nav [data-do="page:' + n + '"]').click();
+    if (n === 5) {
+      await g.tab(3);
+      await g.choose("inst", "INST_PATROLE");
+    }
+    await g.tab(n);
     await p.locator('main[data-page="' + n + '"]').waitFor();
     assert.ok(await p.evaluate(() => document.body.scrollWidth <= innerWidth));
     if (n)
@@ -275,4 +402,49 @@ test("Biuro, mapa bez sieci, notatnik i układ dotykowy", async (t) => {
         "page " + n,
       );
   }
+});
+test("PC • wybór profilu i zmiana sprawy w piaskownicy", async (t) => {
+  const page = await browser.newPage({
+    viewport: { width: 1440, height: 940 },
+  });
+  t.after(() => page.close());
+  const { url } = await setup(t);
+  page.setDefaultTimeout(5000);
+  await page.goto(url);
+  await page.waitForSelector("#profile option:nth-child(9)", {
+    state: "attached",
+  });
+  const [id] = await page.selectOption("#profile", { index: 3 });
+  const response = page.waitForResponse((r) =>
+    r.url().endsWith("/api/campaigns"),
+  );
+  await page.click("#sandbox");
+  const data = await (await response).json();
+  safe(data);
+  assert.equal(data.state.profileId, id);
+  await page.waitForSelector("#case");
+  assert.equal(await page.locator("#case option").count(), 4);
+  const selected = data.state.cases[2];
+  await page.selectOption("#case", selected.id);
+  await page.click(".hot[data-do='page:1']");
+  assert.equal(
+    await page.locator("#paper").textContent(),
+    selected.documents[0].text,
+  );
+  assert.equal(
+    await page
+      .locator("#paper")
+      .evaluate(
+        (x) => x.childNodes.length === 1 && x.firstChild.nodeType === 3,
+      ),
+    true,
+  );
+  await page.reload();
+  await page.waitForSelector("#case");
+  await page.selectOption("#case", selected.id);
+  await page.click(".hot[data-do='page:1']");
+  assert.equal(
+    await page.locator("#paper").textContent(),
+    selected.documents[0].text,
+  );
 });
